@@ -58,6 +58,8 @@
   gap: 12px;
   padding: 20px 22px 20px 28px;
   overflow: hidden;
+  border: var(--sticker-border);
+  box-shadow: var(--sticker-shadow-sm);
   transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 .svc-card::before {

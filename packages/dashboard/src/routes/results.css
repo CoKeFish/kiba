@@ -82,6 +82,8 @@
   box-sizing: border-box;
   text-decoration: none;
   color: inherit;
+  border: var(--sticker-border);
+  box-shadow: var(--sticker-shadow-sm);
   transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
 .result-card:hover {

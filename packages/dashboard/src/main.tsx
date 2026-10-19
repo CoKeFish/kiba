@@ -2,11 +2,13 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter } from "react-router-dom";
+// Estilos del kit primero: las hojas de cada página (importadas desde App) van después
+// y pueden sobrescribirlos.
+import "@kiba/shared/styles/globals.css";
 import App from "./App";
 import { AuthProvider } from "@kiba/shared/lib/auth";
 import { AdvancedProvider } from "@/lib/advanced";
 import "@kiba/shared/i18n";
-import "@kiba/shared/styles/globals.css";
 
 // Métricas internas (Umami): el tracker solo se inyecta si el build trae el id del sitio (prod).
 // Sigue solo los cambios de ruta del SPA (pushState); no usa cookies ni identifica usuarios.
