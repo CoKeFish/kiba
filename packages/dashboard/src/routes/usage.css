@@ -1,5 +1,6 @@
 /* Uso. Usa los tokens del kit. */
-.usage-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.usage-chart { height: 280px; }
+.usage-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.usage-chart { height: 320px; }
 @media (max-width: 1000px) { .usage-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 520px) { .usage-kpis { grid-template-columns: minmax(0, 1fr); } }
+.usage-kpis .k-stat__value { font-size: 32px; }

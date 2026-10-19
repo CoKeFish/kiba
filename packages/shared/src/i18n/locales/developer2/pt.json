@@ -1,0 +1,14 @@
+{
+  "dev2": {
+    "home": {
+      "earned_hint_rich": "{{amount}} {{asset}} líquidos: você fica com <mark>{{netPct}}%</mark> de cada uso.",
+      "pending_hint": "O que você ganhou e ainda não chegou à sua carteira.",
+      "go_payouts": "Ir para recebimentos",
+      "docs_title": "Docs e SDK",
+      "docs_text": "Tudo o que você precisa para publicar e cobrar por uso."
+    },
+    "gate": {
+      "title_rich": "Publique serviços e <mark>receba por uso</mark>"
+    }
+  }
+}

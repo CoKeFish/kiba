@@ -53,7 +53,7 @@ function CopyConfigButton() {
         })
       }
     >
-      {copied ? <Check size={13} /> : <Copy size={13} />}
+      {copied ? <Check size={15} /> : <Copy size={15} />}
       {copied ? t("common.copied") : t("common.copy")}
     </button>
   );
@@ -72,16 +72,23 @@ const OPEN_URL: Record<"claude" | "chatgpt", string> = {
 };
 
 /** Asistentes que el usuario ya autorizó (se gestionan en Ajustes). */
-function ConnectedAssistants() {
+export function ConnectedAssistants() {
   const { t } = useTranslation();
   const locale = useDateLocale();
   const { data: connections = [] } = useQuery({
     queryKey: ["oauth-connections"],
     queryFn: api.oauthConnections,
   });
-  if (connections.length === 0) return null;
+  if (connections.length === 0) {
+    return (
+      <Panel tinted title={t("connect2.none_title")}>
+        <p className="k-hint connect-rail-text">{t("connect2.none_text")}</p>
+      </Panel>
+    );
+  }
   return (
     <Panel
+      tinted
       title={t("connect_page.connected_title")}
       action={
         <Link to="/app/settings" className="k-link">
@@ -118,10 +125,7 @@ export function ConnectPanel() {
   const [tab, setTab] = useState<Assistant>("claude");
 
   return (
-    <>
-      <ConnectedAssistants />
-
-      <Panel>
+    <Panel sticker>
         <div className="connect-body">
           <Tabs
             label={t("connect_page.choose_label")}
@@ -183,17 +187,39 @@ export function ConnectPanel() {
           )}
         </div>
 
-        <Details summary={t("connect_page.manual_summary")}>
-          <div className="connect-manual">
-            <p className="k-hint">{t("connect_page.manual_text")}</p>
-            <div className="connect-config-wrap">
-              <pre className="connect-config">{INSTALL_CONFIG}</pre>
-              <CopyConfigButton />
-            </div>
-            <p className="k-hint">{t("connect_page.manual_keys")}</p>
+    </Panel>
+  );
+}
+
+/** Ejemplos de lo que se le puede pedir al asistente una vez conectado. */
+export function AskExamples() {
+  const { t } = useTranslation();
+  return (
+    <Panel title={t("connect2.examples_title")} description={t("connect2.examples_desc")}>
+      <ul className="connect-examples">
+        {["connect2.example_1", "connect2.example_2", "connect2.example_3"].map((k) => (
+          <li key={k}>{t(k)}</li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+/** Configuración manual (macOS/Linux o editores sin instalador), plegada. */
+export function ManualSetup() {
+  const { t } = useTranslation();
+  return (
+    <section className="k-panel connect-manual-panel">
+      <Details summary={t("connect_page.manual_summary")}>
+        <div className="connect-manual">
+          <p className="k-hint">{t("connect_page.manual_text")}</p>
+          <div className="connect-config-wrap">
+            <pre className="connect-config">{INSTALL_CONFIG}</pre>
+            <CopyConfigButton />
           </div>
-        </Details>
-      </Panel>
-    </>
+          <p className="k-hint">{t("connect_page.manual_keys")}</p>
+        </div>
+      </Details>
+    </section>
   );
 }

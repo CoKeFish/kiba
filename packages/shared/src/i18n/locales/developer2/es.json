@@ -1,0 +1,14 @@
+{
+  "dev2": {
+    "home": {
+      "earned_hint_rich": "{{amount}} {{asset}} netos: te quedas con <mark>el {{netPct}}%</mark> de cada uso.",
+      "pending_hint": "Lo ganado que aún no ha llegado a tu wallet.",
+      "go_payouts": "Ir a cobros",
+      "docs_title": "Docs y SDK",
+      "docs_text": "Todo lo que necesitas para publicar y cobrar por uso."
+    },
+    "gate": {
+      "title_rich": "Publica servicios y <mark>cobra por uso</mark>"
+    }
+  }
+}

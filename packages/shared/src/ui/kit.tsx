@@ -12,10 +12,13 @@ export function Page({ children, narrow, tone }: { children: ReactNode; narrow?:
   return <div className={cn("k-page", narrow && "k-page--narrow", tone && `k-tone-${tone}`)}>{children}</div>;
 }
 
-/** Principal + carril lateral (una columna por debajo de 1100 px). */
-export function Split({ main, rail }: { main: ReactNode; rail: ReactNode }) {
+/**
+ * Principal + carril lateral. Por debajo de 1240 px se apilan; `railFirst` pone el
+ * carril arriba (cuando lleva lo más importante, p.ej. el saldo en Inicio).
+ */
+export function Split({ main, rail, railFirst }: { main: ReactNode; rail: ReactNode; railFirst?: boolean }) {
   return (
-    <div className="k-split">
+    <div className={cn("k-split", railFirst && "k-split--rail-first")}>
       <div className="k-split__main">{main}</div>
       <aside className="k-split__rail">{rail}</aside>
     </div>
@@ -102,7 +105,7 @@ export function Stat({
   sticker?: boolean;
   tinted?: boolean;
 }) {
-  const loading = value === undefined || value === "—";
+  const loading = value === undefined || value === null;
   return (
     <div className={cn("k-panel k-stat", sticker && "k-panel--sticker", tinted && "k-panel--tone")}>
       <p className="k-stat__label">{label}</p>

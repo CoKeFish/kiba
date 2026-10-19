@@ -11,6 +11,7 @@ import { ChevronDown, ChevronUp, ExternalLink, Pencil, Trash2, X } from "lucide-
 import { EmptyState, Notice } from "@kiba/shared/ui/kit";
 
 import { serviceToName, solToUsd, usdToLamports } from "@kiba/shared/lib/agents";
+import { mascotFor } from "@kiba/shared/lib/agentMascots";
 
 export { serviceToName, solToUsd, usdToLamports };
 
@@ -72,14 +73,14 @@ export function RegisterAgentForm({ onSuccess }: { onSuccess?: () => void }) {
             <span className="dev-proof__label">PDA</span>
             <a href={explorerWallet(success.pda)} target="_blank" rel="noopener noreferrer" className="k-link k-mono">
               {success.pda.slice(0, 8)}…{success.pda.slice(-8)}
-              <ExternalLink size={12} />
+              <ExternalLink size={14} />
             </a>
           </div>
           <div className="dev-proof">
             <span className="dev-proof__label">{t("agent_manager.register.signature_label")}</span>
             <a href={explorerTx(success.signature)} target="_blank" rel="noopener noreferrer" className="k-link k-mono">
               {success.signature.slice(0, 8)}…{success.signature.slice(-8)}
-              <ExternalLink size={12} />
+              <ExternalLink size={14} />
             </a>
           </div>
         </div>
@@ -88,7 +89,7 @@ export function RegisterAgentForm({ onSuccess }: { onSuccess?: () => void }) {
   }
 
   return (
-    <section className="k-panel">
+    <section className="k-panel k-panel--sticker">
       <div className="k-panel__head">
         <div>
           <h2 className="k-panel__title">{t("agent_manager.register.card_title")}</h2>
@@ -191,7 +192,7 @@ export function RegisterAgentForm({ onSuccess }: { onSuccess?: () => void }) {
           {submitError && <Notice tone="err">{submitError}</Notice>}
 
           <div className="dev-form__actions">
-            <button type="submit" className="k-btn k-btn--primary" disabled={mutation.isPending}>
+            <button type="submit" className="k-btn k-btn--primary k-btn--lg" disabled={mutation.isPending}>
               {mutation.isPending ? t("agent_manager.register.registering") : t("agent_manager.register.submit")}
             </button>
           </div>
@@ -291,6 +292,8 @@ function MyAgentRow({ agent }: { agent: MyAgent }) {
 
   return (
     <div className="dev-service">
+      <img src={mascotFor(agent.service)} alt="" aria-hidden className="dev-service__mascot" />
+      <div className="dev-service__body">
       <div className="dev-service__top">
         <div className="min-w-0 flex-1">
           <h3 className="dev-service__name">{serviceToName(agent.service)}</h3>
@@ -312,13 +315,13 @@ function MyAgentRow({ agent }: { agent: MyAgent }) {
               rel="noopener noreferrer"
               className="k-link"
             >
-              {t("agent_manager.agent.owner_link")} <ExternalLink size={12} />
+              {t("agent_manager.agent.owner_link")} <ExternalLink size={14} />
             </a>
           </div>
         </div>
         <div className="dev-service__actions">
           <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={() => setEditing(true)}>
-            <Pencil size={13} />
+            <Pencil size={15} />
             {t("agent_manager.agent.edit")}
           </button>
           {confirmDelete ? (
@@ -337,12 +340,12 @@ function MyAgentRow({ agent }: { agent: MyAgent }) {
                 onClick={() => setConfirmDelete(false)}
                 aria-label={t("agent_manager.edit.cancel")}
               >
-                <X size={13} />
+                <X size={15} />
               </button>
             </div>
           ) : (
             <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={() => setConfirmDelete(true)}>
-              <Trash2 size={13} />
+              <Trash2 size={15} />
               {t("agent_manager.agent.delete")}
             </button>
           )}
@@ -353,6 +356,7 @@ function MyAgentRow({ agent }: { agent: MyAgent }) {
           <Notice tone="err">{(deleteMut.error as Error).message}</Notice>
         </div>
       )}
+      </div>
     </div>
   );
 }

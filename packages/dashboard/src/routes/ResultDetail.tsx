@@ -7,7 +7,8 @@ import { api } from "@kiba/shared/lib/api";
 import { serviceToName } from "@kiba/shared/lib/agents";
 import { useDateLocale } from "@kiba/shared/lib/dateLocale";
 import { baseUnitsToKibix, formatKibixLabel } from "@kiba/shared/lib/format";
-import { Details, Notice, Page, Panel } from "@kiba/shared/ui/kit";
+import { Details, Notice, Page, Panel, Split } from "@kiba/shared/ui/kit";
+import { serviceLook } from "@/lib/mascotTone";
 import { ResultPreview, latestState } from "@/components/results/ResultPreview";
 import { field } from "@/components/results/content";
 import { statusBadge } from "@/routes/Results";
@@ -29,7 +30,7 @@ export default function ResultDetail() {
     : [];
 
   return (
-    <Page narrow>
+    <Page tone={r ? serviceLook(r.service).tone : "red"}>
       <Link to="/app/results" className="k-link" style={{ alignSelf: "flex-start" }}>
         <ArrowLeft size={16} /> {t("results.back")}
       </Link>
@@ -41,7 +42,11 @@ export default function ResultDetail() {
       ) : (
         <>
           <header className="k-page-head">
-            <div>
+            <div className="result-head">
+              <span className="result-card__mascot result-head__mascot">
+                <img src={serviceLook(r.service).mascot} alt="" aria-hidden />
+              </span>
+              <div>
               <div className="result-title">
                 <h1 className="k-page-head__title">{serviceToName(r.service)}</h1>
                 <span className={statusBadge(r.status)}>{t(`results.status.${r.status}`)}</span>
@@ -51,19 +56,28 @@ export default function ResultDetail() {
                 {r.costBaseUnits != null &&
                   ` · ${formatKibixLabel(baseUnitsToKibix(r.costBaseUnits))}`}
               </p>
+              </div>
             </div>
           </header>
+
+          <Split
+            main={
+              <>
 
           {latest.status === "pending" ? (
             <Notice>{t("results.pending_hint")}</Notice>
           ) : latest.status === "error" ? (
             <Notice tone="err">{latest.error}</Notice>
           ) : (
-            <Panel title={t("results.content")}>
+            <Panel title={t("results.content")} sticker>
               <ResultPreview call={latest} />
             </Panel>
           )}
 
+              </>
+            }
+            rail={
+              <>
           {history.length > 0 && (
             <Panel title={t("results.history")} flush>
               <ol className="k-list">
@@ -103,6 +117,9 @@ export default function ResultDetail() {
               </div>
             )}
           </section>
+              </>
+            }
+          />
         </>
       )}
     </Page>

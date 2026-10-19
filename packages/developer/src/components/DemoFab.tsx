@@ -40,17 +40,31 @@ function clampPos(x: number, y: number) {
   };
 }
 
-function initialPos() {
+/** Zona del logo y la marca (arriba a la izquierda): el FAB nunca arranca ahí. */
+const LOGO_ZONE = { w: 300, h: 120 };
+
+function defaultPos() {
+  return clampPos(window.innerWidth - FAB_SIZE - 24, window.innerHeight - FAB_SIZE - 24);
+}
+
+/** Posición guardada tras arrastrar, o null (= esquina inferior derecha). */
+function savedPos(): { x: number; y: number } | null {
   try {
     const saved = localStorage.getItem(POS_KEY);
     if (saved) {
       const p = JSON.parse(saved) as { x?: unknown; y?: unknown };
-      if (typeof p.x === "number" && typeof p.y === "number") return clampPos(p.x, p.y);
+      if (typeof p.x === "number" && typeof p.y === "number" && !(p.x < LOGO_ZONE.w && p.y < LOGO_ZONE.h)) {
+        return clampPos(p.x, p.y);
+      }
     }
   } catch {
     // localStorage corrupto/inaccesible → default
   }
-  return clampPos(window.innerWidth - FAB_SIZE - 24, window.innerHeight - FAB_SIZE - 24);
+  return null;
+}
+
+function initialPos() {
+  return savedPos() ?? defaultPos();
 }
 
 /**
@@ -80,7 +94,10 @@ function DemoFabInner() {
   const drag = useRef<{ pointerId: number; dx: number; dy: number; startX: number; startY: number; moved: number } | null>(null);
 
   useEffect(() => {
-    const onResize = () => setPos((p) => clampPos(p.x, p.y));
+    // Sin posición guardada sigue anclado abajo a la derecha (la ventana puede
+    // arrancar con un tamaño provisional y crecer después).
+    const onResize = () => setPos((p) => (savedPos() ? clampPos(p.x, p.y) : defaultPos()));
+    onResize();
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);

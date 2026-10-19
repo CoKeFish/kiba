@@ -8,7 +8,7 @@ import { api } from "@kiba/shared/lib/api";
 import { chain } from "@kiba/shared/lib/chain";
 import { useDateLocale } from "@kiba/shared/lib/dateLocale";
 import { DEVELOPER_URL } from "@kiba/shared/lib/sites";
-import { EmptyState, Page, PageHeader, Panel, Switch } from "@kiba/shared/ui/kit";
+import { EmptyState, Page, PageHeader, Panel, Split, Switch } from "@kiba/shared/ui/kit";
 import { useAdvanced } from "@/lib/advanced";
 import "./settings.css";
 
@@ -95,7 +95,7 @@ function ConnectedAssistants() {
       flush
     >
       {isLoading ? (
-        <p className="k-hint" style={{ padding: "0 20px 16px" }}>
+        <p className="k-hint" style={{ padding: "0 24px 16px" }}>
           {t("common.loading")}
         </p>
       ) : conns.length === 0 ? (
@@ -156,8 +156,12 @@ export default function Settings() {
   });
 
   return (
-    <Page narrow>
-      <PageHeader title={t("settings.title")} description={t("settings_page.subtitle")} />
+    <Page tone="yellow">
+      <PageHeader title={t("settings.title")} description={t("settings_page.subtitle")} mascot="/agents/triangulo.png" />
+
+      <Split
+        main={
+          <>
 
       <Panel title={t("settings_page.account_title")}>
         {me ? (
@@ -169,22 +173,6 @@ export default function Settings() {
         ) : (
           <p className="k-hint">{t("settings.loading_profile")}</p>
         )}
-      </Panel>
-
-      <Panel>
-        <label className="k-toggle-row" htmlFor="advanced-switch" style={{ cursor: "pointer" }}>
-          <div>
-            <p className="k-toggle-row__title">{t("nav.advanced_toggle")}</p>
-            <p className="k-toggle-row__desc">{t("settings_page.advanced_desc")}</p>
-          </div>
-          <Switch id="advanced-switch" checked={advanced} onChange={setAdvanced} />
-        </label>
-        <ul className="set-reveals">
-          <li>{t("settings_page.reveal_playground")}</li>
-          <li>{t("settings_page.reveal_usage")}</li>
-          <li>{t("settings_page.reveal_keys")}</li>
-          <li>{t("settings_page.reveal_wallet")}</li>
-        </ul>
       </Panel>
 
       <ConnectedAssistants />
@@ -238,12 +226,35 @@ export default function Settings() {
         </Panel>
       )}
 
+          </>
+        }
+        rail={
+          <>
+      <Panel sticker tinted>
+        <label className="k-toggle-row" htmlFor="advanced-switch" style={{ cursor: "pointer" }}>
+          <div>
+            <p className="k-toggle-row__title">{t("nav.advanced_toggle")}</p>
+            <p className="k-toggle-row__desc">{t("settings_page.advanced_desc")}</p>
+          </div>
+          <Switch id="advanced-switch" checked={advanced} onChange={setAdvanced} />
+        </label>
+        <ul className="set-reveals">
+          <li>{t("settings_page.reveal_playground")}</li>
+          <li>{t("settings_page.reveal_usage")}</li>
+          <li>{t("settings_page.reveal_keys")}</li>
+          <li>{t("settings_page.reveal_wallet")}</li>
+        </ul>
+      </Panel>
+
       <Panel title={t("settings_page.dev_title")} description={t("settings_page.dev_desc")}>
         <a href={DEVELOPER_URL} className="k-btn k-btn--secondary">
           {t("nav.for_developers")}
-          <ExternalLink size={14} />
+          <ExternalLink size={16} />
         </a>
       </Panel>
+          </>
+        }
+      />
     </Page>
   );
 }

@@ -5,13 +5,13 @@ import { format } from "date-fns";
 import { BookOpen, Trash2 } from "lucide-react";
 import { api } from "@kiba/shared/lib/api";
 import { DOCS_URL } from "@kiba/shared/lib/sites";
-import { CopyCode, EmptyState, Notice, Page, PageHeader, Panel } from "@kiba/shared/ui/kit";
+import { CopyCode, EmptyState, Notice, Page, PageHeader, Panel, Split } from "@kiba/shared/ui/kit";
 import "./credentials.css";
 
 export default function Credentials() {
   const { t } = useTranslation();
   return (
-    <Page>
+    <Page tone="red">
       <PageHeader
         title={t("credentials.title")}
         description={t("money.credentials.subtitle")}
@@ -22,8 +22,7 @@ export default function Credentials() {
           </a>
         }
       />
-      <ApiKeysSection />
-      <OAuthSection />
+      <Split main={<ApiKeysSection />} rail={<OAuthSection />} />
     </Page>
   );
 }
@@ -59,6 +58,7 @@ function ApiKeysSection() {
 
   return (
     <Panel
+      sticker
       title={t("credentials.api_keys_title")}
       description={
         <>

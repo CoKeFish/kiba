@@ -84,6 +84,7 @@ export default function Overview() {
       </section>
 
       <Split
+        railFirst
         rail={
           <>
             <div className="k-panel k-panel--sticker k-panel--tone k-tone-green home-balance">

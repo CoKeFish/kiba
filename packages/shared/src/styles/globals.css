@@ -211,10 +211,10 @@ h1, h2, h3, h4, h5, h6 {
   background: var(--color-primary-soft);
   transform: rotate(-3deg);
 }
+/* La barra entera hace scroll si no cabe (con opciones avanzadas, en pantallas bajas). */
+.k-side { overflow-y: auto; }
 .k-side__nav {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
+  flex: 1 0 auto;
   padding: 8px 12px 12px;
   display: flex;
   flex-direction: column;
@@ -264,7 +264,9 @@ h1, h2, h3, h4, h5, h6 {
   box-shadow: var(--sticker-shadow-sm);
 }
 .k-nav-item.active .k-nav-item__icon { background: var(--tone); color: var(--c-ink); }
-.k-nav-item__ext { margin-left: auto; opacity: 0.6; }
+.k-nav-item__ext { margin-left: auto; opacity: 0.6; flex-shrink: 0; }
+/* Enlaces a la otra web: una línea, más discretos. */
+a.k-nav-item { white-space: nowrap; font-size: 15px; }
 
 .k-side__foot {
   border-top: 2px solid var(--c-ink);
@@ -366,6 +368,7 @@ h1, h2, h3, h4, h5, h6 {
 @media (max-width: 1240px) {
   .k-split { grid-template-columns: minmax(0, 1fr); }
   .k-split__rail { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); align-items: start; }
+  .k-split--rail-first .k-split__rail { order: -1; }
 }
 
 /* Panel: agrupa contenido relacionado. */

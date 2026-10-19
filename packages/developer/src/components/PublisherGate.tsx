@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { useMutation } from "@tanstack/react-query";
 import { BarChart3, Coins, Rocket } from "lucide-react";
 import { api } from "@kiba/shared/lib/api";
@@ -35,21 +35,23 @@ export function PublisherGate({ children }: { children: ReactNode }) {
   ];
 
   return (
-    <main className="dev-gate">
-      <div className="k-panel dev-gate__card">
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 12 }}>
-          <img src={MASCOT} alt="" aria-hidden className="dev-gate__mascot" />
-          <div style={{ width: 150 }}>
-            <LanguageSwitcher />
-          </div>
+    <main className="dev-gate k-tone-purple">
+      <div className="k-panel k-panel--sticker dev-gate__card">
+        <img src={MASCOT} alt="" aria-hidden className="dev-gate__mascot" />
+        <div className="dev-gate__lang">
+          <LanguageSwitcher />
         </div>
-        <h1 className="dev-gate__title">{t("publisher_gate.title")}</h1>
+        <h1 className="dev-gate__title">
+          <Trans i18nKey="dev2.gate.title_rich" components={{ mark: <span className="k-mark" /> }} />
+        </h1>
         <p className="dev-gate__desc">{t("publisher_gate.desc")}</p>
 
         <ul className="dev-gate__benefits">
-          {benefits.map((f) => (
-            <li key={f.titleKey}>
-              <f.icon size={20} />
+          {benefits.map((f, i) => (
+            <li key={f.titleKey} className={["k-tone-blue", "k-tone-green", "k-tone-yellow"][i]}>
+              <span className="dev-fact__icon">
+                <f.icon size={20} strokeWidth={2.25} />
+              </span>
               <div>
                 <p className="dev-gate__benefit-title">{t(f.titleKey)}</p>
                 <p className="dev-gate__benefit-text">{t(f.descKey, { pct: 95 })}</p>

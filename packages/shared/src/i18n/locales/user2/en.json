@@ -1,0 +1,32 @@
+{
+  "connect2": {
+    "none_title": "No assistant connected yet",
+    "none_text": "Once you finish the steps, your assistant shows up here and you can start asking it for things.",
+    "examples_title": "Then ask for things like this",
+    "examples_desc": "Type it in the chat as usual. Kiba picks the service and pays for it from your balance.",
+    "example_1": "“Make me a birthday song for Ana”",
+    "example_2": "“Create a 3D model of a coffee mug”",
+    "example_3": "“Summarize what this web page says”"
+  },
+  "services2": {
+    "try": "Try:",
+    "suggest_1": "song",
+    "suggest_2": "3D model",
+    "suggest_3": "translate",
+    "suggest_4": "read a website"
+  },
+  "results2": {
+    "filter_label": "Filter results",
+    "all": "All",
+    "none_in_filter": "No results with this status"
+  },
+  "auth2": {
+    "hero_title": "Ask for what you need. <mark>Kiba pays for it.</mark>",
+    "point_1": "Connect Kiba to Claude or ChatGPT once.",
+    "point_2": "Ask in the chat; the service is paid from your balance.",
+    "point_3": "Top up in your currency, whenever you want."
+  },
+  "usage2": {
+    "no_data": "No data"
+  }
+}

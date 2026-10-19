@@ -1,11 +1,11 @@
 /* Playground. Usa los tokens del kit. */
-.pg-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.pg-right { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.pg-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+.pg-right { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
 .pg-form { display: flex; flex-direction: column; gap: 16px; }
 
 .pg-agent { display: flex; align-items: center; gap: 10px; }
-.pg-agent__mascot { width: 40px; height: 40px; object-fit: contain; flex-shrink: 0; }
-.pg-prompt { height: 34px; font-size: 13px; padding: 0 12px; }
+.pg-agent__mascot { width: 52px; height: 52px; object-fit: contain; flex-shrink: 0; }
+.k-choice.pg-prompt { height: 38px; font-size: 16px; padding: 2px 14px 0; }
 .pg-payload { min-height: 180px; }
 
 .pg-run {
@@ -26,17 +26,18 @@
   max-height: 360px;
   overflow: auto;
   padding: 14px;
-  border-radius: 12px;
-  background: var(--ink-900);
+  border-radius: 14px;
+  border: 2px solid var(--c-ink);
+  background: var(--c-ink);
   color: #e9e6f5;
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
 }
 .pg-json--err { color: #ffb4c0; }
-.pg-json--placeholder { display: grid; place-items: center; text-align: center; color: #a9a4bf; font-family: var(--font-sans); font-size: 14px; }
+.pg-json--placeholder { display: grid; place-items: center; text-align: center; color: #a9a4bf; font-family: var(--font-sans); font-size: 16px; }
 
 .pg-meta {
   margin: 14px 0 0;
@@ -44,37 +45,37 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;
 }
-.pg-meta dt { font-size: 13px; color: var(--color-fg-subtle); }
-.pg-meta dd { margin: 2px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pg-meta dt { font-size: 14px; color: var(--color-fg-subtle); }
+.pg-meta dd { margin: 2px 0 0; font-family: var(--font-display); font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
 
 /* Flujo de pago: secuencia real de pasos (cotizar → pagar → ejecutar → resultado). */
 .pg-flow { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.pg-flow__step { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; padding-bottom: 16px; }
+.pg-flow__step { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; padding-bottom: 16px; }
 .pg-flow__step:last-child { padding-bottom: 0; }
 .pg-flow__step:not(:last-child)::before {
   content: "";
   position: absolute;
-  left: 11px;
-  top: 26px;
+  left: 14px;
+  top: 32px;
   bottom: 2px;
   width: 2px;
   background: var(--color-border);
 }
 .pg-flow__step.is-done:not(:last-child)::before { background: var(--color-success); }
 .pg-flow__dot {
-  width: 24px;
-  height: 24px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  border: 2px solid var(--color-border-strong);
+  border: 2px solid var(--c-ink);
   background: var(--color-bg-card);
   color: #fff;
 }
-.pg-flow__step.is-done .pg-flow__dot { background: var(--color-success); border-color: var(--color-success); }
-.pg-flow__step.is-active .pg-flow__dot { border-color: var(--color-primary); box-shadow: 0 0 0 4px var(--color-primary-soft); }
-.pg-flow__title { margin: 0; font-weight: 600; font-size: 14px; }
-.pg-flow__detail { margin: 2px 0 0; font-size: 13px; color: var(--color-fg-muted); }
+.pg-flow__step.is-done .pg-flow__dot { background: var(--c-green); color: var(--c-ink); }
+.pg-flow__step.is-active .pg-flow__dot { background: var(--tone); box-shadow: var(--sticker-shadow-sm); }
+.pg-flow__title { margin: 0; font-family: var(--font-display); font-weight: 800; font-size: 18px; }
+.pg-flow__detail { margin: 2px 0 0; font-size: 15px; color: var(--color-fg-muted); }
 
-@media (max-width: 960px) { .pg-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1100px) { .pg-grid { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 520px) { .pg-meta { grid-template-columns: minmax(0, 1fr); } }

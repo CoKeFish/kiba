@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@kiba/shared/lib/api";
 import { useAuth } from "@kiba/shared/lib/auth";
-import { Page, PageHeader } from "@kiba/shared/ui/kit";
+import { Page, PageHeader, Split } from "@kiba/shared/ui/kit";
 import { RechargeWalletKit } from "@/components/RechargeWalletKit";
 import "./wallet.css";
 
@@ -22,13 +22,22 @@ export default function Wallet() {
   const { data: spend } = useQuery({ queryKey: ["spend"], queryFn: api.spend });
 
   return (
-    <Page>
-      <PageHeader title={t("money.wallet.title")} description={t("money.wallet.subtitle")} />
+    <Page tone="purple">
+      <PageHeader
+        title={t("money.wallet.title")}
+        description={t("money.wallet.subtitle")}
+        mascot="/agents/morado-sentado.png"
+      />
 
-      {!spend && <p className="k-hint">{t("common.loading")}</p>}
-      <Suspense fallback={null}>{user && <PayWallet email={user.email} />}</Suspense>
-
-      {wallet && (
+      <Split
+        main={
+          <>
+            {!spend && <p className="k-hint">{t("common.loading")}</p>}
+            <Suspense fallback={null}>{user && <PayWallet email={user.email} />}</Suspense>
+          </>
+        }
+        rail={
+          wallet && (
         <RechargeWalletKit
           // Con wallet de pagos, recargar es llevar USDC ahí; sin ella, a la wallet anterior.
           walletAddress={spend?.address ?? wallet.pubkey}
@@ -38,7 +47,9 @@ export default function Wallet() {
             qc.invalidateQueries({ queryKey: ["spend"] });
           }}
         />
-      )}
+          )
+        }
+      />
     </Page>
   );
 }

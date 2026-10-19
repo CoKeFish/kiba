@@ -138,6 +138,7 @@ export function PayWalletBody({
 
   return (
     <Panel
+      sticker
       title={
         <span className="wallet-title">
           {t("paywallet.title")}

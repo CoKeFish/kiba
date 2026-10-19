@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { format } from "date-fns";
+import { useDateLocale } from "@kiba/shared/lib/dateLocale";
 import { ExternalLink } from "lucide-react";
 import { api, type Transaction } from "@kiba/shared/lib/api";
 import {
@@ -30,6 +31,7 @@ const STATUS_BADGE: Record<Transaction["status"], string> = {
 
 export default function Transactions() {
   const { t } = useTranslation();
+  const locale = useDateLocale();
   const [filter, setFilter] = useState<Filter>("all");
   const { data: txs = [], isLoading } = useQuery({
     queryKey: ["transactions", "all"],
@@ -39,10 +41,11 @@ export default function Transactions() {
   const filtered = txs.filter((tx: Transaction) => filter === "all" || tx.type === filter);
 
   return (
-    <Page>
-      <PageHeader title={t("transactions.title")} description={t("money.transactions.subtitle")} />
+    <Page tone="green">
+      <PageHeader title={t("transactions.title")} description={t("money.transactions.subtitle")} mascot="/agents/circulo-peek.png" />
 
       <Panel
+        sticker
         title={t("transactions.card_title")}
         description={t("transactions.entries", { count: filtered.length })}
         action={
@@ -79,7 +82,7 @@ export default function Transactions() {
                 {filtered.map((tx) => (
                   <tr key={tx.id}>
                     <td className="k-mono k-num" style={{ color: "var(--color-fg-muted)" }}>
-                      {format(new Date(tx.created_at * 1000), "MMM d, HH:mm:ss")}
+                      {format(new Date(tx.created_at * 1000), "d MMM, HH:mm:ss", { locale })}
                     </td>
                     <td>
                       <span className={`k-badge ${TYPE_BADGE[tx.type] ?? ""}`}>

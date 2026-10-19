@@ -28,7 +28,7 @@ export default function PublisherAgents() {
   }, [myAgents, query]);
 
   return (
-    <Page>
+    <Page tone="pink">
       <PageHeader
         title={t("publisher.agents.title")}
         description={t("dev.services.desc")}

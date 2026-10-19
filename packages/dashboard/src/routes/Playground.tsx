@@ -214,7 +214,7 @@ export default function Playground() {
   }
 
   return (
-    <Page>
+    <Page tone="blue">
       <PageHeader
         title={t("playground.title")}
         description={t("money.playground.subtitle")}
@@ -228,7 +228,7 @@ export default function Playground() {
 
       <div className="pg-grid">
         {/* ── Petición ── */}
-        <Panel title={t("playground.send_title")} description={t("playground.send_desc")}>
+        <Panel title={t("playground.send_title")} description={t("playground.send_desc")} sticker>
           <div className="pg-form">
             <div className="k-field">
               <label className="k-label" htmlFor="pg-agent">

@@ -1,49 +1,99 @@
 /* Catálogo de servicios — complementos del kit (k-*). */
 .svc-search {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px 24px;
 }
 .svc-search__field {
   position: relative;
-  flex: 1 1 320px;
   display: block;
 }
 .svc-search__field svg {
   position: absolute;
-  left: 14px;
+  left: 18px;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--color-fg-subtle);
+  color: var(--c-ink);
   pointer-events: none;
 }
 .svc-search__field .k-input {
-  padding-left: 42px;
-  height: 46px;
+  padding-left: 50px;
+  height: 58px;
+  font-size: 19px;
+  border-color: var(--c-ink);
 }
+.svc-suggest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 15px;
+  color: var(--color-fg-muted);
+}
+.svc-suggest__chip {
+  height: 34px;
+  padding: 1px 14px 0;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--c-ink) 25%, transparent);
+  background: var(--color-bg-card);
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--c-ink);
+  cursor: pointer;
+}
+.svc-suggest__chip:hover { border-color: var(--c-ink); }
 
 .svc-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 20px;
 }
+/* Tarjeta con la franja del color de su personaje, como la lista de la landing. */
 .svc-card {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 18px 20px;
+  gap: 12px;
+  padding: 20px 22px 20px 28px;
+  overflow: hidden;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
+.svc-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  background: var(--tone);
+}
+.svc-card:hover {
+  border-color: var(--c-ink);
+  box-shadow: var(--sticker-shadow);
+  transform: translate(-2px, -2px);
+}
+@media (prefers-reduced-motion: reduce) { .svc-card { transition: none; } .svc-card:hover { transform: none; } }
 .svc-card__top {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
 }
 .svc-card__mascot {
-  width: 44px;
-  height: 44px;
-  object-fit: contain;
+  width: 60px;
+  height: 60px;
   flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  border: 2px solid var(--c-ink);
+  background: var(--tone-soft);
+}
+.svc-card__mascot img {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
 }
 .svc-card__heading {
   display: flex;
@@ -54,14 +104,21 @@
 }
 .svc-card__title {
   margin: 0;
-  font-size: 19px;
-  font-weight: 700;
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.1;
 }
 .svc-card__desc {
   margin: 0;
   color: var(--color-fg-muted);
-  font-size: 14px;
+  font-size: 16px;
+  line-height: 1.5;
   flex: 1;
+  /* Descripciones largas (bilingües, técnicas): cuatro líneas y el resto con title. */
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .svc-card__price {
   margin: 0;
@@ -72,10 +129,15 @@
   font-variant-numeric: tabular-nums;
 }
 .svc-card__price strong {
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 19px;
+  padding: 2px 10px 0;
+  border-radius: 10px;
+  background: var(--tone-soft);
 }
 .svc-card__price span {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--color-fg-subtle);
 }
 .svc-card__tech {
@@ -86,7 +148,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 13px;
+  font-size: 14px;
 }
 .svc-card__tech > div {
   display: flex;
@@ -106,5 +168,6 @@
   text-align: right;
 }
 .svc-card__foot {
-  padding-top: 4px;
+  padding-top: 2px;
 }
+.svc-card__foot .k-hint { font-size: 15px; }

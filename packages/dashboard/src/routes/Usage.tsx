@@ -36,7 +36,7 @@ const TOOLTIP_STYLE = {
   backgroundColor: "#fff",
   border: "1px solid var(--color-border)",
   borderRadius: 10,
-  fontSize: 12,
+  fontSize: 14,
 };
 
 function dayKey(ts: number): string {
@@ -111,7 +111,7 @@ export default function Usage() {
   }, [calls]);
 
   return (
-    <Page>
+    <Page tone="yellow">
       <PageHeader
         title={t("usage.title")}
         description={t("money.usage.subtitle")}
@@ -124,14 +124,14 @@ export default function Usage() {
       />
 
       <div className="usage-kpis">
-        <Stat label={t("usage.total_spent")} value={formatKibixLabel(usdToKibix(stats.totalSpent))} hint={t("usage.approx_usd", { usd: formatUsd(stats.totalSpent) })} />
+        <Stat sticker tinted label={t("usage.total_spent")} value={formatKibixLabel(usdToKibix(stats.totalSpent))} hint={t("usage.approx_usd", { usd: formatUsd(stats.totalSpent) })} />
         <Stat label={t("usage.calls_made")} value={calls.length} hint={t("usage.calls_made_hint")} />
         <Stat
           label={t("usage.avg_cost")}
           value={calls.length > 0 ? formatKibixLabel(usdToKibix(stats.avgCost)) : "—"}
           hint={calls.length > 0 ? t("usage.avg_cost_per_call", { usd: formatUsd(stats.avgCost, 4) }) : t("usage.per_call")}
         />
-        <Stat label={t("usage.primary_channel")} value={stats.topChannel} hint={t("usage.primary_channel_hint")} />
+        <Stat label={t("usage.primary_channel")} value={stats.topChannel === "—" ? t("usage2.no_data") : stats.topChannel} hint={t("usage.primary_channel_hint")} />
       </div>
 
       <div className="k-grid k-grid--2">
@@ -154,7 +154,7 @@ export default function Usage() {
                     contentStyle={TOOLTIP_STYLE}
                     formatter={(v: number, name) => [`${formatKibix(v)} ${KIBIX_LABEL}`, name as string]}
                   />
-                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Legend wrapperStyle={{ fontSize: 14 }} />
                 </PieChart>
               </ResponsiveContainer>
             </div>

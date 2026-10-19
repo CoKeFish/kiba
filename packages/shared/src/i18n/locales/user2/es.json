@@ -1,0 +1,32 @@
+{
+  "connect2": {
+    "none_title": "Aún no hay un asistente conectado",
+    "none_text": "Cuando termines los pasos, tu asistente aparecerá aquí y podrás empezar a pedirle cosas.",
+    "examples_title": "Luego, pídele cosas así",
+    "examples_desc": "Escríbelo en el chat como siempre. Kiba elige el servicio y lo paga con tu saldo.",
+    "example_1": "«Hazme una canción de cumpleaños para Ana»",
+    "example_2": "«Crea un modelo 3D de una taza de café»",
+    "example_3": "«Resume lo que dice esta página web»"
+  },
+  "services2": {
+    "try": "Prueba:",
+    "suggest_1": "canción",
+    "suggest_2": "modelo 3D",
+    "suggest_3": "traducir",
+    "suggest_4": "leer una web"
+  },
+  "results2": {
+    "filter_label": "Filtrar resultados",
+    "all": "Todos",
+    "none_in_filter": "No hay resultados con este estado"
+  },
+  "auth2": {
+    "hero_title": "Pide lo que necesites. <mark>Kiba lo paga.</mark>",
+    "point_1": "Conecta Kiba a Claude o ChatGPT una sola vez.",
+    "point_2": "Pides en el chat; el servicio se paga con tu saldo.",
+    "point_3": "Recargas en tu moneda, cuando quieras."
+  },
+  "usage2": {
+    "no_data": "Sin datos"
+  }
+}

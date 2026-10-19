@@ -20,12 +20,13 @@
 }
 .set-field__label {
   margin: 0;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--color-fg-subtle);
 }
 .set-field__value {
   margin: 2px 0 0;
-  font-weight: 500;
+  font-size: 17px;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 .set-field__actions {
@@ -35,12 +36,13 @@
 }
 
 .set-reveals {
-  margin: 14px 0 0;
+  margin: 16px 0 0;
   padding: 12px 14px 12px 32px;
   list-style: disc;
-  border-radius: 12px;
-  background: var(--color-bg-sunken);
-  font-size: 14px;
+  border-radius: 14px;
+  background: var(--color-bg-card);
+  border: 1.5px solid color-mix(in srgb, var(--c-ink) 14%, transparent);
+  font-size: 15px;
   color: var(--color-fg-muted);
   display: flex;
   flex-direction: column;
@@ -62,7 +64,7 @@
 }
 /* Vacío dentro de un panel de ajustes: más contenido que protagonismo. */
 .set-assistants .k-empty__title {
-  font-size: 16px;
-  font-family: var(--font-sans);
-  font-weight: 600;
+  font-size: 18px;
 }
+.set-reveals li::marker { color: var(--c-ink); }
+.k-panel--tone .k-toggle-row__title { font-family: var(--font-display); font-size: 22px; font-weight: 800; }

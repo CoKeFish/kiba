@@ -1,13 +1,14 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { format } from "date-fns";
 import { api, type CallResult } from "@kiba/shared/lib/api";
 import { serviceToName } from "@kiba/shared/lib/agents";
-import { mascotFor } from "@kiba/shared/lib/agentMascots";
+import { serviceLook } from "@/lib/mascotTone";
 import { useDateLocale } from "@kiba/shared/lib/dateLocale";
 import { baseUnitsToKibix, formatKibixLabel } from "@kiba/shared/lib/format";
-import { EmptyState, Page, PageHeader, Panel } from "@kiba/shared/ui/kit";
+import { EmptyState, Page, PageHeader, Panel, Tabs } from "@kiba/shared/ui/kit";
 import "./results.css";
 
 /** Clase k-badge según el estado de la llamada. */
@@ -19,8 +20,11 @@ export function statusBadge(status: CallResult["status"]) {
       : "k-badge k-badge--warn";
 }
 
+type Filter = "all" | CallResult["status"];
+
 export default function Results() {
   const { t } = useTranslation();
+  const [filter, setFilter] = useState<Filter>("all");
   const locale = useDateLocale();
   const { data: results = [], isLoading } = useQuery({
     queryKey: ["results"],
@@ -29,54 +33,71 @@ export default function Results() {
     refetchInterval: (q) => (q.state.data?.some((r) => r.status === "pending") ? 5000 : false),
   });
 
-  return (
-    <Page>
-      <PageHeader title={t("results.title")} description={t("results.subtitle")} />
+  const count = (f: Filter) => (f === "all" ? results.length : results.filter((r) => r.status === f).length);
+  const shown = filter === "all" ? results : results.filter((r) => r.status === filter);
 
-      <Panel flush>
-        {isLoading ? (
-          <p className="k-hint" style={{ padding: "16px 20px" }}>
-            {t("results.loading")}
-          </p>
-        ) : results.length === 0 ? (
+  return (
+    <Page tone="red">
+      <PageHeader title={t("results.title")} description={t("results.subtitle")} mascot="/agents/cuadrado-peek.png" />
+
+      {isLoading ? (
+        <p className="k-hint">{t("results.loading")}</p>
+      ) : results.length === 0 ? (
+        <Panel sticker>
           <EmptyState
             mascot="/agents/cuadrado.png"
             title={t("home.results_empty_title")}
             text={t("home.results_empty_text")}
             action={
-              <Link to="/app/connect" className="k-btn k-btn--secondary">
+              <Link to="/app/connect" className="k-btn k-btn--primary">
                 {t("home.connect_cta")}
               </Link>
             }
           />
-        ) : (
-          <ul className="k-list">
-            {results.map((r) => (
-              <li key={r.resultId}>
-                <Link to={`/app/results/${r.resultId}`} className="k-row">
-                  <img
-                    src={mascotFor(r.service)}
-                    alt=""
-                    aria-hidden
-                    width={32}
-                    height={32}
-                    style={{ objectFit: "contain" }}
-                  />
-                  <div className="k-row__main">
-                    <p className="k-row__title">{serviceToName(r.service)}</p>
-                    <p className="k-row__meta">
-                      {format(new Date(r.createdAt * 1000), "PPp", { locale })}
-                      {r.costBaseUnits != null &&
-                        ` · ${formatKibixLabel(baseUnitsToKibix(r.costBaseUnits))}`}
-                    </p>
-                  </div>
-                  <span className={statusBadge(r.status)}>{t(`results.status.${r.status}`)}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
+        </Panel>
+      ) : (
+        <>
+          <Tabs
+            label={t("results2.filter_label")}
+            value={filter}
+            onChange={setFilter}
+            options={(["all", "done", "pending", "error"] as Filter[]).map((f) => ({
+              value: f,
+              label: `${f === "all" ? t("results2.all") : t(`results.status.${f}`)} · ${count(f)}`,
+            }))}
+          />
+          {shown.length === 0 ? (
+            <Panel>
+              <EmptyState title={t("results2.none_in_filter")} />
+            </Panel>
+          ) : (
+            <ul className="result-grid">
+              {shown.map((r) => {
+                const { mascot, tone } = serviceLook(r.service);
+                return (
+                  <li key={r.resultId}>
+                    <Link to={`/app/results/${r.resultId}`} className={`k-panel result-card k-tone-${tone}`}>
+                      <span className="result-card__mascot">
+                        <img src={mascot} alt="" aria-hidden />
+                      </span>
+                      <span className="result-card__body">
+                        <span className="result-card__title">{serviceToName(r.service)}</span>
+                        <span className="result-card__meta">{format(new Date(r.createdAt * 1000), "PPp", { locale })}</span>
+                        <span className="result-card__foot">
+                          <span className={statusBadge(r.status)}>{t(`results.status.${r.status}`)}</span>
+                          {r.costBaseUnits != null && (
+                            <span className="result-card__cost">{formatKibixLabel(baseUnitsToKibix(r.costBaseUnits))}</span>
+                          )}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
     </Page>
   );
 }

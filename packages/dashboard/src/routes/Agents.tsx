@@ -7,11 +7,13 @@ import { chain } from "@kiba/shared/lib/chain";
 import { serviceToName, solToUsd } from "@kiba/shared/lib/agents";
 import { ArrowRight, Search } from "lucide-react";
 import { DEMO_AGENTS, DEMO_AGENT_TAGS } from "@/lib/demoAgents";
-import { mascotFor } from "@kiba/shared/lib/agentMascots";
+import { serviceLook } from "@/lib/mascotTone";
 import { useTranslation } from "react-i18next";
 import { EmptyState, Page, PageHeader, Panel, Tabs } from "@kiba/shared/ui/kit";
 import { useAdvanced } from "@/lib/advanced";
 import "./agents.css";
+
+const SUGGESTIONS = ["services2.suggest_1", "services2.suggest_2", "services2.suggest_3", "services2.suggest_4"];
 
 const shortAddr = (a: string) => (a.length > 12 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a);
 
@@ -89,10 +91,10 @@ export default function Agents() {
   );
 
   return (
-    <Page>
-      <PageHeader title={t("services.title")} description={t("services.subtitle")} />
+    <Page tone="pink">
+      <PageHeader title={t("services.title")} description={t("services.subtitle")} mascot="/agents/heart-peek.png" />
 
-      <div className="svc-search">
+      <div className="svc-search k-panel k-panel--sticker k-panel--tone">
         <label className="svc-search__field">
           <Search size={18} aria-hidden />
           <span className="k-sr-only">{t("services.search_label")}</span>
@@ -104,6 +106,14 @@ export default function Agents() {
             placeholder={t("services.search_placeholder")}
           />
         </label>
+        <div className="svc-suggest">
+          <span>{t("services2.try")}</span>
+          {SUGGESTIONS.map((k) => (
+            <button key={k} type="button" className="svc-suggest__chip" onClick={() => setQuery(t(k))}>
+              {t(k)}
+            </button>
+          ))}
+        </div>
         {advanced && (
           <Tabs
             label={t("agents.search_mode_label")}
@@ -137,17 +147,20 @@ export default function Agents() {
             const tag = matchTag(a, mode);
             const priceUsd = solToUsd(a.pricePerCall);
             const isMine = myServices.has(a.service);
+            const { mascot, tone } = serviceLook(a.service);
 
             return (
-              <article key={a.service} className="k-panel svc-card">
+              <article key={a.service} className={`k-panel svc-card k-tone-${tone}`}>
                 <div className="svc-card__top">
-                  <img src={mascotFor(a.service)} alt="" aria-hidden className="svc-card__mascot" />
+                  <span className="svc-card__mascot">
+                    <img src={mascot} alt="" aria-hidden />
+                  </span>
                   <div className="svc-card__heading">
                     <h2 className="svc-card__title">{serviceToName(a.service)}</h2>
                     {isMine && <span className="k-badge k-badge--brand">{t("services.yours")}</span>}
                   </div>
                 </div>
-                <p className="svc-card__desc">{a.description}</p>
+                <p className="svc-card__desc" title={a.description}>{a.description}</p>
                 <p className="svc-card__price">
                   <strong>{t("services.price", { price: formatKibixLabel(usdToKibix(priceUsd)) })}</strong>
                   <span>≈ {formatUsd(priceUsd, 4)}</span>

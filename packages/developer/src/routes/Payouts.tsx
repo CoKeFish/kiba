@@ -6,7 +6,7 @@ import { formatUsd, shortSig } from "@kiba/shared/lib/format";
 import { chain } from "@kiba/shared/lib/chain";
 import { serviceToName } from "@/components/AgentManager";
 import { Check, Copy, ExternalLink, Loader2 } from "lucide-react";
-import { EmptyState, Notice, Page, PageHeader, Panel, Stat, Switch } from "@kiba/shared/ui/kit";
+import { EmptyState, Notice, Page, PageHeader, Panel, Split, Stat, Switch } from "@kiba/shared/ui/kit";
 
 /** URL del explorer para una ref on-chain de settlement (tx / contract). null = sin link. */
 function refUrl(r: SettlementRef): string | null {
@@ -86,31 +86,39 @@ export default function PublisherPayouts() {
     status === "settled" ? "k-badge--ok" : status === "pending" ? "k-badge--warn" : "k-badge--err";
 
   return (
-    <Page>
+    <Page tone="red">
       <PageHeader
         title={t("dev.payouts.title")}
         description={t("publisher.payouts.subtitle", { network: chain.networkLabel, netPct })}
+        mascot="/agents/cuadrado-peek.png"
       />
 
-      <div className="k-grid k-grid--3">
+      <Split
+        railFirst
+        rail={
+          <>
         <Stat
           label={t("publisher.payouts.kpi_to_settle")}
-          value={isLoading ? "—" : formatUsd(pendingUsd)}
+          value={isLoading ? undefined : formatUsd(pendingUsd)}
           hint={t("publisher.payouts.kpi_to_settle_hint", { min: minAsset.toFixed(2), asset })}
+          sticker
+          tinted
         />
         <Stat
           label={t("publisher.payouts.kpi_in_wallet")}
-          value={isLoading ? "—" : formatUsd(availableUsd)}
+          value={isLoading ? undefined : formatUsd(availableUsd)}
           hint={data ? `${availableAsset.toFixed(4)} ${asset} · ${t("publisher.payouts.kpi_in_wallet_hint")}` : undefined}
         />
         <Stat
           label={t("publisher.payouts.kpi_lifetime")}
-          value={isLoading ? "—" : formatUsd(data?.totals.earned_usd ?? 0)}
+          value={isLoading ? undefined : formatUsd(data?.totals.earned_usd ?? 0)}
           hint={t("publisher.payouts.kpi_lifetime_hint", { feePct })}
         />
-      </div>
-
-      <Panel title={t("publisher.payouts.wallet_title")} description={t("publisher.payouts.wallet_desc", { netPct })}>
+          </>
+        }
+        main={
+          <>
+      <Panel title={t("publisher.payouts.wallet_title")} description={t("publisher.payouts.wallet_desc", { netPct })} sticker>
         {wallets.map((w) => (
           <div className="dev-wallet" key={w.address}>
             <span title={w.address}>{w.address}</span>
@@ -120,7 +128,7 @@ export default function PublisherPayouts() {
               onClick={() => copy(w.address)}
               aria-label={t("publisher.payouts.copy_address")}
             >
-              {copied === w.address ? <Check size={14} /> : <Copy size={14} />}
+              {copied === w.address ? <Check size={16} /> : <Copy size={16} />}
             </button>
             <a
               href={chain.explorerAddr(w.address)}
@@ -129,7 +137,7 @@ export default function PublisherPayouts() {
               className="k-btn k-btn--ghost k-btn--sm"
               aria-label={t("publisher.payouts.open_explorer")}
             >
-              <ExternalLink size={14} />
+              <ExternalLink size={16} />
             </a>
           </div>
         ))}
@@ -160,13 +168,13 @@ export default function PublisherPayouts() {
         <div className="dev-payout-actions">
           <button
             type="button"
-            className="k-btn k-btn--primary"
+            className="k-btn k-btn--primary k-btn--lg"
             onClick={() => settleMut.mutate()}
             disabled={settleMut.isPending}
           >
             {settleMut.isPending ? (
               <>
-                <Loader2 size={14} className="dev-spin" /> {t("publisher.payouts.settling")}
+                <Loader2 size={16} className="dev-spin" /> {t("publisher.payouts.settling")}
               </>
             ) : (
               t("publisher.payouts.request_payout")
@@ -241,14 +249,14 @@ export default function PublisherPayouts() {
                       <td className="k-num">
                         {new Date(s.created_at * 1000).toLocaleDateString(i18n.resolvedLanguage, { year: "numeric", month: "short", day: "numeric" })}
                       </td>
-                      <td>{serviceToName(s.service)}</td>
+                      <td className="dev-nowrap">{serviceToName(s.service)}</td>
                       <td className="is-right k-num k-pos">{formatUsd(s.net_usd)}</td>
                       <td>
                         <span className={`k-badge ${badgeClass(s.status)}`}>{t(badgeKey)}</span>
                       </td>
                       <td className="is-right">
                         {link?.url ? (
-                          <a href={link.url} target="_blank" rel="noopener noreferrer" className="k-link k-mono">
+                          <a href={link.url} target="_blank" rel="noopener noreferrer" className="k-link k-mono dev-nowrap">
                             {shortSig(link.r.ref)} <ExternalLink size={12} />
                           </a>
                         ) : (
@@ -263,6 +271,9 @@ export default function PublisherPayouts() {
           </div>
         )}
       </Panel>
+          </>
+        }
+      />
     </Page>
   );
 }

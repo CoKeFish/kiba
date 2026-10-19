@@ -19,11 +19,14 @@ function useToken(name: string, fallback: string) {
   return value;
 }
 
+// Paleta de las mascotas, en orden, para repartir colores entre servicios.
+const MASCOT_COLORS = ["--c-purple", "--c-blue", "--c-green", "--c-yellow", "--c-pink", "--c-red"];
+
 export default function PublisherAnalytics() {
   const { t } = useTranslation();
-  const brand = useToken("--color-brand", "#6c48ff");
+  const barColor = useToken("--c-green", "#4fb94f");
+  const ink = useToken("--c-ink", "#1e1830");
   const grid = useToken("--color-bg-sunken", "#eef2f6");
-  const muted = useToken("--color-fg-subtle", "#6e6a83");
   const { data, isLoading } = useQuery({
     queryKey: ["publisher-overview"],
     queryFn: api.publisherOverview,
@@ -45,21 +48,24 @@ export default function PublisherAnalytics() {
   const hasSeriesData = series.some((p) => p.calls > 0);
 
   return (
-    <Page>
-      <PageHeader title={t("publisher.analytics.title")} description={t("publisher.analytics.subtitle")} />
+    <Page tone="green">
+      <PageHeader title={t("publisher.analytics.title")} description={t("publisher.analytics.subtitle")} mascot="/agents/circulo-peek.png" />
 
       <div className="k-grid k-grid--3">
-        <Stat label={t("publisher.analytics.kpi_total_calls")} value={isLoading ? "—" : totalCalls.toLocaleString()} />
         <Stat
           label={t("publisher.analytics.kpi_total_revenue")}
-          value={isLoading ? "—" : formatUsd(data?.totals.earned_usd ?? 0)}
+          value={isLoading ? undefined : formatUsd(data?.totals.earned_usd ?? 0)}
+          sticker
+          tinted
         />
-        <Stat label={t("publisher.analytics.kpi_active_agents")} value={isLoading ? "—" : String(data?.totals.agents ?? 0)} />
+        <Stat label={t("publisher.analytics.kpi_total_calls")} value={isLoading ? undefined : totalCalls.toLocaleString()} />
+        <Stat label={t("publisher.analytics.kpi_active_agents")} value={isLoading ? undefined : String(data?.totals.agents ?? 0)} />
       </div>
 
       <Panel
         title={t("publisher.analytics.calls_over_time")}
         description={t("publisher.analytics.calls_over_time_range", { days: ANALYTICS_DAYS })}
+        sticker
       >
         {isLoading ? (
           <p className="k-hint">{t("publisher.analytics.loading")}</p>
@@ -74,17 +80,24 @@ export default function PublisherAnalytics() {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={series} margin={{ top: 4, right: 4, bottom: 0, left: -20 }}>
                 <CartesianGrid vertical={false} stroke={grid} />
-                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: muted }} interval="preserveStartEnd" minTickGap={16} />
-                <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: muted }} />
+                <XAxis
+                  dataKey="label"
+                  tickLine={false}
+                  axisLine={{ stroke: ink, strokeWidth: 2 }}
+                  tick={{ fontSize: 13, fill: ink }}
+                  interval="preserveStartEnd"
+                  minTickGap={16}
+                />
+                <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 13, fill: ink }} />
                 <Tooltip
                   cursor={{ fill: grid }}
-                  contentStyle={{ borderRadius: 12, border: "1px solid rgba(27,23,48,.12)", fontSize: 13 }}
+                  contentStyle={{ borderRadius: 12, border: `2px solid ${ink}`, boxShadow: `3px 3px 0 ${ink}`, fontSize: 14 }}
                   formatter={(value: number, _name, item) => [
                     `${value.toLocaleString()} · ${formatUsd((item.payload as { earned_usd: number }).earned_usd)}`,
                     t("dev.analytics.calls"),
                   ]}
                 />
-                <Bar dataKey="calls" fill={brand} radius={[4, 4, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="calls" fill={barColor} stroke={ink} strokeWidth={2} radius={[6, 6, 0, 0]} maxBarSize={30} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -97,15 +110,17 @@ export default function PublisherAnalytics() {
         flush
       >
         {isLoading ? (
-          <p className="k-hint" style={{ padding: "0 20px 16px" }}>{t("publisher.analytics.loading")}</p>
+          <p className="k-hint" style={{ padding: "0 24px 16px" }}>{t("publisher.analytics.loading")}</p>
         ) : agents.length === 0 ? (
           <EmptyState mascot="/agents/estrella.png" title={t("publisher.analytics.no_revenue")} />
         ) : (
           <ul className="k-list">
-            {agents.map((a) => {
+            {agents.map((a, i) => {
+              const color = `var(${MASCOT_COLORS[i % MASCOT_COLORS.length]})`;
               const share = totalEarnedSol > 0 ? Math.round((a.totalEarnedSol / totalEarnedSol) * 100) : 0;
               return (
                 <li key={a.service} className="k-row">
+                  <span className="dev-dot" style={{ background: color }} aria-hidden />
                   <div className="k-row__main">
                     <p className="k-row__title">{serviceToName(a.service)}</p>
                     <p className="k-row__meta">
@@ -114,7 +129,7 @@ export default function PublisherAnalytics() {
                   </div>
                   <div className="dev-share" title={t("dev.analytics.share", { share })}>
                     <div className="dev-share__track">
-                      <div className="dev-share__fill" style={{ width: `${share}%` }} />
+                      <div className="dev-share__fill" style={{ width: `${share}%`, background: color }} />
                     </div>
                     <span className="k-hint k-num">{share}%</span>
                   </div>

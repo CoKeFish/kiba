@@ -31,14 +31,16 @@ export default function PublisherPricing() {
   ];
 
   return (
-    <Page>
-      <PageHeader title={t("publisher.pricing.title")} description={t("publisher.pricing.subtitle")} />
+    <Page tone="yellow">
+      <PageHeader title={t("publisher.pricing.title")} description={t("publisher.pricing.subtitle")} mascot="/agents/triangulo.png" />
 
       <Panel title={t("publisher.pricing.how_title")} description={t("publisher.pricing.how_desc")}>
         <div className="dev-facts">
           {facts.map((f) => (
             <div key={f.title} className="dev-fact">
-              <f.icon size={20} />
+              <span className="dev-fact__icon">
+                <f.icon size={22} strokeWidth={2.25} />
+              </span>
               <p className="dev-fact__title">{f.title}</p>
               <p className="dev-fact__text">{f.text}</p>
             </div>

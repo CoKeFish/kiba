@@ -2,35 +2,60 @@
 .connect-body {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 24px;
 }
 .connect-tab {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  max-width: 640px;
+  gap: 20px;
 }
 .connect-tab__title {
   margin: 0;
-  font-size: 22px;
-  font-weight: 700;
+  font-size: 28px;
+  font-weight: 800;
   display: flex;
   align-items: center;
   gap: 10px;
 }
 .connect-tab__lead {
-  margin: 4px 0 0;
+  margin: 6px 0 0;
+  font-size: 17px;
   color: var(--color-fg-muted);
   max-width: 60ch;
 }
 .connect-step-text {
-  padding-top: 3px;
+  padding-top: 4px;
 }
+.connect-rail-text { font-size: 16px; }
+
+/* Ejemplos de peticiones: burbujas de chat */
+.connect-examples {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.connect-examples li {
+  align-self: flex-start;
+  padding: 10px 14px;
+  border-radius: 16px 16px 16px 4px;
+  border: 2px solid var(--c-ink);
+  background: var(--tone-soft);
+  font-size: 16px;
+  line-height: 1.4;
+}
+.connect-examples li:nth-child(2) { background: color-mix(in srgb, var(--c-yellow) 30%, white); }
+.connect-examples li:nth-child(3) { background: color-mix(in srgb, var(--c-pink) 18%, white); }
+
+/* Configuración manual: panel cuyo único contenido es el desplegable */
+.connect-manual-panel { overflow: hidden; }
+.connect-manual-panel > .k-details { border-top: none; }
 .connect-manual {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  max-width: 640px;
 }
 .connect-config {
   margin: 0;
@@ -39,16 +64,9 @@
   background: var(--color-bg-sunken);
   color: var(--color-fg);
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: 13.5px;
   line-height: 1.6;
   overflow-x: auto;
-}
-/* El desplegable va de borde a borde del panel, separado de los pasos. */
-.connect-body + .k-details {
-  margin: 24px -20px -20px;
-}
-.connect-body + .k-details > summary {
-  padding-left: 20px;
 }
 .connect-config-wrap {
   position: relative;

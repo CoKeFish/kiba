@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Page, PageHeader, Panel } from "@kiba/shared/ui/kit";
+import { Page, PageHeader, Panel, Split } from "@kiba/shared/ui/kit";
 import { RegisterAgentForm } from "@/components/AgentManager";
 
 // Lo que pide el formulario, en orden (es una secuencia real → pasos numerados).
@@ -22,7 +22,7 @@ const TIPS = [
 export default function PublisherPublish() {
   const { t } = useTranslation();
   return (
-    <Page>
+    <Page tone="blue">
       <PageHeader
         title={t("publisher.publish.title")}
         description={t("publisher.publish.subtitle")}
@@ -33,11 +33,11 @@ export default function PublisherPublish() {
         }
       />
 
-      <div className="dev-publish">
-        <RegisterAgentForm />
-
-        <aside className="dev-publish__aside">
-          <Panel title={t("dev.publish.steps_title")} description={t("dev.publish.steps_desc")}>
+      <Split
+        main={<RegisterAgentForm />}
+        rail={
+          <>
+          <Panel title={t("dev.publish.steps_title")} description={t("dev.publish.steps_desc")} sticker tinted>
             <ol className="k-steps">
               {STEPS.map((s) => (
                 <li key={s.id}>
@@ -56,8 +56,9 @@ export default function PublisherPublish() {
               ))}
             </ul>
           </Panel>
-        </aside>
-      </div>
+          </>
+        }
+      />
     </Page>
   );
 }
