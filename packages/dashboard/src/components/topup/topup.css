@@ -1,0 +1,226 @@
+/* Recargar saldo: tres pasos con número grande en el color del método elegido. */
+.topup-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  counter-reset: topup;
+}
+.topup-step {
+  position: relative;
+  padding-left: 58px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  counter-increment: topup;
+}
+.topup-step::before {
+  content: counter(topup);
+  position: absolute;
+  left: 0;
+  top: -2px;
+  width: 40px;
+  height: 40px;
+  box-sizing: border-box;
+  padding-top: 3px;
+  border-radius: 50%;
+  border: 2px solid var(--c-ink);
+  background: var(--tone);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 21px;
+  color: var(--c-ink);
+}
+/* Línea que une los pasos */
+.topup-step:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: 19px;
+  top: 44px;
+  bottom: -26px;
+  border-left: 2px dashed color-mix(in srgb, var(--c-ink) 25%, transparent);
+}
+.topup-step__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.topup-step__title { margin: 0; font-size: 24px; font-weight: 800; }
+@media (max-width: 640px) {
+  .topup-step { padding-left: 44px; }
+  .topup-step::before { width: 32px; height: 32px; font-size: 17px; top: 0; }
+  .topup-step:not(:last-child)::after { display: none; }
+  .topup-step__title { font-size: 21px; }
+  .topup-step > :not(.topup-step__title):not(.topup-step__head) { margin-left: -44px; }
+}
+
+/* País desde el que paga */
+.topup-country {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px 0 12px;
+  height: 38px;
+  border-radius: 999px;
+  border: 2px solid color-mix(in srgb, var(--c-ink) 22%, transparent);
+  background: var(--color-bg-card);
+  color: var(--color-fg-muted);
+}
+.topup-country:focus-within { border-color: var(--c-ink); }
+.topup-country__select {
+  border: none;
+  background: transparent;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--c-ink);
+  padding: 2px 6px 0 0;
+  cursor: pointer;
+}
+.topup-country__select:focus { outline: none; }
+
+/* Grupos de métodos */
+.topup-groups { display: flex; flex-direction: column; gap: 18px; }
+.topup-group { display: flex; flex-direction: column; gap: 10px; }
+.topup-group__title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 17px; color: var(--color-fg-muted); }
+.topup-group--folded > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--color-fg-muted);
+}
+.topup-group--folded > summary::-webkit-details-marker { display: none; }
+.topup-group--folded > summary svg { transition: transform var(--dur-fast) var(--ease-out); }
+.topup-group--folded[open] > summary svg { transform: rotate(90deg); }
+.topup-group--folded[open] > summary { margin-bottom: 10px; }
+
+.topup-methods { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.topup-method {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  text-align: left;
+  padding: 12px 14px;
+  border-radius: 18px;
+  border: 2px solid color-mix(in srgb, var(--c-ink) 18%, transparent);
+  background: var(--color-bg-card);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+.topup-method:hover { border-color: var(--c-ink); }
+.topup-method[aria-checked="true"] {
+  border-color: var(--c-ink);
+  background: var(--tone-soft);
+  box-shadow: var(--sticker-shadow);
+  transform: translate(-2px, -2px);
+}
+.topup-method__icon {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  border: 2px solid var(--c-ink);
+  background: var(--tone);
+  color: var(--c-ink);
+  display: grid;
+  place-items: center;
+}
+.topup-method__body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.topup-method__name { font-family: var(--font-display); font-weight: 800; font-size: 19px; line-height: 1.15; }
+.topup-method__desc { font-size: 15px; color: var(--color-fg-muted); line-height: 1.4; }
+.topup-method__tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.topup-method__tags .k-badge { height: 24px; font-size: 13px; background: color-mix(in srgb, var(--c-ink) 7%, transparent); }
+.topup-method__tags .k-badge--warn { background: var(--color-warning-soft); }
+@media (prefers-reduced-motion: reduce) { .topup-method { transition: none; } }
+
+/* Monto libre con su moneda */
+.topup-custom {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 50px;
+  padding: 0 6px 0 14px;
+  border-radius: 14px;
+  border: 2px solid color-mix(in srgb, var(--c-ink) 22%, transparent);
+  background: var(--color-bg-card);
+  font-family: var(--font-display);
+  font-weight: 700;
+  color: var(--color-fg-muted);
+}
+.topup-custom:focus-within { border-color: var(--c-ink); box-shadow: var(--sticker-shadow-sm); }
+.topup-custom input {
+  width: 130px;
+  border: none;
+  background: transparent;
+  font-family: var(--font-display);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--c-ink);
+}
+.topup-custom input:focus { outline: none; }
+.topup-warn { color: var(--color-warning); }
+
+/* Resumen antes de pagar */
+.topup-summary {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: 18px;
+  border: 2px solid color-mix(in srgb, var(--c-ink) 18%, transparent);
+  overflow: hidden;
+}
+.topup-summary > div { padding: 14px 18px; border-left: 1.5px solid var(--color-border); }
+.topup-summary > div:first-child { border-left: none; }
+.topup-summary dt { font-size: 14px; color: var(--color-fg-muted); }
+.topup-summary dd { margin: 2px 0 0; font-family: var(--font-display); font-weight: 800; font-size: 22px; line-height: 1.2; }
+.topup-summary__get { background: var(--tone-soft); }
+@media (max-width: 640px) {
+  .topup-summary { grid-template-columns: minmax(0, 1fr); }
+  .topup-summary > div { border-left: none; border-top: 1.5px solid var(--color-border); }
+  .topup-summary > div:first-child { border-top: none; }
+}
+.topup-pay { align-self: flex-start; }
+@media (max-width: 640px) { .topup-pay { align-self: stretch; } }
+
+/* Cobro en curso (QR / depósito) */
+.topup-pay-view { display: flex; flex-direction: column; gap: 18px; }
+.topup-pay-view__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.topup-pay-view__body { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: start; }
+@media (max-width: 640px) { .topup-pay-view__body { grid-template-columns: minmax(0, 1fr); justify-items: center; } }
+.topup-qr { padding: 14px; border-radius: 18px; background: #fff; line-height: 0; }
+.topup-pay-view__fields { display: flex; flex-direction: column; gap: 16px; min-width: 0; width: 100%; }
+.topup-instr { display: flex; gap: 10px; margin: 0; font-size: 16px; }
+.topup-instr svg { flex-shrink: 0; margin-top: 3px; color: var(--color-primary); }
+.topup-value {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 6px 6px 14px;
+  border-radius: 12px;
+  background: var(--color-bg-sunken);
+}
+.topup-value .k-mono { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.topup-value--warn { background: var(--color-warning-soft); }
+.topup-pay-view__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.topup-wait { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Listo */
+.topup-done {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  padding: 28px 12px;
+}
+.topup-done > svg { color: var(--color-success); }
+.topup-done__title { margin: 4px 0 0; font-family: var(--font-display); font-weight: 800; font-size: 28px; }
+.topup-done__text { margin: 0 0 10px; font-size: 17px; color: var(--color-fg-muted); max-width: 44ch; }

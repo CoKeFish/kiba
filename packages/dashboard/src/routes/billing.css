@@ -1,58 +1,30 @@
-/* Saldo + recarga (BrebTopup y créditos de prueba). Usa los tokens del kit. */
-.billing-topup { display: flex; flex-direction: column; gap: 18px; }
-.billing-topup > .k-tabs { align-self: flex-start; }
-
-.breb { display: flex; flex-direction: column; gap: 14px; }
-.breb__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.breb__title { margin: 0; font-family: var(--font-display); font-weight: 700; font-size: 18px; }
-.breb__pay { display: flex; gap: 20px; align-items: flex-start; }
-.breb__qr {
-  flex-shrink: 0;
-  padding: 10px;
-  border-radius: 14px;
-  border: 1px solid var(--color-border);
-  background: #fff;
-  line-height: 0;
-}
-.breb__fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
-.breb__instr { margin: 0; display: flex; gap: 8px; font-size: 14px; color: var(--color-fg-muted); }
-.breb__instr svg { flex-shrink: 0; margin-top: 2px; color: var(--color-primary); }
-.breb__value {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 4px 4px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--color-border-strong);
-  min-width: 0;
-}
-.breb__value .k-mono { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.breb__value--warn { border-color: var(--color-warning); }
-.breb__foot {
+/* Saldo: carril con la cifra, cómo funciona y últimas recargas. */
+.billing-balance {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  padding-top: 14px;
-  border-top: 1px solid var(--color-border);
+  gap: 16px;
+  padding: 22px 28px;
 }
-.breb__wait { display: inline-flex; align-items: center; gap: 6px; }
+.billing-balance .k-stat__value { font-size: 52px; }
+.billing-balance__mascot { width: 104px; height: auto; margin: -40px 12px -34px 0; transform: rotate(6deg); }
+@media (max-width: 640px) {
+  .billing-balance .k-stat__value { font-size: 38px; }
+  .billing-balance__mascot { width: 70px; margin: -30px 0 -20px; }
+}
 
-.billing-custom {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 600;
+.billing-how {
+  margin: 0;
+  padding-left: 20px;
+  list-style: disc;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 16px;
   color: var(--color-fg-muted);
 }
-.billing-custom .k-input { width: 120px; height: 40px; font-variant-numeric: tabular-nums; }
-.billing-convert { margin: 0; font-size: 15px; color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
-.billing-convert strong { color: var(--color-fg); }
-.billing-usd { color: var(--color-fg-subtle); font-size: 13px; }
+.billing-how li::marker { color: var(--tone); }
+.billing-wallet-link { margin-top: 16px; }
 
-@media (max-width: 640px) {
-  .breb__pay { flex-direction: column; align-items: center; }
-  .breb__fields { width: 100%; }
-}
+.billing-more { display: flex; justify-content: center; padding: 6px 0 10px; }

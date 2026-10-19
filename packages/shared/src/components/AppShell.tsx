@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ArrowUpRight, LogOut, Menu, X, type LucideIcon } from "lucide-react";
 import { useAuth } from "@kiba/shared/lib/auth";
 import { LanguageSwitcher } from "@kiba/shared/components/LanguageSwitcher";
+import type { Tone } from "@kiba/shared/ui/kit";
 
 export interface NavItem {
   to: string;
@@ -12,6 +13,8 @@ export interface NavItem {
   end?: boolean;
   /** Enlace a otro sitio (se abre con <a>, con flecha de salida). */
   external?: boolean;
+  /** Color del personaje de la sección: tiñe la ficha del icono cuando está activa. */
+  tone?: Tone;
 }
 
 export interface NavGroup {
@@ -84,13 +87,18 @@ export function AppShell({
               {g.items.map((item) =>
                 item.external ? (
                   <a key={item.to} href={item.to} className="k-nav-item">
-                    <item.icon size={17} />
+                    <span className="k-nav-item__icon"><item.icon size={18} /></span>
                     {item.label}
                     <ArrowUpRight size={14} className="k-nav-item__ext" />
                   </a>
                 ) : (
-                  <NavLink key={item.to} to={item.to} end={item.end} className="k-nav-item">
-                    <item.icon size={17} />
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    className={({ isActive }) => `k-nav-item${isActive ? " active" : ""}${item.tone ? ` k-tone-${item.tone}` : ""}`}
+                  >
+                    <span className="k-nav-item__icon"><item.icon size={18} /></span>
                     {item.label}
                   </NavLink>
                 ),

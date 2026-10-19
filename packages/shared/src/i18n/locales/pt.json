@@ -831,6 +831,8 @@
     "activity_empty_title": "Ainda não há movimentações",
     "activity_empty_text": "Aqui você verá suas recargas e quanto custa cada serviço.",
     "tx_topup": "Recarga",
-    "tx_refund": "Reembolso · {{service}}"
+    "tx_refund": "Reembolso · {{service}}",
+    "connect_title_rich": "Conecte <mark>seu assistente</mark> para começar",
+    "ready_title_rich": "Tudo pronto, <mark>{{name}}</mark>"
   }
 }

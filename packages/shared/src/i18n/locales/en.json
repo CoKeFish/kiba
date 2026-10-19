@@ -831,6 +831,8 @@
     "activity_empty_title": "No activity yet",
     "activity_empty_text": "Your top-ups and what each service costs will show up here.",
     "tx_topup": "Top-up",
-    "tx_refund": "Refund · {{service}}"
+    "tx_refund": "Refund · {{service}}",
+    "connect_title_rich": "Connect <mark>your assistant</mark> to get started",
+    "ready_title_rich": "All set, <mark>{{name}}</mark>"
   }
 }

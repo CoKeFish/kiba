@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
 import { api } from "@kiba/shared/lib/api";
@@ -7,9 +7,10 @@ import { useAuth } from "@kiba/shared/lib/auth";
 import { serviceToName } from "@kiba/shared/lib/agents";
 import { mascotFor } from "@kiba/shared/lib/agentMascots";
 import { baseUnitsToKibix, formatKibixLabel, formatUsd, lamportsToUsd, usdToKibix } from "@kiba/shared/lib/format";
-import { EmptyState, Page, Panel, Stat } from "@kiba/shared/ui/kit";
+import { EmptyState, Page, Panel, Split, Stat } from "@kiba/shared/ui/kit";
 import { useAdvanced } from "@/lib/advanced";
 import { useDateLocale } from "@kiba/shared/lib/dateLocale";
+import "./overview.css";
 
 const WEEK_S = 7 * 24 * 60 * 60;
 
@@ -43,11 +44,15 @@ export default function Overview() {
   const ago = (s: number) => formatDistanceToNow(new Date(s * 1000), { addSuffix: true, locale });
 
   return (
-    <Page>
+    <Page tone={connected ? "purple" : "blue"}>
       <section className="k-hero">
         <div>
           <h1 className="k-hero__title">
-            {connected ? t("home.ready_title", { name }) : t("home.connect_title")}
+            <Trans
+              i18nKey={connected ? "home.ready_title_rich" : "home.connect_title_rich"}
+              values={{ name }}
+              components={{ mark: <span className="k-mark" /> }}
+            />
           </h1>
           <p className="k-hero__text">
             {connected
@@ -78,24 +83,29 @@ export default function Overview() {
         />
       </section>
 
-      <div className="k-grid k-grid--2">
-        <Stat
-          label={t("home.balance")}
-          value={balance ? formatKibixLabel(usdToKibix(balance.balance_usd)) : "—"}
-          hint={
-            <>
-              {balance && `≈ ${formatUsd(balance.balance_usd)} · `}
-              <Link to="/app/billing" className="k-link">{t("home.top_up")}</Link>
-            </>
-          }
-        />
-        <Stat
-          label={t("home.week_spend")}
-          value={formatKibixLabel(usdToKibix(weekSpend))}
-          hint={`≈ ${formatUsd(weekSpend, 4)}`}
-        />
-      </div>
-
+      <Split
+        rail={
+          <>
+            <div className="k-panel k-panel--sticker k-panel--tone k-tone-green home-balance">
+              <img src="/agents/circulo.png" alt="" aria-hidden className="home-balance__mascot" />
+              <p className="k-stat__label">{t("home.balance")}</p>
+              <p className={`k-stat__value${balance ? "" : " is-loading"}`}>
+                {balance ? formatKibixLabel(usdToKibix(balance.balance_usd)) : "···"}
+              </p>
+              {balance && <p className="k-stat__hint">≈ {formatUsd(balance.balance_usd)}</p>}
+              <Link to="/app/billing" className="k-btn k-btn--primary k-btn--block" style={{ marginTop: 16 }}>
+                {t("home.top_up")}
+              </Link>
+            </div>
+            <Stat
+              label={t("home.week_spend")}
+              value={formatKibixLabel(usdToKibix(weekSpend))}
+              hint={`≈ ${formatUsd(weekSpend, 4)}`}
+            />
+          </>
+        }
+        main={
+          <>
       <Panel
         title={t("home.results_title")}
         description={t("home.results_desc")}
@@ -168,6 +178,9 @@ export default function Overview() {
           </ul>
         )}
       </Panel>
+          </>
+        }
+      />
     </Page>
   );
 }

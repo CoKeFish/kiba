@@ -1,0 +1,71 @@
+{
+  "topup": {
+    "subtitle": "Tu saldo paga los servicios que usa tu asistente. Recarga en tu moneda, con el método que prefieras.",
+    "title": "Recargar saldo",
+    "step_method": "¿Cómo quieres pagar?",
+    "step_amount": "¿Cuánto quieres recargar?",
+    "step_pay": "Revisa y paga",
+    "country_label": "País desde el que pagas",
+    "paying_from": "Pago desde {{country}}",
+    "other_country": "Otro país",
+    "no_local": "Todavía no hay métodos de pago locales en {{country}}. Puedes pagar con un método internacional.",
+    "group_local": "En {{country}}",
+    "group_intl": "Desde cualquier país",
+    "group_crypto": "Con cripto",
+    "group_other": "Métodos de {{country}}",
+    "group_test": "Para probar",
+    "custom_amount": "Otro monto en {{currency}}",
+    "amount_range": "El monto debe estar entre {{min}} y {{max}}.",
+    "you_pay": "Pagas",
+    "you_get": "Recibes",
+    "with": "Con",
+    "free": "Gratis",
+    "pay_with": "Pagar {{amount}} con {{method}}",
+    "pay_test": "Añadir {{kibix}} Kibix gratis",
+    "redirect_note": "Te llevamos a la página segura del proveedor para pagar y luego vuelves aquí.",
+    "inapp_note": "El pago se completa aquí mismo; el saldo se acredita solo.",
+    "sandbox": "Modo de prueba",
+    "done_title": "¡Saldo recargado!",
+    "done_text": "Añadimos {{kibix}} Kibix a tu saldo. Ya puedes seguir usando servicios desde tu asistente.",
+    "how_title": "Cómo funciona tu saldo",
+    "how_1": "Recargas en tu moneda y recibes Kibix: 1 USD = {{kibix}} Kibix.",
+    "how_2": "Cada vez que tu asistente usa un servicio, se descuenta su precio de tu saldo.",
+    "how_3": "El precio de cada servicio está en",
+    "how_3_link": "Servicios",
+    "show_all": "Ver las {{count}} recargas",
+    "show_less": "Ver menos",
+    "eta": {
+      "instant": "Al instante",
+      "minute": "En menos de un minuto"
+    },
+    "methods": {
+      "breb": {
+        "name": "Bre-B",
+        "desc": "Transfiere desde la app de tu banco con un QR o tu llave."
+      },
+      "wompi": {
+        "name": "PSE, Nequi o tarjeta",
+        "desc": "Paga con tu banco, Nequi o tarjeta en el pago seguro de Wompi."
+      },
+      "card": {
+        "name": "Tarjeta",
+        "desc": "Débito o crédito, desde cualquier país."
+      },
+      "paypal": {
+        "name": "PayPal",
+        "desc": "Paga con tu cuenta de PayPal."
+      },
+      "usdc": {
+        "name": "USDC",
+        "desc": "Envía USDC por la red Stellar desde tu wallet o exchange."
+      },
+      "test": {
+        "name": "Créditos de prueba",
+        "desc": "Gratis. Kiba está en red de pruebas: no se cobra nada."
+      },
+      "generic": {
+        "desc": "Paga en la página segura del proveedor."
+      }
+    }
+  }
+}

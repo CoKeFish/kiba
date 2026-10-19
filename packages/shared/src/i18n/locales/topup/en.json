@@ -1,0 +1,71 @@
+{
+  "topup": {
+    "subtitle": "Your balance pays for the services your assistant uses. Top up in your currency, with the method you prefer.",
+    "title": "Top up balance",
+    "step_method": "How do you want to pay?",
+    "step_amount": "How much do you want to add?",
+    "step_pay": "Review and pay",
+    "country_label": "Country you pay from",
+    "paying_from": "Paying from {{country}}",
+    "other_country": "Another country",
+    "no_local": "There are no local payment methods in {{country}} yet. You can pay with an international method.",
+    "group_local": "In {{country}}",
+    "group_intl": "From any country",
+    "group_crypto": "With crypto",
+    "group_other": "Methods in {{country}}",
+    "group_test": "For testing",
+    "custom_amount": "Another amount in {{currency}}",
+    "amount_range": "The amount must be between {{min}} and {{max}}.",
+    "you_pay": "You pay",
+    "you_get": "You get",
+    "with": "With",
+    "free": "Free",
+    "pay_with": "Pay {{amount}} with {{method}}",
+    "pay_test": "Add {{kibix}} Kibix for free",
+    "redirect_note": "We take you to the provider's secure page to pay, then you come back here.",
+    "inapp_note": "You finish paying right here; the balance is added automatically.",
+    "sandbox": "Test mode",
+    "done_title": "Balance topped up!",
+    "done_text": "We added {{kibix}} Kibix to your balance. You can keep using services from your assistant.",
+    "how_title": "How your balance works",
+    "how_1": "You top up in your currency and get Kibix: 1 USD = {{kibix}} Kibix.",
+    "how_2": "Each time your assistant uses a service, its price comes out of your balance.",
+    "how_3": "Each service's price is listed in",
+    "how_3_link": "Services",
+    "show_all": "See all {{count}} top-ups",
+    "show_less": "See less",
+    "eta": {
+      "instant": "Instant",
+      "minute": "Under a minute"
+    },
+    "methods": {
+      "breb": {
+        "name": "Bre-B",
+        "desc": "Transfer from your bank app with a QR code or your key."
+      },
+      "wompi": {
+        "name": "PSE, Nequi or card",
+        "desc": "Pay with your bank, Nequi or a card on Wompi's secure checkout."
+      },
+      "card": {
+        "name": "Card",
+        "desc": "Debit or credit, from any country."
+      },
+      "paypal": {
+        "name": "PayPal",
+        "desc": "Pay with your PayPal account."
+      },
+      "usdc": {
+        "name": "USDC",
+        "desc": "Send USDC on the Stellar network from your wallet or exchange."
+      },
+      "test": {
+        "name": "Test credits",
+        "desc": "Free. Kiba runs on a test network: nothing is charged."
+      },
+      "generic": {
+        "desc": "Pay on the provider's secure page."
+      }
+    }
+  }
+}

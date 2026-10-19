@@ -1,0 +1,11 @@
+/* Inicio: tarjeta de saldo del carril, con el círculo verde asomado. */
+.home-balance { position: relative; padding: 22px 24px 24px; }
+.home-balance__mascot {
+  position: absolute;
+  right: 14px;
+  top: -30px;
+  width: 78px;
+  height: auto;
+  transform: rotate(8deg);
+  pointer-events: none;
+}

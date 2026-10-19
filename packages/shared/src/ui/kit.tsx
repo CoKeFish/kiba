@@ -5,21 +5,38 @@ import { useTranslation } from "react-i18next";
 import { AlertCircle, Check, CheckCircle2, ChevronRight, Copy, Info, TriangleAlert } from "lucide-react";
 import { cn } from "@kiba/shared/lib/utils";
 
-export function Page({ children, narrow }: { children: ReactNode; narrow?: boolean }) {
-  return <div className={cn("k-page", narrow && "k-page--narrow")}>{children}</div>;
+/** Personaje/color de cada sección (ver .k-tone-* en globals.css). */
+export type Tone = "purple" | "blue" | "pink" | "red" | "green" | "yellow";
+
+export function Page({ children, narrow, tone }: { children: ReactNode; narrow?: boolean; tone?: Tone }) {
+  return <div className={cn("k-page", narrow && "k-page--narrow", tone && `k-tone-${tone}`)}>{children}</div>;
+}
+
+/** Principal + carril lateral (una columna por debajo de 1100 px). */
+export function Split({ main, rail }: { main: ReactNode; rail: ReactNode }) {
+  return (
+    <div className="k-split">
+      <div className="k-split__main">{main}</div>
+      <aside className="k-split__rail">{rail}</aside>
+    </div>
+  );
 }
 
 export function PageHeader({
   title,
   description,
   actions,
+  mascot,
 }: {
   title: ReactNode;
   description?: ReactNode;
   actions?: ReactNode;
+  /** Personaje de la sección, asomado a la derecha del título (se oculta en móvil). */
+  mascot?: string;
 }) {
   return (
-    <header className="k-page-head">
+    <header className={cn("k-page-head", mascot && !actions && "k-page-head--mascot")}>
+      {mascot && !actions && <img src={mascot} alt="" aria-hidden className="k-page-head__mascot" />}
       <div>
         <h1 className="k-page-head__title">{title}</h1>
         {description && <p className="k-page-head__desc">{description}</p>}
@@ -35,6 +52,8 @@ export function Panel({
   action,
   children,
   flush,
+  sticker,
+  tinted,
   className,
   id,
 }: {
@@ -44,11 +63,15 @@ export function Panel({
   children?: ReactNode;
   /** Cuerpo sin relleno lateral (para listas y tablas de borde a borde). */
   flush?: boolean;
+  /** Protagonista de la página: contorno de tinta y sombra dura. */
+  sticker?: boolean;
+  /** Fondo con el color de la sección. */
+  tinted?: boolean;
   className?: string;
   id?: string;
 }) {
   return (
-    <section className={cn("k-panel", className)} id={id}>
+    <section className={cn("k-panel", sticker && "k-panel--sticker", tinted && "k-panel--tone", className)} id={id}>
       {(title || action) && (
         <div className="k-panel__head">
           <div>
@@ -65,11 +88,25 @@ export function Panel({
   );
 }
 
-export function Stat({ label, value, hint }: { label: ReactNode; value: ReactNode; hint?: ReactNode }) {
+export function Stat({
+  label,
+  value,
+  hint,
+  sticker,
+  tinted,
+}: {
+  label: ReactNode;
+  /** `undefined` = cargando. */
+  value: ReactNode;
+  hint?: ReactNode;
+  sticker?: boolean;
+  tinted?: boolean;
+}) {
+  const loading = value === undefined || value === "—";
   return (
-    <div className="k-panel k-stat">
+    <div className={cn("k-panel k-stat", sticker && "k-panel--sticker", tinted && "k-panel--tone")}>
       <p className="k-stat__label">{label}</p>
-      <p className="k-stat__value">{value}</p>
+      <p className={cn("k-stat__value", loading && "is-loading")}>{loading ? "···" : value}</p>
       {hint && <p className="k-stat__hint">{hint}</p>}
     </div>
   );
