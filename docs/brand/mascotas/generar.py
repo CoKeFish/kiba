@@ -58,8 +58,15 @@ def face_svg(items):
     return "".join(out)
 
 
-def svg(c):
+AUTO = {}  # extremidades extraídas de los PNG (autolimbs.py), por mascota
+
+
+def svg(c, name=None):
     w, h = c["size"]
+    if c.get("auto_limbs") and name in AUTO:
+        auto = AUTO[name]
+        c = dict(c, back=[blob(d) for d in auto["blobs"]] + c.get("back_extra", []),
+                 front=[inkline(d, 6) for d in auto["lines"]] + c.get("front", []))
     sx, sy = c.get("shift", (-5, -3))
     back = limbs_svg(c.get("back", []))
     front = limbs_svg(c.get("front", []))
@@ -119,6 +126,7 @@ def glove(cx, cy, r, angle, thumb_side=1):
 C = {}
 
 C["estrella"] = dict(
+    auto_limbs=True,
     title="Estrella", size=(520, 420), color="#54aec5", shift=(-6, -3),
     body="M218,16 L194,127 L46,121 L130,177 L14,223 L119,243 L69,386 L207,272 L248,355 "
          "L284,289 L412,332 L327,218 L424,110 L296,147 Z",
@@ -138,21 +146,27 @@ C["estrella"] = dict(
 )
 
 C["corazon"] = dict(
+    auto_limbs=True,
     title="Corazón", size=(382, 420), color="#e695d4", shift=(-3, -2), body_w=11,
     # base ancha y casi plana, lados que bajan casi rectos, hundido marcado arriba
     body="M192,92 C172,58 146,36 102,37 C56,38 22,66 21,116 C20,152 40,192 72,222 "
          "C92,240 104,254 124,258 C144,261 170,261 196,261 C230,261 256,259 276,252 "
          "C298,240 316,218 336,192 C354,166 362,144 362,112 C362,62 332,34 286,35 C240,36 210,60 192,92 Z",
     back=[
-        # lazos: un bucle de línea a cada lado, con el extremo exterior redondo y caído
-        inkline("M184,272 C150,276 96,262 58,264 C28,266 26,302 48,314 C74,326 126,314 188,284", 9),
-        inkline("M200,272 C236,276 292,262 326,266 C354,270 354,304 332,316 C304,328 254,314 196,284", 9),
-        # piernas finas y separadas; solo los pies se tocan en el centro, con la punta hacia fuera
-        blob("M174,262 L188,262 C182,296 176,330 172,358 C184,362 196,366 197,374 C198,384 186,388 172,388 "
-             "L144,386 C134,385 126,378 124,366 C134,368 142,366 150,360 C156,326 166,294 174,262 Z"),
-        blob("M197,262 L211,262 C220,294 228,326 236,360 C244,366 252,368 262,366 C260,378 252,385 242,386 "
-             "L216,388 C202,388 192,384 193,374 C194,366 204,362 214,358 C210,330 204,296 197,262 Z"),
+        # brazos: un bucle caído a cada lado que nace del borde exterior de la pierna;
+        # el borde de arriba se comba hacia abajo en el medio
+        blob("M154,266 C134,276 114,284 98,283 C78,282 60,268 42,263 C28,261 24,280 32,293 "
+             "C42,307 62,315 90,315 C116,315 142,302 166,286 Z"),
+        blob("M208,266 C226,277 246,284 266,282 C286,280 300,266 315,265 C328,266 328,286 320,299 "
+             "C310,314 288,323 262,321 C242,319 228,309 219,300 Z"),
+        # piernas: figura "/|\" — cada pierna va de su borde exterior inclinado a una línea
+        # central compartida; los pies salen hacia fuera desde el talón común
+        blob("M166,264 L191,264 L191,374 C184,384 164,388 146,385 C131,382 126,372 134,366 "
+             "C142,360 152,356 155,348 C158,320 162,292 166,264 Z"),
+        blob("M191,264 L202,264 C212,292 224,324 232,352 C239,358 248,360 253,366 "
+             "C259,376 253,388 238,390 C220,392 200,386 191,374 Z"),
     ],
+    front=[inkline("M191,268 L191,374", 7)],
     face=[
         ("fill", "M118,148 C116,134 132,126 148,129 C156,140 155,157 147,163 C132,167 120,161 118,148 Z"),
         ("line", "M76,166 C96,151 116,140 142,136", 8),
@@ -164,6 +178,7 @@ C["corazon"] = dict(
 )
 
 C["circulo"] = dict(
+    auto_limbs=True,
     title="Círculo", size=(365, 420), color="#54c557", shift=(-6, -3),
     body="M148,11 A127,127 0 1,1 147.9,11 Z",
     back=[
@@ -191,6 +206,7 @@ C["circulo"] = dict(
 )
 
 C["triangulo"] = dict(
+    auto_limbs=True,
     title="Triángulo", size=(415, 420), color="#e9ea76", shift=(-4, -2),
     body="M192,18 L346,248 L54,258 Z",
     back=[
@@ -213,6 +229,7 @@ C["triangulo"] = dict(
 )
 
 C["cuadrado"] = dict(
+    auto_limbs=True,
     title="Cuadrado", size=(274, 420), color="#dc4242", shift=(-4, 2),
     body="M56,52 L244,48 L248,238 L48,234 Z",
     back=[
@@ -236,6 +253,7 @@ C["cuadrado"] = dict(
 )
 
 C["morado"] = dict(
+    auto_limbs=True,
     title="Morado", size=(382, 420), color="#7b54c5", shift=(-8, -4),
     body=cloud([(204, 290), (130, 266), (92, 200), (98, 124), (152, 60), (226, 48), (290, 78),
                 (316, 150), (290, 236)], bulge=0.56),
@@ -258,6 +276,8 @@ C["morado"] = dict(
 
 if __name__ == "__main__":
     out = sys.argv[1]
+    if len(sys.argv) > 2:
+        AUTO.update(json.load(open(sys.argv[2], encoding="utf-8")))
     for name, c in C.items():
-        open(f"{out}/{name}.svg", "w", encoding="utf-8").write(svg(c))
+        open(f"{out}/{name}.svg", "w", encoding="utf-8").write(svg(c, name))
     print("ok", list(C))

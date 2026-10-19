@@ -22,14 +22,20 @@ Tinta de todos los contornos y caras: `#1b1416`.
   cualquier fondo, a diferencia de los PNG, donde el interior es transparente).
 - Caras: trazos de grosor fijo con puntas redondeadas.
 
-## Cómo se editan
+## Cómo se hicieron y cómo se editan
 
-No se tocan los SVG a mano: se generan desde `generar.py`, donde cada personaje es
-geometría simple (contorno, extremidades, cara). Para cambiar un color, un grosor o una
-expresión, se edita ahí y se regenera:
+- **Cuerpos y caras** están dibujados a mano como geometría en `generar.py` (contorno,
+  color, ojos, boca…).
+- **Brazos, manos, piernas y pies** salen de la silueta exacta de los PNG originales con
+  `extremidades.py`: se toma la forma de cada extremidad, se lleva a la línea media del
+  trazo y se suaviza con curvas. Así conservan la pose real sin el borde de crayón. El
+  resultado queda en `extremidades.json`; `generar.py` lo usa al montar cada SVG.
+
+Para regenerar (Python 3.12 con `numpy pillow scipy scikit-image resvg-py`):
 
 ```sh
-python generar.py docs/brand/mascotas
+python extremidades.py packages/dashboard/public/agents extremidades.json estrella,corazon,circulo,triangulo,cuadrado,morado
+python generar.py . extremidades.json
 ```
 
 Pendiente: las variantes `*-peek` (asomadas) y `morado-sentado` aún no están redibujadas.
