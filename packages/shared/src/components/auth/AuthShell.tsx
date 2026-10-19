@@ -4,9 +4,10 @@ import { useTranslation } from "react-i18next";
 import { LanguageSwitcher } from "@kiba/shared/components/LanguageSwitcher";
 import "./auth.css";
 
+// Una sola mascota asomándose por encima de la tarjeta.
 const MASCOTS = {
-  triangle: { src: "/agents/triangle.png", className: "auth-mascot auth-mascot--triangle" },
-  heart: { src: "/agents/heart-peek.png", className: "auth-mascot auth-mascot--heart" },
+  triangle: "/agents/triangle.png",
+  heart: "/agents/heart-peek.png",
 } as const;
 
 type MascotKind = keyof typeof MASCOTS;
@@ -29,23 +30,18 @@ export function AuthShell({
   children,
 }: AuthShellProps) {
   const { t } = useTranslation();
-  const mascotConfig = mascot ? MASCOTS[mascot] : null;
 
   return (
     <div className="auth-page">
-      <div className="auth-blob auth-blob--purple" aria-hidden="true" />
-      <div className="auth-dots" aria-hidden="true" />
-
       <header className="auth-header">
-        <Link to="/" className="auth-brand" aria-label="Kiba home">
-          <img src="/logo.png" alt="Kiba" className="auth-brand-logo" />
+        <Link to="/" className="kiba-brand-link" aria-label={t("shell.home")}>
+          <img src="/logo.png" alt="Kiba" className="kiba-logo" />
         </Link>
-        <div className="auth-header-cta">
-          <LanguageSwitcher variant="floating" />
-          <span className="auth-header-prompt">{headerPrompt}</span>
+        <div className="auth-header__cta">
+          <span className="auth-header__prompt">{headerPrompt}</span>
           <Link
             to={headerLinkTo}
-            className={`auth-header-btn${headerLinkAccent ? " auth-header-btn--accent" : ""}`}
+            className={`k-btn k-btn--sm ${headerLinkAccent ? "k-btn--primary" : "k-btn--secondary"}`}
           >
             {headerLinkLabel}
           </Link>
@@ -53,33 +49,26 @@ export function AuthShell({
       </header>
 
       <main className="auth-main">
-        <div className="auth-scene">
-          <div className="auth-card-wrap">
-            {mascotConfig && (
-              <img
-                src={mascotConfig.src}
-                alt=""
-                className={mascotConfig.className}
-                width={165}
-                height={165}
-                aria-hidden="true"
-              />
-            )}
-            {children}
-          </div>
+        <div className="auth-card-wrap">
+          {mascot && (
+            <img
+              src={MASCOTS[mascot]}
+              alt=""
+              className="auth-mascot"
+              width={120}
+              height={120}
+              aria-hidden="true"
+            />
+          )}
+          <div className="k-panel auth-card">{children}</div>
         </div>
       </main>
 
       <footer className="auth-footer">
+        <div className="auth-footer__lang">
+          <LanguageSwitcher variant="floating" />
+        </div>
         <span>{t("auth.footer_copyright")}</span>
-        <span className="auth-footer-sep" aria-hidden="true">
-          •
-        </span>
-        <a href="#">{t("auth.footer_privacy")}</a>
-        <span className="auth-footer-sep" aria-hidden="true">
-          •
-        </span>
-        <a href="#">{t("auth.footer_terms")}</a>
       </footer>
     </div>
   );

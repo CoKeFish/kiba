@@ -7,20 +7,8 @@ import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { QRCodeSVG } from "qrcode.react";
-import {
-  AlertCircle,
-  ArrowDownToLine,
-  ArrowUpFromLine,
-  CheckCircle2,
-  Copy,
-  ExternalLink,
-  Loader2,
-  ShieldCheck,
-  Wallet,
-} from "lucide-react";
-import { Button } from "@kiba/shared/ui/button";
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@kiba/shared/ui/card";
-import { Badge } from "@kiba/shared/ui/badge";
+import { ArrowDownToLine, ArrowUpFromLine, Copy, ExternalLink, Loader2, ShieldCheck } from "lucide-react";
+import { Notice, Panel } from "@kiba/shared/ui/kit";
 import { api, type PreparedTx, type SpendStatus } from "@kiba/shared/lib/api";
 import { chain } from "@kiba/shared/lib/chain";
 
@@ -149,67 +137,57 @@ export function PayWalletBody({
   const stepLabel = step ? t(`paywallet.step.${step}`) : "";
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 flex-wrap">
-          <Wallet size={16} className="text-[var(--color-primary)]" />
+    <Panel
+      title={
+        <span className="wallet-title">
           {t("paywallet.title")}
           {linked && (
-            <Badge tone={st.blocked ? "danger" : active ? "success" : "neutral"}>
+            <span className={`k-badge ${st.blocked ? "k-badge--err" : active ? "k-badge--ok" : ""}`}>
               {st.blocked ? t("paywallet.state.blocked") : active ? t("paywallet.state.active") : t("paywallet.state.inactive")}
-            </Badge>
+            </span>
           )}
-        </CardTitle>
-        <CardDescription>{t("paywallet.description")}</CardDescription>
-      </CardHeader>
-      <CardBody className="space-y-4">
+        </span>
+      }
+      description={t("paywallet.description")}
+    >
+      <div className="wallet-stack">
         {!linked ? (
-          <div className="space-y-4">
-            <ul className="text-sm text-[var(--color-fg-muted)] list-disc pl-5 space-y-1">
+          <>
+            <ul className="wallet-points">
               <li>{t("paywallet.point_dedicated")}</li>
               <li>{t("paywallet.point_free_spend")}</li>
               <li>{t("paywallet.point_yours")}</li>
               <li>{t("paywallet.point_no_xlm")}</li>
             </ul>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="wallet-actions">
               {privy && (
-                <Button size="sm" onClick={() => activate(privy)} disabled={busy}>
-                  <ShieldCheck size={14} />
+                <button type="button" className="k-btn k-btn--primary" onClick={() => activate(privy)} disabled={busy}>
+                  <ShieldCheck size={15} />
                   {t("paywallet.create")}
-                </Button>
+                </button>
               )}
-              <button
-                type="button"
-                onClick={() => activate(external)}
-                disabled={busy}
-                className="text-xs text-[var(--color-fg-muted)] hover:text-[var(--color-fg)] underline disabled:opacity-50"
-              >
+              <button type="button" className="k-btn k-btn--ghost" onClick={() => activate(external)} disabled={busy}>
                 {t("paywallet.use_external")}
               </button>
             </div>
-            {privy && <p className="text-xs text-[var(--color-fg-muted)]">{t("paywallet.create_hint")}</p>}
-          </div>
+            {privy && <p className="k-hint">{t("paywallet.create_hint")}</p>}
+          </>
         ) : (
-          <div className="space-y-4">
-            <div className="flex items-center gap-2 text-xs text-[var(--color-fg-muted)] flex-wrap">
+          <>
+            <div className="wallet-addr">
               <span>{st.kind === "privy" ? t("paywallet.kind_privy") : t("paywallet.kind_external")}</span>
-              <a
-                href={chain.explorerAddr(st.address!)}
-                target="_blank"
-                rel="noreferrer"
-                className="font-mono hover:underline inline-flex items-center gap-1"
-              >
+              <a href={chain.explorerAddr(st.address!)} target="_blank" rel="noreferrer" className="k-link k-mono">
                 {truncate(st.address!)} <ExternalLink size={11} />
               </a>
               <CopyButton value={st.address!} />
               {privySession && (
-                <button type="button" onClick={() => void privySession.logout()} className="ml-auto underline hover:text-[var(--color-fg)]">
+                <button type="button" onClick={() => void privySession.logout()} className="wallet-textbtn wallet-addr__end">
                   {t("paywallet.privy_logout")}
                 </button>
               )}
             </div>
 
-            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+            <dl className="wallet-stats">
               <Stat label={t("paywallet.balance")} value={`${usdc(st.balanceBaseUnits)} USDC`} strong />
               <Stat label={t("paywallet.available")} value={active ? `${usdc(available)} USDC` : "—"} />
               <Stat label={t("paywallet.pending")} value={`${usdc(Math.max(st.debtBaseUnits, 0))} USDC`} />
@@ -218,91 +196,92 @@ export function PayWalletBody({
                 value={active && st.expiresAt ? format(new Date(st.expiresAt * 1000), "MMM d yyyy") : "—"}
               />
             </dl>
-            {active && !st.unlimited && (
-              <p className="text-xs text-[var(--color-fg-muted)]">
-                {t("paywallet.capped", { amount: usdc(st.allowanceBaseUnits) })}
-              </p>
-            )}
+            {active && !st.unlimited && <p className="k-hint">{t("paywallet.capped", { amount: usdc(st.allowanceBaseUnits) })}</p>}
 
-            {st.blocked && (
-              <Alert tone="danger">{t("paywallet.blocked_hint", { amount: usdc(st.debtBaseUnits) })}</Alert>
-            )}
-            {!active && <Alert tone="warning">{t("paywallet.inactive_hint")}</Alert>}
-            {expiringSoon && <Alert tone="warning">{t("paywallet.expiring_hint")}</Alert>}
+            {st.blocked && <Notice tone="err">{t("paywallet.blocked_hint", { amount: usdc(st.debtBaseUnits) })}</Notice>}
+            {!active && <Notice tone="warn">{t("paywallet.inactive_hint")}</Notice>}
+            {expiringSoon && <Notice tone="warn">{t("paywallet.expiring_hint")}</Notice>}
             {st.legacy && st.legacy.balanceBaseUnits > 0 && (
-              <div className="rounded-md border border-[var(--color-border)] p-3 text-sm space-y-2">
-                <p>{t("paywallet.legacy_hint", { amount: usdc(st.legacy.balanceBaseUnits) })}</p>
-                <Button size="sm" variant="subtle" onClick={migrate} disabled={busy}>
+              <div className="wallet-box">
+                <p className="wallet-box__text">{t("paywallet.legacy_hint", { amount: usdc(st.legacy.balanceBaseUnits) })}</p>
+                <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={migrate} disabled={busy}>
                   {t("paywallet.legacy_move", { amount: usdc(st.legacy.balanceBaseUnits) })}
-                </Button>
+                </button>
               </div>
             )}
 
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant={panel === "topup" ? "default" : "subtle"} onClick={() => setPanel(panel === "topup" ? null : "topup")}>
+            <div className="wallet-actions">
+              <button
+                type="button"
+                className={`k-btn k-btn--sm ${panel === "topup" ? "k-btn--primary" : "k-btn--secondary"}`}
+                aria-expanded={panel === "topup"}
+                onClick={() => setPanel(panel === "topup" ? null : "topup")}
+              >
                 <ArrowDownToLine size={14} />
                 {t("paywallet.topup")}
-              </Button>
-              <Button
-                size="sm"
-                variant={panel === "withdraw" ? "default" : "subtle"}
+              </button>
+              <button
+                type="button"
+                className={`k-btn k-btn--sm ${panel === "withdraw" ? "k-btn--primary" : "k-btn--secondary"}`}
+                aria-expanded={panel === "withdraw"}
                 onClick={() => setPanel(panel === "withdraw" ? null : "withdraw")}
                 disabled={busy || st.balanceBaseUnits <= 0}
               >
                 <ArrowUpFromLine size={14} />
                 {t("paywallet.withdraw")}
-              </Button>
-              <Button size="sm" variant={expiringSoon || !active ? "default" : "subtle"} onClick={renew} disabled={busy}>
+              </button>
+              <button
+                type="button"
+                className={`k-btn k-btn--sm ${expiringSoon || !active ? "k-btn--primary" : "k-btn--secondary"}`}
+                onClick={renew}
+                disabled={busy}
+              >
                 <ShieldCheck size={14} />
                 {active ? t("paywallet.renew") : t("paywallet.reactivate")}
-              </Button>
+              </button>
               {active &&
                 (confirmRevoke ? (
-                  <span className="inline-flex items-center gap-2 text-xs">
+                  <span className="wallet-confirm">
                     {t("paywallet.revoke_confirm")}
-                    <Button size="sm" variant="subtle" onClick={revoke} disabled={busy}>
+                    <button type="button" className="k-btn k-btn--danger k-btn--sm" onClick={revoke} disabled={busy}>
                       {t("paywallet.revoke_yes")}
-                    </Button>
-                    <button type="button" className="underline" onClick={() => setConfirmRevoke(false)}>
+                    </button>
+                    <button type="button" className="wallet-textbtn" onClick={() => setConfirmRevoke(false)}>
                       {t("paywallet.cancel")}
                     </button>
                   </span>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmRevoke(true)}
-                    className="text-xs text-[var(--color-fg-muted)] hover:text-[var(--color-danger)] underline"
-                  >
+                  <button type="button" onClick={() => setConfirmRevoke(true)} className="k-btn k-btn--ghost k-btn--sm">
                     {t("paywallet.revoke")}
                   </button>
                 ))}
             </div>
 
             {panel === "topup" && (
-              <div className="rounded-md border border-[var(--color-border)] p-4 flex flex-col sm:flex-row gap-4 items-start">
-                <div className="rounded bg-white p-2">
+              <div className="wallet-box wallet-box--row">
+                <div className="wallet-qr">
                   <QRCodeSVG value={st.address!} size={112} />
                 </div>
-                <div className="text-sm space-y-2 min-w-0">
-                  <p>{t("paywallet.topup_hint")}</p>
-                  <p className="font-mono text-xs break-all">{st.address}</p>
+                <div className="wallet-box__col">
+                  <p className="wallet-box__text">{t("paywallet.topup_hint")}</p>
+                  <p className="k-mono wallet-break">{st.address}</p>
                   <CopyButton value={st.address!} label={t("paywallet.copy_address")} />
-                  <p className="text-xs text-[var(--color-fg-muted)]">{t("paywallet.topup_kit_hint")}</p>
+                  <p className="k-hint">{t("paywallet.topup_kit_hint")}</p>
                 </div>
               </div>
             )}
 
             {panel === "withdraw" && (
-              <div className="rounded-md border border-[var(--color-border)] p-4 space-y-3">
-                <p className="text-sm">{t("paywallet.withdraw_hint")}</p>
+              <div className="wallet-box">
+                <p className="wallet-box__text">{t("paywallet.withdraw_hint")}</p>
                 <input
                   value={to}
                   onChange={(e) => setTo(e.target.value)}
                   placeholder={t("paywallet.withdraw_to")}
-                  className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3 py-1.5 text-sm font-mono focus:outline-none focus:border-[var(--color-primary)]"
+                  className="k-input k-mono"
                   aria-label={t("paywallet.withdraw_to")}
                 />
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="wallet-actions">
                   <input
                     type="number"
                     min={0}
@@ -310,36 +289,38 @@ export function PayWalletBody({
                     value={amount}
                     onChange={(e) => setAmount(e.target.value)}
                     placeholder={t("paywallet.withdraw_all")}
-                    className="w-40 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3 py-1.5 text-sm focus:outline-none focus:border-[var(--color-primary)]"
+                    className="k-input wallet-amount"
                     aria-label={t("paywallet.withdraw_amount")}
                   />
-                  <span className="text-xs text-[var(--color-fg-muted)]">USDC</span>
-                  <Button size="sm" onClick={withdraw} disabled={busy || !/^G[A-Z2-7]{55}$/.test(to.trim())}>
+                  <span className="k-hint">USDC</span>
+                  <button
+                    type="button"
+                    className="k-btn k-btn--primary k-btn--sm"
+                    onClick={withdraw}
+                    disabled={busy || !/^G[A-Z2-7]{55}$/.test(to.trim())}
+                  >
                     {t("paywallet.withdraw_button")}
-                  </Button>
+                  </button>
                 </div>
-                <p className="text-xs text-[var(--color-fg-muted)]">{t("paywallet.withdraw_note")}</p>
+                <p className="k-hint">{t("paywallet.withdraw_note")}</p>
               </div>
             )}
 
             {st.charges.length > 0 && (
               <div>
-                <p className="text-xs font-medium mb-1.5">{t("paywallet.charges")}</p>
-                <ul className="space-y-1 text-xs">
+                <p className="k-label">{t("paywallet.charges")}</p>
+                <ul className="wallet-charges">
                   {st.charges.slice(0, 5).map((c, i) => (
-                    <li key={i} className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[var(--color-fg-muted)] w-28">{format(new Date(c.createdAt * 1000), "MMM d, HH:mm")}</span>
-                      <span className="font-mono w-24">{usdc(c.amount)} USDC</span>
-                      <Badge tone={c.status === "settled" ? "success" : c.status === "failed" ? "danger" : "neutral"}>
+                    <li key={i}>
+                      <span className="k-hint wallet-charges__date">{format(new Date(c.createdAt * 1000), "MMM d, HH:mm")}</span>
+                      <span className="k-num">{usdc(c.amount)} USDC</span>
+                      <span
+                        className={`k-badge ${c.status === "settled" ? "k-badge--ok" : c.status === "failed" ? "k-badge--err" : ""}`}
+                      >
                         {t(`paywallet.charge_status.${c.status}`)}
-                      </Badge>
+                      </span>
                       {c.txHash && c.status === "settled" && (
-                        <a
-                          href={chain.explorerTx(c.txHash)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-[var(--color-primary)] hover:underline inline-flex items-center gap-1"
-                        >
+                        <a href={chain.explorerTx(c.txHash)} target="_blank" rel="noreferrer" className="k-link">
                           {t("paywallet.view_tx")} <ExternalLink size={11} />
                         </a>
                       )}
@@ -348,47 +329,37 @@ export function PayWalletBody({
                 </ul>
               </div>
             )}
-          </div>
+          </>
         )}
 
         {busy && (
-          <p className="text-sm text-[var(--color-fg-muted)] inline-flex items-center gap-2" role="status">
+          <p className="k-hint wallet-busy" role="status">
             <Loader2 size={14} className="animate-spin" />
             {stepLabel}
           </p>
         )}
         {done && (
-          <p className="text-sm inline-flex items-center gap-2 flex-wrap text-[var(--color-success)]" role="status">
-            <CheckCircle2 size={16} />
-            {done.text}
+          <Notice tone="ok">
+            {done.text}{" "}
             {done.hash && (
-              <a href={chain.explorerTx(done.hash)} target="_blank" rel="noreferrer" className="text-xs text-[var(--color-primary)] hover:underline inline-flex items-center gap-1">
+              <a href={chain.explorerTx(done.hash)} target="_blank" rel="noreferrer" className="k-link">
                 {t("paywallet.view_tx")} <ExternalLink size={11} />
               </a>
             )}
-          </p>
+          </Notice>
         )}
-        {err && <Alert tone="danger">{err}</Alert>}
-      </CardBody>
-    </Card>
+        {err && <Notice tone="err">{err}</Notice>}
+      </div>
+    </Panel>
   );
 }
 
 function Stat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div>
-      <dt className="text-xs text-[var(--color-fg-muted)]">{label}</dt>
-      <dd className={strong ? "font-semibold" : ""}>{value}</dd>
+      <dt className="k-hint">{label}</dt>
+      <dd className={strong ? "wallet-stats__strong" : undefined}>{value}</dd>
     </div>
-  );
-}
-
-function Alert({ tone, children }: { tone: "danger" | "warning"; children: React.ReactNode }) {
-  return (
-    <p className={`text-sm flex items-start gap-2 ${tone === "danger" ? "text-[var(--color-danger)]" : "text-[var(--color-warning)]"}`}>
-      <AlertCircle size={16} className="mt-0.5 shrink-0" />
-      <span>{children}</span>
-    </p>
   );
 }
 
@@ -404,10 +375,10 @@ function CopyButton({ value, label }: { value: string; label?: string }) {
           setTimeout(() => setCopied(false), 1500);
         });
       }}
-      className="inline-flex items-center gap-1 text-xs text-[var(--color-fg-muted)] hover:text-[var(--color-fg)]"
+      className="k-btn k-btn--ghost k-btn--sm"
       aria-label={t("paywallet.copy_address")}
     >
-      <Copy size={12} />
+      <Copy size={13} />
       {copied ? t("paywallet.copied") : label}
     </button>
   );

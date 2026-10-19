@@ -1,57 +1,149 @@
-import { lazy, Suspense, useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { ExternalLink, FlaskConical, WalletCards } from "lucide-react";
 import { api } from "@kiba/shared/lib/api";
 import {
-  formatUsd,
-  lamportsToUsd,
+  baseUnitsToKibix,
   baseUnitsToUsd,
+  explorerUrl,
   formatKibix,
   formatKibixLabel,
-  usdToKibix,
-  baseUnitsToKibix,
-  KIBIX_LABEL,
+  formatUsd,
+  lamportsToUsd,
   shortSig,
-  explorerUrl,
+  usdToKibix,
 } from "@kiba/shared/lib/format";
-import { format } from "date-fns";
-import {
-  AlertCircle,
-  CreditCard,
-  ExternalLink,
-  FileText,
-  Wallet,
-  Zap,
-} from "lucide-react";
+import { EmptyState, Notice, Page, PageHeader, Panel, Stat, Tabs } from "@kiba/shared/ui/kit";
 import { BrebTopup } from "@/components/BrebTopup";
-import { RechargeWalletKit } from "@/components/RechargeWalletKit";
-import { useAuth } from "@kiba/shared/lib/auth";
-
-// La wallet de pagos trae el SDK de Privy (pesado): se carga solo al abrir Facturación.
-const PayWallet = lazy(() => import("@/components/paywallet/PayWallet"));
+import { useAdvanced } from "@/lib/advanced";
 import "./billing.css";
 
 const QUICK_AMOUNTS = [5, 10, 25, 50, 100];
+const TEST_METHOD = "test";
 
-const MASCOTS = {
-  circulo: "/agents/circulo.png",
-  triangulo: "/agents/triangulo.png",
-  morado: "/agents/morado.png",
-} as const;
-
+/**
+ * Saldo, pensado para cualquier persona: cuánto tengo, cómo recargo y qué he recargado.
+ * Lo técnico (wallet propia con USDC, firmas, explorer) vive en Wallet de pagos (avanzado).
+ */
 export default function Billing() {
   const { t } = useTranslation();
-  const qc = useQueryClient();
+  const { advanced } = useAdvanced();
   const { data: balance } = useQuery({ queryKey: ["balance"], queryFn: api.balance });
-  const { data: wallet } = useQuery({ queryKey: ["wallet"], queryFn: api.wallet });
-  const { data: spend } = useQuery({ queryKey: ["spend"], queryFn: api.spend });
-  const { user } = useAuth();
+  const { data: config } = useQuery({ queryKey: ["payments-config"], queryFn: api.paymentsConfig });
   const { data: txs = [] } = useQuery({
     queryKey: ["transactions", "billing"],
     queryFn: () => api.transactions(200),
   });
-  const topups = txs.filter((t) => t.type === "topup");
+  const topups = txs.filter((tx) => tx.type === "topup");
+  const methods = config?.methods ?? [];
 
+  // Método por defecto: el primer pago local; si no hay, los créditos de prueba.
+  const [method, setMethod] = useState<string>("");
+  useEffect(() => {
+    if (!method && config) setMethod(methods[0]?.provider ?? TEST_METHOD);
+  }, [config, method, methods]);
+
+  const methodOptions = [
+    ...methods.map((m) => ({ value: m.provider, label: m.label })),
+    { value: TEST_METHOD, label: t("money.billing.method_test"), icon: <FlaskConical size={14} /> },
+  ];
+
+  return (
+    <Page>
+      <PageHeader title={t("money.billing.title")} description={t("money.billing.subtitle")} />
+
+      <Stat
+        label={t("money.billing.balance_label")}
+        value={balance ? formatKibixLabel(usdToKibix(balance.balance_usd)) : "—"}
+        hint={
+          balance
+            ? t("money.billing.balance_hint", { usd: formatUsd(balance.balance_usd), rate: formatKibix(usdToKibix(1)) })
+            : undefined
+        }
+      />
+
+      <Panel title={t("money.billing.topup_title")} description={t("money.billing.topup_desc")}>
+        <div className="billing-topup">
+          {methodOptions.length > 1 && (
+            <Tabs label={t("money.billing.method_label")} value={method} onChange={setMethod} options={methodOptions} />
+          )}
+          {method === TEST_METHOD ? <TestCredits /> : method ? <BrebTopup provider={method} /> : null}
+        </div>
+      </Panel>
+
+      {advanced && (
+        <Notice>
+          {t("money.billing.wallet_notice")}{" "}
+          <Link to="/app/wallet" className="k-link">
+            <WalletCards size={14} />
+            {t("money.billing.wallet_link")}
+          </Link>
+        </Notice>
+      )}
+
+      <Panel
+        title={t("money.billing.history_title")}
+        description={topups.length > 0 ? t("billing.topup_count", { count: topups.length }) : undefined}
+        flush
+      >
+        {topups.length === 0 ? (
+          <EmptyState
+            mascot="/agents/morado.png"
+            title={t("money.billing.history_empty_title")}
+            text={t("money.billing.history_empty_text")}
+          />
+        ) : (
+          <div className="k-table-wrap">
+            <table className="k-table">
+              <thead>
+                <tr>
+                  <th>{t("money.billing.th_date")}</th>
+                  <th>{t("money.billing.th_amount")}</th>
+                  <th>{t("money.billing.th_status")}</th>
+                  {advanced && <th>{t("money.billing.th_receipt")}</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {topups.map((tx) => (
+                  <tr key={tx.id}>
+                    <td className="k-num">{format(new Date(tx.created_at * 1000), "MMM d, yyyy HH:mm")}</td>
+                    <td className="k-num">
+                      <span className="k-pos">+ {formatKibixLabel(baseUnitsToKibix(tx.amount_lamports))}</span>
+                      <span className="billing-usd"> ≈ {formatUsd(lamportsToUsd(tx.amount_lamports))}</span>
+                    </td>
+                    <td>
+                      <span className="k-badge k-badge--ok">{t("billing.status_completed")}</span>
+                    </td>
+                    {advanced && (
+                      <td>
+                        {tx.tx_signature ? (
+                          <a href={explorerUrl(tx.tx_signature)} target="_blank" rel="noopener noreferrer" className="k-link k-mono">
+                            {shortSig(tx.tx_signature)}
+                            <ExternalLink size={12} />
+                          </a>
+                        ) : (
+                          <span className="k-hint">—</span>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+    </Page>
+  );
+}
+
+/** Créditos gratis de la red de pruebas (POST /v1/topup). */
+function TestCredits() {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
   const [amount, setAmount] = useState<number>(10);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -79,213 +171,52 @@ export default function Billing() {
   });
 
   function submit(n: number) {
-    if (!Number.isFinite(n) || n <= 0) {
-      setError(t("billing.err_amount_positive"));
-      return;
-    }
-    if (n > 1000) {
-      setError(t("billing.err_amount_cap"));
-      return;
-    }
+    if (!Number.isFinite(n) || n <= 0) return setError(t("billing.err_amount_positive"));
+    if (n > 1000) return setError(t("billing.err_amount_cap"));
     mutation.mutate(n);
   }
 
   return (
-    <div className="billing-page">
-      <header className="billing-head">
-        <h1 className="billing-title">{t("billing.title")}</h1>
-        <p className="billing-subtitle">{t("billing.subtitle")}</p>
-      </header>
-
-      <div className="billing-grid">
-        <div>
-          <section className="billing-card billing-balance">
-            <div className="billing-balance__row">
-              <div>
-                <p className="billing-balance__label">{t("billing.available_balance")}</p>
-                <p className="billing-balance__value">
-                  {balance ? formatKibixLabel(usdToKibix(balance.balance_usd)) : "—"}
-                </p>
-                <p className="billing-balance__hint">
-                  {balance
-                    ? t("billing.balance_hint", {
-                        usd: formatUsd(balance.balance_usd),
-                        kibix_label: KIBIX_LABEL,
-                      })
-                    : t("billing.balance_hint_short", { kibix_label: KIBIX_LABEL })}
-                </p>
-              </div>
-              <div className="billing-balance__icon">
-                <Wallet size={22} strokeWidth={2} />
-              </div>
-            </div>
-          </section>
-
-          <section className="billing-tip">
-            <p>
-              <strong>{t("billing.tip_title")}</strong>
-              {t("billing.tip_body")}
-            </p>
-            <img src={MASCOTS.circulo} alt="" aria-hidden className="billing-tip__mascot" />
-          </section>
-        </div>
-
-        {wallet && (
-          <RechargeWalletKit
-            // Con wallet de pagos, recargar es llevar USDC ahí; sin ella, a la wallet anterior.
-            walletAddress={spend?.address ?? wallet.pubkey}
-            onFunded={() => {
-              qc.invalidateQueries({ queryKey: ["balance"] });
-              qc.invalidateQueries({ queryKey: ["wallet"] });
-              qc.invalidateQueries({ queryKey: ["spend"] });
-            }}
+    <div className="breb">
+      <p className="k-hint">{t("money.billing.test_desc")}</p>
+      <div className="k-choices" role="group" aria-label={t("money.billing.amount_label")}>
+        {QUICK_AMOUNTS.map((q) => (
+          <button key={q} type="button" className="k-choice" aria-pressed={amount === q} onClick={() => setAmount(q)}>
+            ${q}
+          </button>
+        ))}
+        <label className="billing-custom">
+          <span>USD</span>
+          <input
+            type="number"
+            min={1}
+            max={1000}
+            value={amount}
+            onChange={(e) => setAmount(Number(e.target.value))}
+            className="k-input"
+            aria-label={t("money.billing.custom_usd")}
           />
-        )}
+        </label>
       </div>
-
-      <Suspense fallback={null}>{user && <PayWallet email={user.email} />}</Suspense>
-
-      <section className="billing-card billing-topup">
-        <img src={MASCOTS.triangulo} alt="" aria-hidden className="billing-topup__mascot" />
-        <h2 className="billing-card__title">
-          <Zap size={18} strokeWidth={2.25} />
-          {t("billing.topup_title")}
-        </h2>
-        <p className="billing-card__desc">
-          {t("billing.topup_desc", {
-            kibix_label: KIBIX_LABEL,
-            rate: formatKibix(usdToKibix(1)),
-          })}
+      {amount > 0 && (
+        <p className="billing-convert">
+          {formatUsd(amount)} → <strong>{formatKibixLabel(usdToKibix(amount))}</strong>
         </p>
-
-        <div className="billing-amounts">
-          {QUICK_AMOUNTS.map((q) => (
-            <button
-              key={q}
-              type="button"
-              className={`billing-amount${amount === q ? " is-active" : ""}`}
-              onClick={() => setAmount(q)}
-            >
-              ${q}
-            </button>
-          ))}
-          <label className="billing-custom">
-            {t("billing.custom_label")}
-            <input
-              type="number"
-              min={1}
-              max={1000}
-              value={amount}
-              onChange={(e) => setAmount(Number(e.target.value))}
-            />
-          </label>
-        </div>
-
-        {amount > 0 && (
-          <div className="billing-convert">
-            {formatUsd(amount)} →{" "}
-            <strong>{formatKibixLabel(usdToKibix(amount))}</strong>
-          </div>
-        )}
-
-        {error && (
-          <div className="billing-alert billing-alert--err">
-            <AlertCircle size={16} />
-            {error}
-          </div>
-        )}
-        {success && <div className="billing-alert billing-alert--ok">{success}</div>}
-
+      )}
+      {error && <Notice tone="err">{error}</Notice>}
+      {success && <Notice tone="ok">{success}</Notice>}
+      <div>
         <button
           type="button"
-          className="billing-submit"
+          className="k-btn k-btn--primary k-btn--lg"
           onClick={() => submit(amount)}
           disabled={mutation.isPending || amount <= 0}
         >
-          <CreditCard size={16} />
           {mutation.isPending
             ? t("billing.processing")
-            : t("billing.add_button", {
-                kibix: formatKibixLabel(usdToKibix(amount)),
-                usd: formatUsd(amount),
-              })}
+            : t("money.billing.test_button", { kibix: formatKibixLabel(usdToKibix(amount)) })}
         </button>
-      </section>
-
-      <BrebTopup />
-
-      <section className="billing-card">
-        <div className="billing-invoices__head">
-          <div>
-            <h2 className="billing-card__title">
-              <FileText size={18} strokeWidth={2.25} />
-              {t("billing.invoices_title")}
-            </h2>
-            <p className="billing-card__desc" style={{ marginBottom: 0 }}>
-              {topups.length === 0
-                ? t("billing.no_topups")
-                : t("billing.topup_count", { count: topups.length })}
-            </p>
-          </div>
-        </div>
-        <div className="billing-invoices__body">
-          {topups.length === 0 ? (
-            <div className="billing-empty">
-              <img src={MASCOTS.morado} alt="" aria-hidden className="billing-empty__mascot" />
-              <p className="billing-empty__text">{t("billing.empty_text")}</p>
-            </div>
-          ) : (
-            <div className="billing-table-wrap">
-              <table className="billing-table">
-                <thead>
-                  <tr>
-                    <th>{t("billing.th_date")}</th>
-                    <th>{t("billing.th_description")}</th>
-                    <th>{t("billing.th_type")}</th>
-                    <th>{t("billing.th_amount_kibix", { kibix_label: KIBIX_LABEL })}</th>
-                    <th>{t("billing.th_amount_usd")}</th>
-                    <th>{t("billing.th_status")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {topups.map((t2) => (
-                    <tr key={t2.id}>
-                      <td className="billing-table__muted">
-                        {format(new Date(t2.created_at * 1000), "MMM d, yyyy HH:mm")}
-                      </td>
-                      <td>
-                        <div>{t2.service || "fake-stripe"}</div>
-                        {t2.tx_signature && (
-                          <a
-                            href={explorerUrl(t2.tx_signature)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="billing-link billing-table__mono"
-                            style={{ fontSize: 11 }}
-                          >
-                            {shortSig(t2.tx_signature)}
-                            <ExternalLink size={12} />
-                          </a>
-                        )}
-                      </td>
-                      <td>
-                        <span className="billing-badge">{t("billing.badge_topup")}</span>
-                      </td>
-                      <td className="billing-table__mono billing-table__ok">
-                        + {formatKibixLabel(baseUnitsToKibix(t2.amount_lamports))}
-                      </td>
-                      <td className="billing-table__muted">
-                        ≈ {formatUsd(lamportsToUsd(t2.amount_lamports))}
-                      </td>
-                      <td className="billing-table__ok">{t("billing.status_completed")}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </section>
+      </div>
     </div>
   );
 }

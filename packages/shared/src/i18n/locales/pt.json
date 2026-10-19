@@ -31,7 +31,7 @@
     "advanced": "Avançado",
     "advanced_toggle": "Opções avançadas",
     "pay_wallet": "Carteira de pagamentos",
-    "for_developers": "Kiba para desenvolvedores"
+    "for_developers": "Para desenvolvedores"
   },
   "topbar": {
     "balance": "Saldo:",
@@ -82,9 +82,9 @@
     "search_placeholder": "Busque — tente \"auditar contrato\" ou \"melhor APY\"",
     "search_mode_label": "Modo de busca",
     "mode": {
-      "keyword": "palavra-chave",
-      "semantic": "semântica",
-      "hybrid": "híbrida"
+      "keyword": "Palavra-chave",
+      "semantic": "Semântica",
+      "hybrid": "Híbrida"
     },
     "loading": "Carregando…",
     "no_match": "Nenhum serviço correspondeu a \"{{query}}\". Tente outra formulação.",

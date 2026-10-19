@@ -1,0 +1,58 @@
+{
+  "dev": {
+    "home": {
+      "title": "Home",
+      "desc": "What your services have earned. You keep {{netPct}}% of every paid use.",
+      "publish": "Publish service",
+      "earned": "Total earned",
+      "earned_hint": "{{amount}} {{asset}} net, after the {{feePct}}% fee",
+      "calls": "Paid uses",
+      "services": "Published services",
+      "pending": "To settle",
+      "in_wallet": "Already in your wallet",
+      "start_title": "Getting started",
+      "start_desc": "Publish your first service and start charging per use.",
+      "step_sdk_title": "Install the SDK",
+      "step_sdk_text": "kiba-sdk wraps your API: it verifies each payment and charges per use.",
+      "step_publish_title": "Publish the service",
+      "step_publish_text": "Register it with its URL and a clear description so assistants can find it.",
+      "step_publish_cta": "Publish",
+      "step_price_title": "Set the price",
+      "step_price_text": "Choose what each use costs. You can change it anytime.",
+      "step_price_cta": "See pricing",
+      "read_docs": "Read the guide",
+      "services_title": "Your services",
+      "services_desc": "Price, uses and net earnings for each service.",
+      "manage": "Manage",
+      "payouts_title": "Latest payouts",
+      "payouts_empty_title": "No payouts yet",
+      "payouts_empty_text": "They show up here when you settle your earnings to your wallet.",
+      "see_all": "See all"
+    },
+    "gate": {
+      "back": "Back to my account"
+    },
+    "services": {
+      "desc": "Edit each service's price, URL or description, or take it down."
+    },
+    "publish": {
+      "steps_title": "What you'll fill in",
+      "steps_desc": "One form; the registration is recorded on-chain.",
+      "tips_title": "Tips"
+    },
+    "analytics": {
+      "calls": "Uses",
+      "earned": "Earned",
+      "share": "{{share}}% of revenue"
+    },
+    "payouts": {
+      "title": "Payouts",
+      "auto_settle_aria": "Automatic settlement"
+    }
+  },
+  "publisher": {
+    "publish": {
+      "step_pricing_hint": "Price per use, in USD"
+    }
+  }
+}

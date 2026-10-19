@@ -1,42 +1,16 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { format, formatDistanceToNow } from "date-fns";
+import { Check, Copy, ExternalLink, RefreshCw } from "lucide-react";
 import { api } from "@kiba/shared/lib/api";
-import { format } from "date-fns";
 import { chain } from "@kiba/shared/lib/chain";
-import {
-  Bell,
-  Check,
-  ChevronRight,
-  Copy,
-  ExternalLink,
-  Lock,
-  RefreshCw,
-  Shield,
-  User,
-  UserPlus,
-} from "lucide-react";
+import { useDateLocale } from "@kiba/shared/lib/dateLocale";
+import { DEVELOPER_URL } from "@kiba/shared/lib/sites";
+import { EmptyState, Page, PageHeader, Panel, Switch } from "@kiba/shared/ui/kit";
+import { useAdvanced } from "@/lib/advanced";
 import "./settings.css";
-
-const MASCOTS = {
-  corazon: "/agents/corazon.png",
-  circulo: "/agents/circulo.png",
-  morado: "/agents/morado.png",
-} as const;
-
-function explorerWallet(addr: string): string {
-  return chain.explorerAddr(addr);
-}
-
-function SettingsSparks() {
-  return (
-    <svg className="settings-sparks" viewBox="0 0 22 18" fill="none" aria-hidden="true">
-      <path d="M11 10V3" stroke="var(--c-purple)" strokeWidth="2.5" strokeLinecap="round" />
-      <path d="M11 10L17 6" stroke="var(--c-purple)" strokeWidth="2.5" strokeLinecap="round" />
-      <path d="M11 10L15 16" stroke="var(--c-purple)" strokeWidth="2.5" strokeLinecap="round" />
-    </svg>
-  );
-}
 
 function CopyButton({ value }: { value: string }) {
   const { t } = useTranslation();
@@ -44,7 +18,7 @@ function CopyButton({ value }: { value: string }) {
   return (
     <button
       type="button"
-      className="settings-action"
+      className="k-btn k-btn--ghost k-btn--sm"
       onClick={async () => {
         await navigator.clipboard.writeText(value);
         setCopied(true);
@@ -57,51 +31,118 @@ function CopyButton({ value }: { value: string }) {
   );
 }
 
-function FieldRow({
+/** Fila etiqueta / valor de una lista de datos. */
+function Field({
   label,
   value,
   hint,
-  copyable,
+  copy,
   link,
-  success,
+  mono,
 }: {
   label: string;
   value: string;
   hint?: string;
-  copyable?: boolean;
+  copy?: boolean;
   link?: string;
-  success?: boolean;
+  mono?: boolean;
 }) {
   const { t } = useTranslation();
   return (
-    <div className="settings-field">
-      <div className="settings-field__main">
-        <p className="settings-field__label">{label}</p>
-        <p className={`settings-field__value${success ? " settings-field__value--ok" : ""}`}>
-          {value}
-        </p>
-        {hint && <p className="settings-field__hint">{hint}</p>}
+    <div className="set-field">
+      <div className="set-field__main">
+        <p className="set-field__label">{label}</p>
+        <p className={`set-field__value${mono ? " k-mono" : ""}`}>{value}</p>
+        {hint && <p className="k-hint">{hint}</p>}
       </div>
-      <div className="settings-field__actions">
+      <div className="set-field__actions">
         {link && (
           <a
             href={link}
             target="_blank"
             rel="noopener noreferrer"
-            className="settings-action"
+            className="k-btn k-btn--ghost k-btn--sm"
             aria-label={t("settings.open_explorer_aria")}
           >
             <ExternalLink size={14} />
           </a>
         )}
-        {copyable && <CopyButton value={value} />}
+        {copy && <CopyButton value={value} />}
       </div>
     </div>
   );
 }
 
+/** Asistentes autorizados con la cuenta (Claude, ChatGPT…), con opción de desconectarlos. */
+function ConnectedAssistants() {
+  const { t } = useTranslation();
+  const locale = useDateLocale();
+  const qc = useQueryClient();
+  const { data: conns = [], isLoading } = useQuery({
+    queryKey: ["oauth-connections"],
+    queryFn: api.oauthConnections,
+  });
+  const revoke = useMutation({
+    mutationFn: (id: string) => api.revokeOAuth(id),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["oauth-connections"] }),
+  });
+
+  return (
+    <Panel
+      className="set-assistants"
+      title={t("settings_page.assistants_title")}
+      description={t("settings_page.assistants_desc")}
+      flush
+    >
+      {isLoading ? (
+        <p className="k-hint" style={{ padding: "0 20px 16px" }}>
+          {t("common.loading")}
+        </p>
+      ) : conns.length === 0 ? (
+        <EmptyState
+          title={t("settings_page.assistants_empty")}
+          action={
+            <Link to="/app/connect" className="k-btn k-btn--secondary">
+              {t("home.connect_cta")}
+            </Link>
+          }
+        />
+      ) : (
+        <ul className="k-list">
+          {conns.map((c) => (
+            <li key={c.id} className="k-row">
+              <div className="k-row__main">
+                <p className="k-row__title">{c.client_name}</p>
+                <p className="k-row__meta">
+                  {c.last_used_at
+                    ? t("settings_page.last_used", {
+                        when: formatDistanceToNow(new Date(c.last_used_at * 1000), { addSuffix: true, locale }),
+                      })
+                    : t("settings_page.connected_on", {
+                        date: format(new Date(c.created_at * 1000), "PP", { locale }),
+                      })}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="k-btn k-btn--danger k-btn--sm"
+                onClick={() => revoke.mutate(c.id)}
+                disabled={revoke.isPending && revoke.variables === c.id}
+              >
+                {t("settings_page.disconnect")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Panel>
+  );
+}
+
 export default function Settings() {
   const { t } = useTranslation();
+  const locale = useDateLocale();
+  const { advanced, setAdvanced } = useAdvanced();
   const { data: me } = useQuery({ queryKey: ["me"], queryFn: api.me });
   const {
     data: wallet,
@@ -111,94 +152,69 @@ export default function Settings() {
     queryKey: ["wallet"],
     queryFn: api.wallet,
     refetchInterval: 30_000,
+    enabled: advanced,
   });
 
   return (
-    <div className="settings-page">
-      <header className="settings-head">
-        <div className="settings-title-wrap">
-          <SettingsSparks />
-          <h1 className="settings-title">{t("settings.title")}</h1>
-        </div>
-        <p className="settings-subtitle">{t("settings.subtitle")}</p>
-      </header>
+    <Page narrow>
+      <PageHeader title={t("settings.title")} description={t("settings_page.subtitle")} />
 
-      <section className="settings-card">
-        <img
-          src={MASCOTS.corazon}
-          alt=""
-          aria-hidden
-          className="settings-card__mascot settings-card__mascot--heart"
-        />
-        <div className="settings-card__head">
-          <div>
-            <div className="settings-card__title-row">
-              <div className="settings-card__icon">
-                <User size={18} strokeWidth={2} />
-              </div>
-              <h2 className="settings-card__title">{t("settings.profile_title")}</h2>
-            </div>
-            <p className="settings-card__desc">{t("settings.profile_desc")}</p>
+      <Panel title={t("settings_page.account_title")}>
+        {me ? (
+          <div className="set-fields">
+            <Field label={t("settings.email_label")} value={me.email} copy />
+            <Field label={t("settings.account_created_label")} value={format(new Date(me.created_at * 1000), "PP", { locale })} />
+            {advanced && <Field label={t("settings.user_id_label")} value={String(me.id)} copy mono />}
           </div>
-        </div>
-        <div className="settings-card__body">
-          {me ? (
-            <>
-              <FieldRow label={t("settings.email_label")} value={me.email} copyable />
-              <FieldRow label={t("settings.user_id_label")} value={String(me.id)} copyable />
-              <FieldRow
-                label={t("settings.account_created_label")}
-                value={format(new Date(me.created_at * 1000), "PPpp")}
-                copyable
-              />
-            </>
-          ) : (
-            <p className="settings-loading">{t("settings.loading_profile")}</p>
-          )}
-        </div>
-      </section>
+        ) : (
+          <p className="k-hint">{t("settings.loading_profile")}</p>
+        )}
+      </Panel>
 
-      <section className="settings-card">
-        <img
-          src={MASCOTS.circulo}
-          alt=""
-          aria-hidden
-          className="settings-card__mascot settings-card__mascot--circle"
-        />
-        <div className="settings-card__head">
+      <Panel>
+        <label className="k-toggle-row" htmlFor="advanced-switch" style={{ cursor: "pointer" }}>
           <div>
-            <div className="settings-card__title-row">
-              <div className="settings-card__icon">
-                <Shield size={18} strokeWidth={2} />
-              </div>
-              <h2 className="settings-card__title">{t("settings.custodial_wallet_title")}</h2>
-            </div>
-            <p className="settings-card__desc">
-              {t("settings.custodial_wallet_desc_before")}{" "}
-              <code>open_escrow</code> {t("settings.custodial_wallet_desc_between")}{" "}
-              <code>claim_payment</code> {t("settings.custodial_wallet_desc_after")}
-            </p>
+            <p className="k-toggle-row__title">{t("nav.advanced_toggle")}</p>
+            <p className="k-toggle-row__desc">{t("settings_page.advanced_desc")}</p>
           </div>
-          <button
-            type="button"
-            className="settings-card__refresh"
-            onClick={() => refetchWallet()}
-            disabled={isFetching}
-            aria-label={t("settings.refresh_wallet_aria")}
-          >
-            <RefreshCw size={15} className={isFetching ? "is-spinning" : ""} />
-          </button>
-        </div>
-        <div className="settings-card__body">
+          <Switch id="advanced-switch" checked={advanced} onChange={setAdvanced} />
+        </label>
+        <ul className="set-reveals">
+          <li>{t("settings_page.reveal_playground")}</li>
+          <li>{t("settings_page.reveal_usage")}</li>
+          <li>{t("settings_page.reveal_keys")}</li>
+          <li>{t("settings_page.reveal_wallet")}</li>
+        </ul>
+      </Panel>
+
+      <ConnectedAssistants />
+
+      {advanced && (
+        <Panel
+          title={t("settings.custodial_wallet_title")}
+          description={t("settings_page.wallet_desc")}
+          action={
+            <button
+              type="button"
+              className="k-btn k-btn--ghost k-btn--sm"
+              onClick={() => refetchWallet()}
+              disabled={isFetching}
+              aria-label={t("settings.refresh_wallet_aria")}
+            >
+              <RefreshCw size={15} className={isFetching ? "set-spin" : ""} />
+            </button>
+          }
+        >
           {wallet ? (
-            <>
-              <FieldRow
+            <div className="set-fields">
+              <Field
                 label={t("settings.public_key_label", { network: chain.networkLabel })}
                 value={wallet.pubkey}
-                copyable
-                link={explorerWallet(wallet.pubkey)}
+                copy
+                mono
+                link={chain.explorerAddr(wallet.pubkey)}
               />
-              <FieldRow
+              <Field
                 label={t("settings.onchain_balance_label")}
                 value={`${wallet.asset_amount.toFixed(6)} ${wallet.asset}`}
                 hint={t("settings.balance_hint", {
@@ -206,83 +222,28 @@ export default function Settings() {
                   unit_name: wallet.base_unit_name,
                 })}
               />
-              <FieldRow
-                label={t("settings.wallet_status_label")}
-                value={t("settings.wallet_status_active")}
-                success
-              />
-              <FieldRow
-                label={t("settings.network_label")}
-                value={chain.networkLabel}
-                link="https://stellar.expert/explorer/testnet"
-              />
-              <FieldRow
+              <Field label={t("settings.network_label")} value={chain.networkLabel} />
+              <Field
                 label={t("settings.treasury_wallet_label")}
                 value={wallet.master_wallet}
                 hint={t("settings.treasury_hint", { asset: wallet.asset })}
-                copyable
-                link={explorerWallet(wallet.master_wallet)}
+                copy
+                mono
+                link={chain.explorerAddr(wallet.master_wallet)}
               />
-            </>
-          ) : (
-            <p className="settings-loading">{t("settings.loading_wallet")}</p>
-          )}
-        </div>
-      </section>
-
-      <section className="settings-card">
-        <img
-          src={MASCOTS.morado}
-          alt=""
-          aria-hidden
-          className="settings-card__mascot settings-card__mascot--purple"
-        />
-        <div className="settings-card__head">
-          <div>
-            <div className="settings-card__title-row">
-              <div className="settings-card__icon">
-                <Shield size={18} strokeWidth={2} />
-              </div>
-              <h2 className="settings-card__title">{t("settings.security_title")}</h2>
             </div>
-            <p className="settings-card__desc">{t("settings.security_desc")}</p>
-          </div>
-        </div>
-        <div className="settings-card__body">
-          <div className="settings-prefs">
-            <button type="button" className="settings-pref">
-              <div className="settings-pref__icon">
-                <Bell size={17} strokeWidth={2} />
-              </div>
-              <div className="settings-pref__text">
-                <p className="settings-pref__title">{t("settings.notifications_title")}</p>
-                <p className="settings-pref__sub">{t("settings.notifications_sub")}</p>
-              </div>
-              <ChevronRight size={16} className="settings-pref__chev" />
-            </button>
-            <button type="button" className="settings-pref">
-              <div className="settings-pref__icon">
-                <Lock size={17} strokeWidth={2} />
-              </div>
-              <div className="settings-pref__text">
-                <p className="settings-pref__title">{t("settings.session_security_title")}</p>
-                <p className="settings-pref__sub">{t("settings.session_security_sub")}</p>
-              </div>
-              <ChevronRight size={16} className="settings-pref__chev" />
-            </button>
-            <button type="button" className="settings-pref">
-              <div className="settings-pref__icon">
-                <UserPlus size={17} strokeWidth={2} />
-              </div>
-              <div className="settings-pref__text">
-                <p className="settings-pref__title">{t("settings.connected_identity_title")}</p>
-                <p className="settings-pref__sub">{me?.email ?? t("settings.connected_identity_fallback")}</p>
-              </div>
-              <ChevronRight size={16} className="settings-pref__chev" />
-            </button>
-          </div>
-        </div>
-      </section>
-    </div>
+          ) : (
+            <p className="k-hint">{t("settings.loading_wallet")}</p>
+          )}
+        </Panel>
+      )}
+
+      <Panel title={t("settings_page.dev_title")} description={t("settings_page.dev_desc")}>
+        <a href={DEVELOPER_URL} className="k-btn k-btn--secondary">
+          {t("nav.for_developers")}
+          <ExternalLink size={14} />
+        </a>
+      </Panel>
+    </Page>
   );
 }

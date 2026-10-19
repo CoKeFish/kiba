@@ -1,0 +1,58 @@
+{
+  "dev": {
+    "home": {
+      "title": "Início",
+      "desc": "O que seus serviços já ganharam. Você fica com {{netPct}}% de cada uso pago.",
+      "publish": "Publicar serviço",
+      "earned": "Total ganho",
+      "earned_hint": "{{amount}} {{asset}} líquidos, após a taxa de {{feePct}}%",
+      "calls": "Usos pagos",
+      "services": "Serviços publicados",
+      "pending": "A liquidar",
+      "in_wallet": "Já na sua carteira",
+      "start_title": "Primeiros passos",
+      "start_desc": "Publique seu primeiro serviço e comece a cobrar por uso.",
+      "step_sdk_title": "Instale o SDK",
+      "step_sdk_text": "O kiba-sdk envolve sua API: verifica cada pagamento e cobra por uso.",
+      "step_publish_title": "Publique o serviço",
+      "step_publish_text": "Registre-o com a URL e uma descrição clara para que os assistentes o encontrem.",
+      "step_publish_cta": "Publicar",
+      "step_price_title": "Defina o preço",
+      "step_price_text": "Escolha quanto custa cada uso. Você pode mudar quando quiser.",
+      "step_price_cta": "Ver preços",
+      "read_docs": "Ler o guia",
+      "services_title": "Seus serviços",
+      "services_desc": "Preço, usos e ganhos líquidos de cada serviço.",
+      "manage": "Gerenciar",
+      "payouts_title": "Últimos recebimentos",
+      "payouts_empty_title": "Ainda não há recebimentos",
+      "payouts_empty_text": "Aparecem aqui quando você liquidar seus ganhos para a carteira.",
+      "see_all": "Ver tudo"
+    },
+    "gate": {
+      "back": "Voltar para minha conta"
+    },
+    "services": {
+      "desc": "Edite o preço, a URL ou a descrição de cada serviço, ou retire-o."
+    },
+    "publish": {
+      "steps_title": "O que você vai preencher",
+      "steps_desc": "Um único formulário; o registro fica on-chain.",
+      "tips_title": "Dicas"
+    },
+    "analytics": {
+      "calls": "Usos",
+      "earned": "Ganho",
+      "share": "{{share}}% da receita"
+    },
+    "payouts": {
+      "title": "Recebimentos",
+      "auto_settle_aria": "Liquidação automática"
+    }
+  },
+  "publisher": {
+    "publish": {
+      "step_pricing_hint": "Preço por uso, em USD"
+    }
+  }
+}

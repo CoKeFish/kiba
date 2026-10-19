@@ -119,8 +119,10 @@ export function Switch({
   onChange,
   label,
   id,
+  disabled,
 }: {
   checked: boolean;
+  disabled?: boolean;
   onChange: (v: boolean) => void;
   /** Nombre accesible si no hay <label> visible asociado. */
   label?: string;
@@ -134,6 +136,7 @@ export function Switch({
       aria-checked={checked}
       aria-label={label}
       className="k-switch"
+      disabled={disabled}
       onClick={() => onChange(!checked)}
     />
   );

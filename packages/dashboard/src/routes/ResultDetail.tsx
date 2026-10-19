@@ -1,19 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
-import { api } from "@kiba/shared/lib/api";
-import { Card, CardBody, CardHeader, CardTitle } from "@kiba/shared/ui/card";
-import { Badge } from "@kiba/shared/ui/badge";
-import { ResultPreview, latestState } from "@/components/results/ResultPreview";
-import { field } from "@/components/results/content";
-import { formatKibix, baseUnitsToKibix, KIBIX_LABEL } from "@kiba/shared/lib/format";
 import { format } from "date-fns";
 import { ArrowLeft, ExternalLink } from "lucide-react";
-import { statusTone } from "@/routes/Results";
+import { api } from "@kiba/shared/lib/api";
+import { serviceToName } from "@kiba/shared/lib/agents";
+import { useDateLocale } from "@kiba/shared/lib/dateLocale";
+import { baseUnitsToKibix, formatKibixLabel } from "@kiba/shared/lib/format";
+import { Details, Notice, Page, Panel } from "@kiba/shared/ui/kit";
+import { ResultPreview, latestState } from "@/components/results/ResultPreview";
+import { field } from "@/components/results/content";
+import { statusBadge } from "@/routes/Results";
+import "./results.css";
 
 export default function ResultDetail() {
   const { id = "" } = useParams();
   const { t } = useTranslation();
+  const locale = useDateLocale();
   const { data: r, isLoading, error } = useQuery({
     queryKey: ["result", id],
     queryFn: () => api.result(id),
@@ -26,117 +29,82 @@ export default function ResultDetail() {
     : [];
 
   return (
-    <div className="space-y-6">
-      <Link
-        to="/app/results"
-        className="text-sm text-[var(--color-fg-muted)] hover:underline inline-flex items-center gap-1"
-      >
-        <ArrowLeft className="w-4 h-4" /> {t("results.back")}
+    <Page narrow>
+      <Link to="/app/results" className="k-link" style={{ alignSelf: "flex-start" }}>
+        <ArrowLeft size={16} /> {t("results.back")}
       </Link>
 
       {isLoading ? (
-        <p className="text-sm text-[var(--color-fg-muted)]">{t("results.loading")}</p>
+        <p className="k-hint">{t("results.loading")}</p>
       ) : error || !r || !latest ? (
-        <p className="text-sm text-[var(--color-fg-muted)]">{t("results.not_found")}</p>
+        <Notice tone="err">{t("results.not_found")}</Notice>
       ) : (
         <>
-          <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-2xl font-semibold">{r.service}</h1>
-            <Badge tone={statusTone(r.status)}>{t(`results.status.${r.status}`)}</Badge>
-          </div>
-          <p className="text-sm text-[var(--color-fg-muted)]">
-            {format(new Date(r.createdAt * 1000), "MMM d yyyy, HH:mm:ss")}
-            {r.costBaseUnits != null &&
-              ` · ${formatKibix(baseUnitsToKibix(r.costBaseUnits))} ${KIBIX_LABEL}`}
-            {r.explorerUrl && (
-              <>
-                {" · "}
-                <a
-                  href={r.explorerUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-[var(--color-primary)] hover:underline inline-flex items-center gap-1"
-                >
-                  {t("results.onchain")} <ExternalLink className="w-3 h-3" />
-                </a>
-              </>
-            )}
-          </p>
+          <header className="k-page-head">
+            <div>
+              <div className="result-title">
+                <h1 className="k-page-head__title">{serviceToName(r.service)}</h1>
+                <span className={statusBadge(r.status)}>{t(`results.status.${r.status}`)}</span>
+              </div>
+              <p className="k-page-head__desc">
+                {format(new Date(r.createdAt * 1000), "PPpp", { locale })}
+                {r.costBaseUnits != null &&
+                  ` · ${formatKibixLabel(baseUnitsToKibix(r.costBaseUnits))}`}
+              </p>
+            </div>
+          </header>
 
           {latest.status === "pending" ? (
-            <Card>
-              <CardBody>
-                <p className="text-sm">{t("results.pending_hint")}</p>
-              </CardBody>
-            </Card>
+            <Notice>{t("results.pending_hint")}</Notice>
           ) : latest.status === "error" ? (
-            <Card>
-              <CardBody>
-                <p className="text-sm text-[var(--color-danger)]">{latest.error}</p>
-              </CardBody>
-            </Card>
+            <Notice tone="err">{latest.error}</Notice>
           ) : (
-            <Card>
-              <CardHeader>
-                <CardTitle>{t("results.content")}</CardTitle>
-              </CardHeader>
-              <CardBody>
-                <ResultPreview call={latest} />
-              </CardBody>
-            </Card>
+            <Panel title={t("results.content")}>
+              <ResultPreview call={latest} />
+            </Panel>
           )}
 
           {history.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>{t("results.history")}</CardTitle>
-              </CardHeader>
-              <CardBody>
-                <ol className="space-y-2">
-                  {history.map((h) => (
-                    <li key={h.resultId} className="flex items-center gap-3 text-sm">
-                      <span className="font-mono text-xs text-[var(--color-fg-muted)] whitespace-nowrap">
-                        {format(new Date(h.createdAt * 1000), "HH:mm:ss")}
-                      </span>
-                      <Badge tone={statusTone(h.status)}>{t(`results.status.${h.status}`)}</Badge>
-                      <span className="text-[var(--color-fg-muted)]">
-                        {String(field(h.result, "status") ?? "")}
-                      </span>
-                      {h.resultId !== r.resultId && (
-                        <Link
-                          to={`/app/results/${h.resultId}`}
-                          className="ml-auto text-xs text-[var(--color-primary)] hover:underline"
-                        >
-                          {t("results.open")}
-                        </Link>
-                      )}
-                    </li>
-                  ))}
-                </ol>
-              </CardBody>
-            </Card>
+            <Panel title={t("results.history")} flush>
+              <ol className="k-list">
+                {history.map((h) => (
+                  <li key={h.resultId} className="k-row">
+                    <span className="k-row__meta k-num" style={{ margin: 0 }}>
+                      {format(new Date(h.createdAt * 1000), "HH:mm:ss")}
+                    </span>
+                    <span className={statusBadge(h.status)}>{t(`results.status.${h.status}`)}</span>
+                    <span className="k-row__main k-hint">{String(field(h.result, "status") ?? "")}</span>
+                    {h.resultId !== r.resultId && (
+                      <Link to={`/app/results/${h.resultId}`} className="k-link">
+                        {t("results.open")}
+                      </Link>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </Panel>
           )}
 
-          <Card>
-            <CardBody className="space-y-3">
-              {latest.result != null && (
-                <details>
-                  <summary className="text-sm font-medium cursor-pointer">{t("results.output")}</summary>
-                  <pre className="mt-2 text-xs font-mono whitespace-pre-wrap break-all">
-                    {JSON.stringify(latest.result, null, 2)}
-                  </pre>
-                </details>
-              )}
-              <details>
-                <summary className="text-sm font-medium cursor-pointer">{t("results.input")}</summary>
-                <pre className="mt-2 text-xs font-mono whitespace-pre-wrap break-all">
-                  {JSON.stringify(r.payload, null, 2)}
-                </pre>
-              </details>
-            </CardBody>
-          </Card>
+          {/* Lo técnico (respuesta y solicitud en bruto, comprobante de pago) queda plegado. */}
+          <section className="k-panel result-tech">
+            {latest.result != null && (
+              <Details summary={t("results.output")}>
+                <pre className="result-json">{JSON.stringify(latest.result, null, 2)}</pre>
+              </Details>
+            )}
+            <Details summary={t("results.input")}>
+              <pre className="result-json">{JSON.stringify(r.payload, null, 2)}</pre>
+            </Details>
+            {r.explorerUrl && (
+              <div className="result-tech__link">
+                <a href={r.explorerUrl} target="_blank" rel="noopener noreferrer" className="k-link">
+                  {t("results_page.receipt")} <ExternalLink size={13} />
+                </a>
+              </div>
+            )}
+          </section>
         </>
       )}
-    </div>
+    </Page>
   );
 }

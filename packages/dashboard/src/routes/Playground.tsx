@@ -7,7 +7,8 @@ import { chain } from "@kiba/shared/lib/chain";
 import { serviceToName, solToUsd } from "@kiba/shared/lib/agents";
 import { DEMO_AGENTS } from "@/lib/demoAgents";
 import { mascotFor } from "@kiba/shared/lib/agentMascots";
-import { Bot, Play } from "lucide-react";
+import { Bot, Check, Play } from "lucide-react";
+import { Notice, Page, PageHeader, Panel } from "@kiba/shared/ui/kit";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import "./playground.css";
@@ -146,6 +147,7 @@ export default function Playground() {
     SAMPLE_PAYLOADS[initialService] || QUICK_PROMPTS[0].payload,
   );
   const [running, setRunning] = useState(false);
+  const [jsonError, setJsonError] = useState<string | null>(null);
   const [latest, setLatest] = useState<CallEntry | null>(null);
   const counterRef = useRef(1);
 
@@ -178,7 +180,7 @@ export default function Playground() {
     try {
       payload = JSON.parse(payloadText);
     } catch (err) {
-      alert(t("playground.invalid_json", { message: (err as Error).message }));
+      setJsonError(t("playground.invalid_json", { message: (err as Error).message }));
       return;
     }
 
@@ -212,200 +214,147 @@ export default function Playground() {
   }
 
   return (
-    <div className="playground-page">
-      <header className="playground-head">
-        <h1 className="playground-title">{t("playground.title")}</h1>
-        <p className="playground-subtitle">{t("playground.subtitle")}</p>
-      </header>
+    <Page>
+      <PageHeader
+        title={t("playground.title")}
+        description={t("money.playground.subtitle")}
+        actions={
+          <Link to="/app/agents" className="k-btn k-btn--secondary">
+            <Bot size={15} />
+            {t("playground.explore_agents")}
+          </Link>
+        }
+      />
 
-      <div className="playground-grid">
-        {/* ── Send request ── */}
-        <section className="playground-card">
-          <div className="playground-card__head">
-            <h2 className="playground-card__title">{t("playground.send_title")}</h2>
-            <p className="playground-card__desc">{t("playground.send_desc")}</p>
-          </div>
-          <div className="playground-card__body">
-            <label className="playground-label" htmlFor="pg-agent">
-              {t("playground.agent_label")}
-            </label>
-            <select
-              id="pg-agent"
-              className="playground-select"
-              value={service}
-              onChange={(e) => selectService(e.target.value)}
-            >
-              <option value="" disabled>
-                {t("playground.select_agent")}
-              </option>
-              {agents.map((a: Agent) => (
-                <option key={a.service} value={a.service}>
-                  {serviceToName(a.service)}
-                </option>
-              ))}
-            </select>
-
-            <div className="playground-tip">
-              <p>
-                <strong>{t("playground.tip_label")}</strong> {t("playground.tip_text")}
-              </p>
-              <img
-                key={service}
-                src={agentMascot}
-                alt=""
-                aria-hidden
-                className="playground-tip__mascot"
-              />
+      <div className="pg-grid">
+        {/* ── Petición ── */}
+        <Panel title={t("playground.send_title")} description={t("playground.send_desc")}>
+          <div className="pg-form">
+            <div className="k-field">
+              <label className="k-label" htmlFor="pg-agent">
+                {t("playground.agent_label")}
+              </label>
+              <div className="pg-agent">
+                <img key={service} src={agentMascot} alt="" aria-hidden className="pg-agent__mascot" />
+                <select id="pg-agent" className="k-select" value={service} onChange={(e) => selectService(e.target.value)}>
+                  <option value="" disabled>
+                    {t("playground.select_agent")}
+                  </option>
+                  {agents.map((a: Agent) => (
+                    <option key={a.service} value={a.service}>
+                      {serviceToName(a.service)}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            <div className="playground-prompts">
+            <p className="k-hint">
+              <strong>{t("playground.tip_label")}</strong> {t("playground.tip_text")}
+            </p>
+
+            <div className="k-choices">
               {QUICK_PROMPTS.map((p) => (
                 <button
                   key={p.labelKey}
                   type="button"
-                  className="playground-prompt"
-                  onClick={() => setPayloadText(p.payload)}
+                  className="k-choice pg-prompt"
+                  aria-pressed={payloadText === p.payload}
+                  onClick={() => {
+                    setPayloadText(p.payload);
+                    setJsonError(null);
+                  }}
                 >
                   {t(p.labelKey)}
                 </button>
               ))}
             </div>
 
-            <label className="playground-label" htmlFor="pg-payload">
-              {t("playground.payload_label")}
-            </label>
-            <textarea
-              id="pg-payload"
-              className="playground-textarea"
-              value={payloadText}
-              onChange={(e) => setPayloadText(e.target.value)}
-              spellCheck={false}
-            />
-
-            <div className="playground-cost">
-              {t("playground.estimated_cost")} <strong>{formatUsd(estUsd, 4)}</strong>
-              <span style={{ color: "var(--color-fg-muted)" }}> · {t("playground.amount_scales")}</span>
-            </div>
-
-            <div className="playground-run-row">
-              <img
-                key={`run-${service}`}
-                src={agentMascot}
-                alt=""
-                aria-hidden
-                className="playground-run-row__mascot"
+            <div className="k-field">
+              <label className="k-label" htmlFor="pg-payload">
+                {t("playground.payload_label")}
+              </label>
+              <textarea
+                id="pg-payload"
+                className="k-textarea k-textarea--mono pg-payload"
+                value={payloadText}
+                onChange={(e) => {
+                  setPayloadText(e.target.value);
+                  setJsonError(null);
+                }}
+                spellCheck={false}
               />
-              <button
-                type="button"
-                className="playground-run-btn"
-                onClick={runCall}
-                disabled={!service || running}
-              >
+            </div>
+            {jsonError && <Notice tone="err">{jsonError}</Notice>}
+
+            <div className="pg-run">
+              <p className="k-hint">
+                {t("playground.estimated_cost")} <strong className="k-num">{formatUsd(estUsd, 4)}</strong> ·{" "}
+                {t("playground.amount_scales")}
+              </p>
+              <button type="button" className="k-btn k-btn--primary k-btn--lg" onClick={runCall} disabled={!service || running}>
                 <Play size={16} fill="currentColor" />
                 {running ? t("playground.running") : t("playground.run_request")}
               </button>
             </div>
           </div>
-        </section>
+        </Panel>
 
-        {/* ── Right column ── */}
-        <div className="playground-right">
-          <section className="playground-card">
-            <div className="playground-card__head">
-              <div className="playground-response-head">
-                <h2 className="playground-card__title" style={{ margin: 0 }}>
-                  {t("playground.live_response")}
-                </h2>
-                <span
-                  className={`playground-status ${
-                    latest?.ok
-                      ? "playground-status--ok"
-                      : latest && !latest.ok
-                        ? "playground-status--err"
-                        : "playground-status--idle"
-                  }`}
-                >
-                  {latest?.ok
-                    ? "200 OK"
-                    : latest && !latest.ok
-                      ? t("playground.status_error")
-                      : t("playground.status_idle")}
-                </span>
+        {/* ── Respuesta + flujo de pago ── */}
+        <div className="pg-right">
+          <Panel
+            title={t("playground.live_response")}
+            action={
+              <span className={`k-badge ${latest?.ok ? "k-badge--ok" : latest ? "k-badge--err" : ""}`}>
+                {latest?.ok ? "200 OK" : latest ? t("playground.status_error") : t("playground.status_idle")}
+              </span>
+            }
+          >
+            {latest?.ok ? (
+              <pre className="pg-json">{JSON.stringify(latest.result, null, 2)}</pre>
+            ) : latest?.error ? (
+              <pre className="pg-json pg-json--err">{latest.error}</pre>
+            ) : (
+              <p className="pg-json pg-json--placeholder">{t("playground.response_placeholder")}</p>
+            )}
+
+            <dl className="pg-meta">
+              <div>
+                <dt>{t("playground.processing_time")}</dt>
+                <dd>{latest ? `${Math.round(latest.durationMs)}ms` : "—"}</dd>
               </div>
-            </div>
-            <div className="playground-card__body">
-              {latest?.ok ? (
-                <pre className="playground-json">{JSON.stringify(latest.result, null, 2)}</pre>
-              ) : latest?.error ? (
-                <pre className="playground-json" style={{ color: "var(--color-danger)" }}>
-                  {latest.error}
-                </pre>
-              ) : (
-                <p className="playground-json playground-json--placeholder">
-                  {t("playground.response_placeholder")}
-                </p>
-              )}
+              <div>
+                <dt>{t("playground.balance_debited")}</dt>
+                <dd>{latest?.cost ? `${formatKibix(usdToKibix(latest.cost.usd))} ${KIBIX_LABEL}` : "—"}</dd>
+              </div>
+              <div>
+                <dt>{t("playground.tokens_used")}</dt>
+                <dd>{latest?.ok ? estimateTokens(latest.result) : "—"}</dd>
+              </div>
+            </dl>
+          </Panel>
 
-              <dl className="playground-meta">
-                <div>
-                  <dt>{t("playground.processing_time")}</dt>
-                  <dd>{latest ? `${Math.round(latest.durationMs)}ms` : "—"}</dd>
-                </div>
-                <div>
-                  <dt>{t("playground.balance_debited")}</dt>
-                  <dd>
-                    {latest?.cost
-                      ? `${formatKibix(usdToKibix(latest.cost.usd))} ${KIBIX_LABEL}`
-                      : "—"}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{t("playground.tokens_used")}</dt>
-                  <dd>{latest?.ok ? estimateTokens(latest.result) : "—"}</dd>
-                </div>
-              </dl>
-            </div>
-          </section>
-
-          <section className="playground-card playground-flow" style={{ marginTop: 16 }}>
-            <div className="playground-card__head">
-              <h2 className="playground-card__title">{t("playground.payment_flow")}</h2>
-              <p className="playground-card__desc">{t("playground.flow_desc")}</p>
-            </div>
-            <div className="playground-card__body">
+          <Panel title={t("playground.payment_flow")} description={t("playground.flow_desc")}>
+            <ol className="pg-flow">
               {flowSteps.map((step) => (
-                <div
+                <li
                   key={step.title}
-                  className={`playground-flow-step${step.done ? " is-done" : ""}${step.active ? " is-active" : ""}`}
+                  className={`pg-flow__step${step.done ? " is-done" : ""}${step.active ? " is-active" : ""}`}
+                  aria-current={step.active ? "step" : undefined}
                 >
-                  <div className="playground-flow-dot">{step.done ? "✓" : "·"}</div>
+                  <span className="pg-flow__dot" aria-hidden>
+                    {step.done ? <Check size={14} /> : null}
+                  </span>
                   <div>
-                    <p className="playground-flow-title">{step.title}</p>
-                    <p className="playground-flow-detail">{step.detail}</p>
+                    <p className="pg-flow__title">{step.title}</p>
+                    <p className="pg-flow__detail">{step.detail}</p>
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
-          </section>
+            </ol>
+          </Panel>
         </div>
       </div>
-
-      <section className="playground-cta">
-        <div>
-          <p className="playground-cta__text">{t("playground.cta_text")}</p>
-          <Link to="/app/agents" className="playground-cta-btn">
-            <Bot size={16} />
-            {t("playground.explore_agents")}
-          </Link>
-        </div>
-        <img
-          key={`cta-${service}`}
-          src={agentMascot}
-          alt=""
-          aria-hidden
-          className="playground-cta__mascot"
-        />
-      </section>
-    </div>
+    </Page>
   );
 }

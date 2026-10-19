@@ -66,7 +66,7 @@ export function AppLayout() {
   const footer = (
     <>
       <Link to="/app/billing" className="k-panel" style={{ display: "block", padding: "12px 14px", textDecoration: "none", color: "inherit" }}>
-        <span style={{ fontSize: 13, color: "var(--color-fg-muted)" }}>{t("topbar.balance")}</span>
+        <span style={{ fontSize: 13, color: "var(--color-fg-muted)" }}>{t("home.balance")}</span>
         <span style={{ display: "block", fontFamily: "var(--font-display)", fontWeight: 700, fontSize: 20, lineHeight: 1.2 }}>
           {balance ? formatKibixLabel(usdToKibix(balance.balance_usd)) : "—"}
         </span>

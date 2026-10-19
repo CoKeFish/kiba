@@ -1,11 +1,10 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@kiba/shared/lib/api";
-import { MyAgentsSection, RegisterAgentForm, serviceToName } from "@/components/AgentManager";
 import { Plus, X } from "lucide-react";
-import "./publisher.css";
+import { api } from "@kiba/shared/lib/api";
+import { Page, PageHeader } from "@kiba/shared/ui/kit";
+import { MyAgentsSection, RegisterAgentForm, serviceToName } from "@/components/AgentManager";
 
 export default function PublisherAgents() {
   const { t } = useTranslation();
@@ -29,51 +28,41 @@ export default function PublisherAgents() {
   }, [myAgents, query]);
 
   return (
-    <div className="pub-page">
-      <header className="pub-head">
-        <div className="pub-head__copy">
-          <h1 className="pub-title">{t("publisher.agents.title")}</h1>
-          <p className="pub-subtitle">
-            {t("publisher.agents.subtitle")}
-          </p>
-        </div>
-        <div className="pub-actions">
-          <Link to="/publish" className="pub-btn pub-btn--secondary pub-btn--sm">
-            <Plus size={16} />
-            {t("publisher.agents.publish_agent")}
-          </Link>
+    <Page>
+      <PageHeader
+        title={t("publisher.agents.title")}
+        description={t("dev.services.desc")}
+        actions={
           <button
             type="button"
-            className="pub-btn pub-btn--primary pub-btn--sm"
+            className={`k-btn ${showRegister ? "k-btn--secondary" : "k-btn--primary"}`}
             onClick={() => setShowRegister((v) => !v)}
+            aria-expanded={showRegister}
           >
             {showRegister ? <X size={16} /> : <Plus size={16} />}
             {showRegister ? t("publisher.agents.cancel") : t("publisher.agents.register_agent")}
           </button>
-        </div>
-      </header>
-
-      <input
-        type="search"
-        className="pub-search"
-        placeholder={t("publisher.agents.search_placeholder")}
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        aria-label={t("publisher.agents.search_aria")}
+        }
       />
 
       {showRegister && <RegisterAgentForm onSuccess={() => setShowRegister(false)} />}
 
-      {isLoading ? (
-        <p className="pub-loading">{t("publisher.agents.loading")}</p>
-      ) : (
-        <MyAgentsSection
-          agents={filtered}
-          collapsible={false}
-          layout="grid"
-          emptyMascot="/agents/morado.png"
+      {(myAgents?.length ?? 0) > 3 && (
+        <input
+          type="search"
+          className="k-input dev-search"
+          placeholder={t("publisher.agents.search_placeholder")}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          aria-label={t("publisher.agents.search_aria")}
         />
       )}
-    </div>
+
+      {isLoading ? (
+        <p className="k-hint">{t("publisher.agents.loading")}</p>
+      ) : (
+        <MyAgentsSection agents={filtered} collapsible={false} layout="list" emptyMascot="/agents/morado.png" showTitle={false} />
+      )}
+    </Page>
   );
 }

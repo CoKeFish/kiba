@@ -1,0 +1,46 @@
+{
+  "money": {
+    "billing": {
+      "title": "Balance",
+      "subtitle": "Your balance pays for the services your assistant uses. Top up whenever you need to.",
+      "balance_label": "Available balance",
+      "balance_hint": "≈ {{usd}} · 1 USD = {{rate}} Kibix",
+      "topup_title": "Top up",
+      "topup_desc": "Choose how you want to pay.",
+      "method_label": "Payment method",
+      "method_test": "Test credits",
+      "amount_label": "Amount",
+      "custom_cop": "Other amount in pesos",
+      "custom_usd": "Other amount in dollars",
+      "test_desc": "Kiba runs on a test network for now: you can add free credits to try the services. Nothing is charged.",
+      "test_button": "Add {{kibix}} for free",
+      "wallet_notice": "Prefer paying with USDC from your own wallet?",
+      "wallet_link": "Open Payment wallet",
+      "history_title": "Top-up history",
+      "history_empty_title": "No top-ups yet",
+      "history_empty_text": "Each time you add balance, the top-up shows up here.",
+      "th_date": "Date",
+      "th_amount": "Amount",
+      "th_status": "Status",
+      "th_receipt": "Receipt"
+    },
+    "wallet": {
+      "title": "Payment wallet",
+      "subtitle": "Pay on Kiba with USDC from a Stellar wallet you own. You sign a permission once and your assistant pays without asking you to sign every call; you can withdraw or revoke at any time."
+    },
+    "transactions": {
+      "subtitle": "Every call, top-up and refund, with its Stellar receipt when there is one."
+    },
+    "credentials": {
+      "subtitle": "Who can pay for services on your behalf: keys for the REST API and apps authorized via OAuth.",
+      "no_keys_title": "No keys yet",
+      "no_apps_title": "No connected apps"
+    },
+    "playground": {
+      "subtitle": "Call a service directly with JSON and watch how it gets paid, step by step."
+    },
+    "usage": {
+      "subtitle": "How much you spend, on which services and through which channel."
+    }
+  }
+}

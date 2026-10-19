@@ -1,11 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { format } from "date-fns";
+import { ExternalLink } from "lucide-react";
 import { api, type Transaction } from "@kiba/shared/lib/api";
-import { Card, CardBody, CardHeader, CardTitle, CardDescription } from "@kiba/shared/ui/card";
-import { Badge } from "@kiba/shared/ui/badge";
-import { Table, Tbody, Td, Th, Thead, Tr } from "@kiba/shared/ui/table";
-import { Button } from "@kiba/shared/ui/button";
 import {
   formatUsd,
   lamportsToUsd,
@@ -15,10 +13,20 @@ import {
   shortSig,
   explorerUrl,
 } from "@kiba/shared/lib/format";
-import { format } from "date-fns";
-import { ExternalLink } from "lucide-react";
+import { EmptyState, Page, PageHeader, Panel, Tabs } from "@kiba/shared/ui/kit";
 
 type Filter = "all" | "call" | "topup" | "refund";
+
+const TYPE_BADGE: Record<Transaction["type"], string> = {
+  topup: "k-badge--ok",
+  refund: "k-badge--warn",
+  call: "k-badge--brand",
+};
+const STATUS_BADGE: Record<Transaction["status"], string> = {
+  success: "k-badge--ok",
+  failed: "k-badge--err",
+  pending: "",
+};
 
 export default function Transactions() {
   const { t } = useTranslation();
@@ -31,123 +39,88 @@ export default function Transactions() {
   const filtered = txs.filter((tx: Transaction) => filter === "all" || tx.type === filter);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">{t("transactions.title")}</h1>
-        <p className="text-sm text-[var(--color-fg-muted)]">
-          {t("transactions.subtitle")}
-        </p>
-      </div>
+    <Page>
+      <PageHeader title={t("transactions.title")} description={t("money.transactions.subtitle")} />
 
-      <Card>
-        <CardHeader className="flex items-center justify-between flex-row">
-          <div>
-            <CardTitle>{t("transactions.card_title")}</CardTitle>
-            <CardDescription>{t("transactions.entries", { count: filtered.length })}</CardDescription>
-          </div>
-          <div className="flex gap-1">
-            {(["all", "call", "topup", "refund"] as Filter[]).map((f) => (
-              <Button
-                key={f}
-                size="sm"
-                variant={filter === f ? "default" : "subtle"}
-                onClick={() => setFilter(f)}
-              >
-                {t(`transactions.filter.${f}`)}
-              </Button>
-            ))}
-          </div>
-        </CardHeader>
-        <CardBody className="p-0">
-          {isLoading ? (
-            <p className="p-6 text-sm text-[var(--color-fg-muted)]">{t("transactions.loading")}</p>
-          ) : filtered.length === 0 ? (
-            <p className="p-10 text-sm text-[var(--color-fg-muted)] text-center">
-              {t("transactions.empty")}
-            </p>
-          ) : (
-            <Table>
-              <Thead>
-                <Tr>
-                  <Th>{t("transactions.col.time")}</Th>
-                  <Th>{t("transactions.col.type")}</Th>
-                  <Th>{t("transactions.col.service_channel")}</Th>
-                  <Th>{t("transactions.col.status")}</Th>
-                  <Th className="text-right">{t("transactions.col.amount")}</Th>
-                  <Th>{t("transactions.col.tx")}</Th>
-                </Tr>
-              </Thead>
-              <Tbody>
+      <Panel
+        title={t("transactions.card_title")}
+        description={t("transactions.entries", { count: filtered.length })}
+        action={
+          <Tabs
+            label={t("transactions.card_title")}
+            value={filter}
+            onChange={setFilter}
+            options={(["all", "call", "topup", "refund"] as Filter[]).map((f) => ({
+              value: f,
+              label: t(`transactions.filter.${f}`),
+            }))}
+          />
+        }
+        flush
+      >
+        {isLoading ? (
+          <p className="k-hint" style={{ padding: "16px 20px" }}>{t("transactions.loading")}</p>
+        ) : filtered.length === 0 ? (
+          <EmptyState title={t("transactions.empty")} />
+        ) : (
+          <div className="k-table-wrap">
+            <table className="k-table">
+              <thead>
+                <tr>
+                  <th>{t("transactions.col.time")}</th>
+                  <th>{t("transactions.col.type")}</th>
+                  <th>{t("transactions.col.service_channel")}</th>
+                  <th>{t("transactions.col.status")}</th>
+                  <th style={{ textAlign: "right" }}>{t("transactions.col.amount")}</th>
+                  <th>{t("transactions.col.tx")}</th>
+                </tr>
+              </thead>
+              <tbody>
                 {filtered.map((tx) => (
-                  <Tr key={tx.id}>
-                    <Td className="text-xs text-[var(--color-fg-muted)] font-mono whitespace-nowrap">
+                  <tr key={tx.id}>
+                    <td className="k-mono k-num" style={{ color: "var(--color-fg-muted)" }}>
                       {format(new Date(tx.created_at * 1000), "MMM d, HH:mm:ss")}
-                    </Td>
-                    <Td>
-                      <Badge
-                        tone={
-                          tx.type === "topup" ? "success" : tx.type === "refund" ? "warning" : "info"
-                        }
-                      >
+                    </td>
+                    <td>
+                      <span className={`k-badge ${TYPE_BADGE[tx.type] ?? ""}`}>
                         {t(`transactions.type.${tx.type}`, { defaultValue: tx.type })}
-                      </Badge>
-                    </Td>
-                    <Td>
-                      <div className="text-sm">{tx.service || "—"}</div>
-                      {tx.channel && (
-                        <div className="text-xs text-[var(--color-fg-muted)] uppercase tracking-wider">
-                          {tx.channel}
-                        </div>
-                      )}
-                    </Td>
-                    <Td>
-                      <Badge
-                        tone={
-                          tx.status === "success"
-                            ? "success"
-                            : tx.status === "failed"
-                              ? "danger"
-                              : "neutral"
-                        }
-                      >
+                      </span>
+                    </td>
+                    <td>
+                      <div>{tx.service || "—"}</div>
+                      {tx.channel && <div className="k-mono k-hint">{tx.channel}</div>}
+                    </td>
+                    <td>
+                      <span className={`k-badge ${STATUS_BADGE[tx.status] ?? ""}`}>
                         {t(`transactions.status.${tx.status}`, { defaultValue: tx.status })}
-                      </Badge>
-                    </Td>
-                    <Td className="text-right font-mono">
-                      <div className={tx.type === "topup" ? "text-[var(--color-success)]" : ""}>
-                        {tx.type === "topup" ? "+" : "-"}
+                      </span>
+                    </td>
+                    <td className="k-num" style={{ textAlign: "right" }}>
+                      <div className={tx.type === "topup" ? "k-pos" : undefined} style={{ fontWeight: 600 }}>
+                        {tx.type === "topup" ? "+" : "−"}
                         {formatKibix(baseUnitsToKibix(tx.amount_lamports))} {KIBIX_LABEL}
                       </div>
-                      <div className="text-xs text-[var(--color-fg-muted)]">
-                        {t("transactions.approx_usd", {
-                          usd: formatUsd(lamportsToUsd(tx.amount_lamports)),
-                        })}
+                      <div className="k-hint">
+                        {t("transactions.approx_usd", { usd: formatUsd(lamportsToUsd(tx.amount_lamports)) })}
                       </div>
-                    </Td>
-                    <Td>
+                    </td>
+                    <td>
                       {tx.tx_signature ? (
-                        <a
-                          href={explorerUrl(tx.tx_signature)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs font-mono text-[var(--color-primary)] hover:underline flex items-center gap-1"
-                        >
+                        <a href={explorerUrl(tx.tx_signature)} target="_blank" rel="noopener noreferrer" className="k-link k-mono">
                           {shortSig(tx.tx_signature)}
-                          <ExternalLink className="w-3 h-3" />
+                          <ExternalLink size={12} />
                         </a>
                       ) : (
-                        <span className="text-xs text-[var(--color-fg-muted)]">
-                          {t("transactions.off_chain")}
-                        </span>
+                        <span className="k-hint">{t("transactions.off_chain")}</span>
                       )}
-                    </Td>
-                  </Tr>
+                    </td>
+                  </tr>
                 ))}
-              </Tbody>
-            </Table>
-          )}
-        </CardBody>
-      </Card>
-    </div>
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Panel>
+    </Page>
   );
 }

@@ -2,14 +2,13 @@
  * Recargar la wallet Privy del usuario conectando una wallet externa (Stellar Wallets Kit)
  * y enviándole USDC directo. Sin memo, sin QR: el saldo on-chain sube y se relee de Horizon.
  *
- * Se monta en Billing junto a los demás métodos de recarga. `walletAddress` = destino = la
- * dirección Privy que expone `/v1/wallet`. Sigue el patrón de BrebTopup (mismo `Card`/`Button`).
+ * Se monta en Wallet de pagos (opción avanzada). `walletAddress` = destino = la wallet de
+ * pagos del usuario o, si no tiene, la dirección que expone `/v1/wallet`.
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckCircle2, ExternalLink, Send, Wallet } from "lucide-react";
-import { Button } from "@kiba/shared/ui/button";
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@kiba/shared/ui/card";
+import { ExternalLink, Send, Wallet } from "lucide-react";
+import { Notice, Panel } from "@kiba/shared/ui/kit";
 import { chain } from "@kiba/shared/lib/chain";
 
 // `@/lib/stellar-wallet` arrastra @stellar/stellar-sdk + el Wallets Kit (~900 kB). Se importa
@@ -71,71 +70,40 @@ export function RechargeWalletKit({
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Wallet size={16} className="text-[var(--color-primary)]" />
-          {t("payments.wallet.title")}
-        </CardTitle>
-        <CardDescription>{t("payments.wallet.description")}</CardDescription>
-      </CardHeader>
-      <CardBody className="space-y-4">
+    <Panel title={t("payments.wallet.title")} description={t("payments.wallet.description")}>
+      <div className="wallet-stack">
         {hash ? (
-          <div className="space-y-3">
-            <div className="flex items-start gap-2 text-sm">
-              <CheckCircle2 size={18} className="mt-0.5 shrink-0 text-[var(--color-success)]" />
-              <div>
-                <div className="font-medium text-[var(--color-success)]">
-                  {t("payments.wallet.sent_title")}
-                </div>
-                <p className="text-[var(--color-fg-muted)]">{t("payments.wallet.sent_body")}</p>
-                <a
-                  href={chain.explorerTx(hash)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-xs text-[var(--color-primary)] hover:underline mt-1"
-                >
-                  {t("payments.wallet.view_tx")} <ExternalLink size={12} />
-                </a>
-              </div>
-            </div>
-            <Button variant="subtle" size="sm" onClick={reset}>
-              {t("payments.wallet.another_topup")}
-            </Button>
-          </div>
-        ) : !addr ? (
-          <Button size="sm" onClick={connect} disabled={connecting}>
-            <Wallet size={14} />
-            {connecting ? t("payments.wallet.connecting") : t("payments.wallet.connect")}
-          </Button>
-        ) : (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between gap-2 text-xs">
-              <span className="text-[var(--color-fg-muted)]">
-                {t("payments.wallet.connected_label")}{" "}
-                <span className="font-mono">{truncate(addr)}</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setAddr(null)}
-                className="text-[var(--color-fg-subtle)] hover:text-[var(--color-fg)] underline"
-              >
-                {t("payments.wallet.change")}
+          <>
+            <Notice tone="ok">
+              <strong>{t("payments.wallet.sent_title")}</strong> {t("payments.wallet.sent_body")}{" "}
+              <a href={chain.explorerTx(hash)} target="_blank" rel="noreferrer" className="k-link">
+                {t("payments.wallet.view_tx")} <ExternalLink size={12} />
+              </a>
+            </Notice>
+            <div>
+              <button type="button" className="k-btn k-btn--secondary k-btn--sm" onClick={reset}>
+                {t("payments.wallet.another_topup")}
               </button>
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
+          </>
+        ) : !addr ? (
+          <div>
+            <button type="button" className="k-btn k-btn--primary" onClick={connect} disabled={connecting}>
+              <Wallet size={15} />
+              {connecting ? t("payments.wallet.connecting") : t("payments.wallet.connect")}
+            </button>
+          </div>
+        ) : (
+          <>
+            <p className="k-hint">
+              {t("payments.wallet.connected_label")} <span className="k-mono">{truncate(addr)}</span>{" "}
+              <button type="button" className="wallet-textbtn" onClick={() => setAddr(null)}>
+                {t("payments.wallet.change")}
+              </button>
+            </p>
+            <div className="k-choices">
               {QUICK_USDC.map((u) => (
-                <button
-                  key={u}
-                  type="button"
-                  onClick={() => setAmount(u)}
-                  className={`rounded-full border px-3 py-1.5 text-sm transition-colors ${
-                    amount === u
-                      ? "border-[var(--color-primary)] bg-[color-mix(in_srgb,var(--color-primary)_12%,transparent)] text-[var(--color-fg)]"
-                      : "border-[var(--color-border)] text-[var(--color-fg-muted)] hover:border-[var(--color-primary)]"
-                  }`}
-                >
+                <button key={u} type="button" className="k-choice" aria-pressed={amount === u} onClick={() => setAmount(u)}>
                   {u} USDC
                 </button>
               ))}
@@ -145,20 +113,21 @@ export function RechargeWalletKit({
                 step={1}
                 value={amount}
                 onChange={(e) => setAmount(Number(e.target.value) || 0)}
-                className="w-24 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3 py-1.5 text-sm focus:outline-none focus:border-[var(--color-primary)]"
+                className="k-input wallet-amount"
                 aria-label={t("payments.wallet.amount_aria")}
               />
             </div>
-
-            <Button size="sm" onClick={send} disabled={sending || amount <= 0}>
-              <Send size={14} className={sending ? "animate-pulse" : ""} />
-              {sending ? t("payments.wallet.sending") : t("payments.wallet.send_button", { amount })}
-            </Button>
-          </div>
+            <div>
+              <button type="button" className="k-btn k-btn--primary" onClick={send} disabled={sending || amount <= 0}>
+                <Send size={15} className={sending ? "animate-pulse" : ""} />
+                {sending ? t("payments.wallet.sending") : t("payments.wallet.send_button", { amount })}
+              </button>
+            </div>
+          </>
         )}
 
-        {err && <p className="text-sm text-[var(--color-danger)]">{err}</p>}
-      </CardBody>
-    </Card>
+        {err && <Notice tone="err">{err}</Notice>}
+      </div>
+    </Panel>
   );
 }

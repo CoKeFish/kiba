@@ -5,8 +5,8 @@ import { api, type SettlementRef } from "@kiba/shared/lib/api";
 import { formatUsd, shortSig } from "@kiba/shared/lib/format";
 import { chain } from "@kiba/shared/lib/chain";
 import { serviceToName } from "@/components/AgentManager";
-import { Check, Coins, Copy, ExternalLink, Info, Loader2, TrendingUp, Wallet } from "lucide-react";
-import "./publisher.css";
+import { Check, Copy, ExternalLink, Loader2 } from "lucide-react";
+import { EmptyState, Notice, Page, PageHeader, Panel, Stat, Switch } from "@kiba/shared/ui/kit";
 
 /** URL del explorer para una ref on-chain de settlement (tx / contract). null = sin link. */
 function refUrl(r: SettlementRef): string | null {
@@ -16,7 +16,7 @@ function refUrl(r: SettlementRef): string | null {
 }
 
 export default function PublisherPayouts() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const qc = useQueryClient();
   const { data, isLoading } = useQuery({
     queryKey: ["publisher-overview"],
@@ -82,123 +82,91 @@ export default function PublisherPayouts() {
     });
   };
 
-  return (
-    <div className="pub-page">
-      <header className="pub-head">
-        <div className="pub-head__copy">
-          <h1 className="pub-title">{t("publisher.payouts.title")}</h1>
-          <p className="pub-subtitle">
-            {t("publisher.payouts.subtitle", { network: chain.networkLabel, netPct })}
-          </p>
-        </div>
-      </header>
+  const badgeClass = (status: string) =>
+    status === "settled" ? "k-badge--ok" : status === "pending" ? "k-badge--warn" : "k-badge--err";
 
-      <div className="pub-kpis pub-kpis--3">
-        <article className="pub-kpi">
-          <div className="pub-kpi__row">
-            <div>
-              <p className="pub-kpi__label">{t("publisher.payouts.kpi_to_settle")}</p>
-              <p className="pub-kpi__value">{isLoading ? "—" : formatUsd(pendingUsd)}</p>
-              <p className="pub-kpi__hint">
-                {t("publisher.payouts.kpi_to_settle_hint", { min: minAsset.toFixed(2), asset })}
-              </p>
-            </div>
-            <div className="pub-kpi__icon" style={{ background: "color-mix(in srgb, var(--color-primary) 14%, transparent)", color: "var(--color-primary)" }}>
-              <Coins size={20} />
-            </div>
-          </div>
-        </article>
-        <article className="pub-kpi">
-          <div className="pub-kpi__row">
-            <div>
-              <p className="pub-kpi__label">{t("publisher.payouts.kpi_in_wallet")}</p>
-              <p className="pub-kpi__value">{isLoading ? "—" : formatUsd(availableUsd)}</p>
-              <p className="pub-kpi__hint">
-                {data ? `${availableAsset.toFixed(4)} ${asset} · ${t("publisher.payouts.kpi_in_wallet_hint")}` : ""}
-              </p>
-            </div>
-            <div className="pub-kpi__icon" style={{ background: "color-mix(in srgb, #f59e0b 14%, transparent)", color: "#d97706" }}>
-              <Wallet size={20} />
-            </div>
-          </div>
-        </article>
-        <article className="pub-kpi">
-          <div className="pub-kpi__row">
-            <div>
-              <p className="pub-kpi__label">{t("publisher.payouts.kpi_lifetime")}</p>
-              <p className="pub-kpi__value pub-kpi__value--ok">
-                {isLoading ? "—" : formatUsd(data?.totals.earned_usd ?? 0)}
-              </p>
-              <p className="pub-kpi__hint">{t("publisher.payouts.kpi_lifetime_hint", { feePct })}</p>
-            </div>
-            <div className="pub-kpi__icon" style={{ background: "color-mix(in srgb, var(--color-success) 14%, transparent)", color: "var(--color-success)" }}>
-              <TrendingUp size={20} />
-            </div>
-          </div>
-        </article>
+  return (
+    <Page>
+      <PageHeader
+        title={t("dev.payouts.title")}
+        description={t("publisher.payouts.subtitle", { network: chain.networkLabel, netPct })}
+      />
+
+      <div className="k-grid k-grid--3">
+        <Stat
+          label={t("publisher.payouts.kpi_to_settle")}
+          value={isLoading ? "—" : formatUsd(pendingUsd)}
+          hint={t("publisher.payouts.kpi_to_settle_hint", { min: minAsset.toFixed(2), asset })}
+        />
+        <Stat
+          label={t("publisher.payouts.kpi_in_wallet")}
+          value={isLoading ? "—" : formatUsd(availableUsd)}
+          hint={data ? `${availableAsset.toFixed(4)} ${asset} · ${t("publisher.payouts.kpi_in_wallet_hint")}` : undefined}
+        />
+        <Stat
+          label={t("publisher.payouts.kpi_lifetime")}
+          value={isLoading ? "—" : formatUsd(data?.totals.earned_usd ?? 0)}
+          hint={t("publisher.payouts.kpi_lifetime_hint", { feePct })}
+        />
       </div>
 
-      <section className="pub-card">
-        <div className="pub-card__head">
-          <div>
-            <h2 className="pub-card__title">{t("publisher.payouts.wallet_title")}</h2>
-            <p className="pub-card__desc">
-              {t("publisher.payouts.wallet_desc", { netPct })}
-            </p>
+      <Panel title={t("publisher.payouts.wallet_title")} description={t("publisher.payouts.wallet_desc", { netPct })}>
+        {wallets.map((w) => (
+          <div className="dev-wallet" key={w.address}>
+            <span title={w.address}>{w.address}</span>
+            <button
+              type="button"
+              className="k-btn k-btn--ghost k-btn--sm"
+              onClick={() => copy(w.address)}
+              aria-label={t("publisher.payouts.copy_address")}
+            >
+              {copied === w.address ? <Check size={14} /> : <Copy size={14} />}
+            </button>
+            <a
+              href={chain.explorerAddr(w.address)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="k-btn k-btn--ghost k-btn--sm"
+              aria-label={t("publisher.payouts.open_explorer")}
+            >
+              <ExternalLink size={14} />
+            </a>
           </div>
+        ))}
+        {wallets.length === 0 && (
+          <div className="dev-wallet">
+            <span>—</span>
+          </div>
+        )}
+
+        <div style={{ marginTop: 14 }}>
+          <Notice>{t("publisher.payouts.info", { asset, min: minAsset.toFixed(2) })}</Notice>
         </div>
-        <div className="pub-card__body">
-          {wallets.map((w) => (
-            <div className="pub-wallet-row" key={w.address}>
-              <span>{w.address}</span>
-              <button type="button" className="pub-icon-btn" onClick={() => copy(w.address)} aria-label={t("publisher.payouts.copy_address")}>
-                {copied === w.address ? <Check size={14} /> : <Copy size={14} />}
-              </button>
-              <a
-                href={chain.explorerAddr(w.address)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="pub-icon-btn"
-                aria-label={t("publisher.payouts.open_explorer")}
-              >
-                <ExternalLink size={14} />
-              </a>
-            </div>
-          ))}
-          {wallets.length === 0 && <div className="pub-wallet-row"><span>—</span></div>}
 
-          <div className="pub-info" style={{ marginTop: 14, display: "flex", gap: 10, alignItems: "flex-start" }}>
-            <Info size={18} style={{ flexShrink: 0, color: "var(--color-primary)", marginTop: 2 }} />
-            <div>
-              {t("publisher.payouts.info", { asset, min: minAsset.toFixed(2) })}
-            </div>
+        <div className="k-toggle-row" style={{ marginTop: 18 }}>
+          <div>
+            <p className="k-toggle-row__title">{t("publisher.payouts.auto_settle_title")}</p>
+            <p className="k-toggle-row__desc">{t("publisher.payouts.auto_settle_desc", { netPct })}</p>
           </div>
+          <Switch
+            checked={autoSettleOn}
+            label={t("dev.payouts.auto_settle_aria")}
+            onChange={(v) => {
+              if (!autoSettleMut.isPending && data) autoSettleMut.mutate(v);
+            }}
+          />
+        </div>
 
-          <label className="pub-auto-settle">
-            <input
-              type="checkbox"
-              checked={autoSettleOn}
-              disabled={autoSettleMut.isPending || !data}
-              onChange={(e) => autoSettleMut.mutate(e.target.checked)}
-            />
-            <span>
-              <span className="pub-auto-settle__title">{t("publisher.payouts.auto_settle_title")}</span>
-              <span className="pub-auto-settle__desc">
-                {t("publisher.payouts.auto_settle_desc", { netPct })}
-              </span>
-            </span>
-          </label>
-
+        <div className="dev-payout-actions">
           <button
             type="button"
-            className="pub-btn pub-btn--primary"
-            style={{ marginTop: 16 }}
+            className="k-btn k-btn--primary"
             onClick={() => settleMut.mutate()}
             disabled={settleMut.isPending}
           >
             {settleMut.isPending ? (
               <>
-                <Loader2 size={14} className="pub-spin" /> {t("publisher.payouts.settling")}
+                <Loader2 size={14} className="dev-spin" /> {t("publisher.payouts.settling")}
               </>
             ) : (
               t("publisher.payouts.request_payout")
@@ -206,21 +174,22 @@ export default function PublisherPayouts() {
           </button>
           {settleSummary ? (
             <p
-              className="pub-settle-msg"
+              className="dev-payout-msg"
+              role="status"
               style={{
                 color:
                   settleSummary.kind === "ok"
                     ? "var(--color-success)"
                     : settleSummary.kind === "error"
-                      ? "var(--color-danger, #ef4444)"
-                      : "var(--color-fg-muted)",
+                      ? "var(--color-danger)"
+                      : undefined,
               }}
             >
               {settleSummary.text}
             </p>
           ) : (
             !settleMut.isPending && (
-              <p className="pub-settle-msg" style={{ color: "var(--color-fg-muted)" }}>
+              <p className="dev-payout-msg">
                 {pendingAsset <= 0
                   ? t("publisher.payouts.nothing_pending")
                   : pendingAsset < minAsset
@@ -237,71 +206,63 @@ export default function PublisherPayouts() {
             )
           )}
         </div>
-      </section>
+      </Panel>
 
-      <section className="pub-card">
-        <div className="pub-card__head">
-          <div>
-            <h2 className="pub-card__title">{t("publisher.payouts.history_title")}</h2>
-            <p className="pub-card__desc">{t("publisher.payouts.history_desc")}</p>
+      <Panel title={t("publisher.payouts.history_title")} description={t("publisher.payouts.history_desc")} flush>
+        {settlements.length === 0 ? (
+          <EmptyState
+            mascot="/agents/corazon.png"
+            title={t("publisher.payouts.empty_title")}
+            text={t("publisher.payouts.empty_text")}
+          />
+        ) : (
+          <div className="k-table-wrap">
+            <table className="k-table">
+              <thead>
+                <tr>
+                  <th>{t("publisher.payouts.th_date")}</th>
+                  <th>{t("publisher.payouts.th_agent")}</th>
+                  <th className="is-right">{t("publisher.payouts.th_amount")}</th>
+                  <th>{t("publisher.payouts.th_status")}</th>
+                  <th className="is-right">{t("publisher.payouts.th_link")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {settlements.map((s) => {
+                  const link = s.refs.map((r) => ({ r, url: refUrl(r) })).find((x) => x.url);
+                  const badgeKey =
+                    s.status === "settled"
+                      ? "publisher.payouts.badge_paid"
+                      : s.status === "pending"
+                        ? "publisher.payouts.badge_pending"
+                        : "publisher.payouts.badge_failed";
+                  return (
+                    <tr key={s.id}>
+                      <td className="k-num">
+                        {new Date(s.created_at * 1000).toLocaleDateString(i18n.resolvedLanguage, { year: "numeric", month: "short", day: "numeric" })}
+                      </td>
+                      <td>{serviceToName(s.service)}</td>
+                      <td className="is-right k-num k-pos">{formatUsd(s.net_usd)}</td>
+                      <td>
+                        <span className={`k-badge ${badgeClass(s.status)}`}>{t(badgeKey)}</span>
+                      </td>
+                      <td className="is-right">
+                        {link?.url ? (
+                          <a href={link.url} target="_blank" rel="noopener noreferrer" className="k-link k-mono">
+                            {shortSig(link.r.ref)} <ExternalLink size={12} />
+                          </a>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-        </div>
-        <div className="pub-card__body">
-          {settlements.length === 0 ? (
-            <div className="pub-empty">
-              <img src="/agents/corazon.png" alt="" aria-hidden className="pub-empty__mascot" />
-              <p className="pub-empty__title">{t("publisher.payouts.empty_title")}</p>
-              <p className="pub-empty__text">
-                {t("publisher.payouts.empty_text")}
-              </p>
-            </div>
-          ) : (
-            <div className="pub-table-wrap">
-              <table className="pub-table">
-                <thead>
-                  <tr>
-                    <th>{t("publisher.payouts.th_date")}</th>
-                    <th>{t("publisher.payouts.th_agent")}</th>
-                    <th className="is-right">{t("publisher.payouts.th_amount")}</th>
-                    <th>{t("publisher.payouts.th_status")}</th>
-                    <th className="is-right">{t("publisher.payouts.th_link")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {settlements.map((s) => {
-                    const link = s.refs.map((r) => ({ r, url: refUrl(r) })).find((x) => x.url);
-                    const badgeKey =
-                      s.status === "settled"
-                        ? "publisher.payouts.badge_paid"
-                        : s.status === "pending"
-                          ? "publisher.payouts.badge_pending"
-                          : "publisher.payouts.badge_failed";
-                    return (
-                      <tr key={s.id}>
-                        <td>{new Date(s.created_at * 1000).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" })}</td>
-                        <td>{serviceToName(s.service)}</td>
-                        <td className="is-right pub-table__ok">{formatUsd(s.net_usd)}</td>
-                        <td>
-                          <span className="pub-badge" data-status={s.status}>{t(badgeKey)}</span>
-                        </td>
-                        <td className="is-right">
-                          {link?.url ? (
-                            <a href={link.url} target="_blank" rel="noopener noreferrer" className="pub-link">
-                              {shortSig(link.r.ref)} <ExternalLink size={12} />
-                            </a>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </section>
-    </div>
+        )}
+      </Panel>
+    </Page>
   );
 }

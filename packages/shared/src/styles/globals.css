@@ -370,7 +370,8 @@ h1, h2, h3, h4, h5, h6 {
   font-size: 15px;
   transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
 }
-.k-textarea { height: auto; min-height: 120px; padding: 12px 14px; font-family: var(--font-mono); font-size: 13px; resize: vertical; }
+.k-textarea { height: auto; min-height: 120px; padding: 12px 14px; resize: vertical; }
+.k-textarea--mono { font-family: var(--font-mono); font-size: 13px; }
 .k-input:focus, .k-select:focus, .k-textarea:focus {
   outline: none;
   border-color: var(--color-primary);
@@ -425,6 +426,7 @@ h1, h2, h3, h4, h5, h6 {
   transition: transform var(--dur-fast) var(--ease-out);
 }
 .k-switch[aria-checked="true"] { background: var(--color-primary); }
+.k-switch:disabled { opacity: 0.45; cursor: not-allowed; }
 .k-switch[aria-checked="true"]::after { transform: translateX(16px); }
 
 .k-toggle-row {
@@ -444,6 +446,9 @@ h1, h2, h3, h4, h5, h6 {
   border-radius: 12px;
   background: var(--color-bg-sunken);
   flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
+  align-self: flex-start;
 }
 .k-tab {
   height: 34px;
@@ -512,6 +517,8 @@ h1, h2, h3, h4, h5, h6 {
   color: inherit;
 }
 .k-row:first-child { border-top: none; }
+/* Filas envueltas en <li> (patrón <li><a class="k-row">) */
+.k-list > li + li > .k-row { border-top: 1px solid var(--color-border); }
 a.k-row:hover { background: var(--color-bg-sunken); }
 .k-row__main { flex: 1; min-width: 0; }
 .k-row__title { margin: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -533,6 +540,8 @@ a.k-row:hover { background: var(--color-bg-sunken); }
 .k-table td { padding: 12px 20px; border-bottom: 1px solid var(--color-border); vertical-align: middle; }
 .k-table tr:last-child td { border-bottom: none; }
 .k-num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.k-table .is-right { text-align: right; }
+@media (max-width: 640px) { .k-hide-sm { display: none; } }
 .k-mono { font-family: var(--font-mono); font-size: 12.5px; }
 .k-pos { color: var(--color-success); }
 
@@ -600,6 +609,8 @@ a.k-row:hover { background: var(--color-bg-sunken); }
 .k-details > summary svg { transition: transform var(--dur-fast) var(--ease-out); }
 .k-details[open] > summary svg { transform: rotate(90deg); }
 .k-details__body { padding: 0 20px 20px; }
+/* Dentro del cuerpo de un panel: a sangre con el borde del panel */
+.k-panel__body > .k-details { margin: 16px -20px -20px; }
 
 /* Héroe de página de inicio: el único momento con mascota grande. */
 .k-hero {

@@ -137,14 +137,6 @@ function DemoFabInner() {
   const rightHalf = pos.x + FAB_SIZE / 2 > window.innerWidth / 2;
   const bottomHalf = pos.y + FAB_SIZE / 2 > window.innerHeight / 2;
   const panelStyle: CSSProperties = {
-    position: "fixed",
-    zIndex: 9998,
-    width: 280,
-    background: "#fff",
-    border: "1px solid var(--color-border)",
-    borderRadius: "var(--radius-lg)",
-    boxShadow: "0 12px 40px color-mix(in srgb, var(--color-fg) 16%, transparent)",
-    padding: 14,
     ...(rightHalf
       ? { right: Math.max(MARGIN, window.innerWidth - pos.x - FAB_SIZE) }
       : { left: pos.x }),
@@ -156,145 +148,64 @@ function DemoFabInner() {
   return (
     <>
       {open && (
-        <div style={panelStyle}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-            <span style={{ fontWeight: 700, fontSize: 14, color: "var(--color-fg)" }}>
-              {t("demo_fab.title")}
-            </span>
-            <span
-              style={{
-                fontSize: 11,
-                fontWeight: 600,
-                color: "var(--c-purple)",
-                background: "color-mix(in srgb, var(--c-purple) 10%, transparent)",
-                borderRadius: 999,
-                padding: "2px 8px",
-              }}
-            >
-              {DEMO_SERVICE}
-            </span>
+        <div className="k-panel dev-fab-panel" style={panelStyle}>
+          <div className="dev-fab-panel__head">
+            <strong style={{ fontSize: 14 }}>{t("demo_fab.title")}</strong>
+            <span className="k-badge k-badge--brand">{DEMO_SERVICE}</span>
           </div>
 
-          <nav style={{ display: "flex", flexDirection: "column", gap: 2, marginBottom: 12 }}>
-            {DEMO_LINKS.map((l) => {
-              const linkStyle: CSSProperties = {
-                padding: "7px 10px",
-                borderRadius: "var(--radius-sm)",
-                fontSize: 13,
-                color: "var(--color-fg)",
-                textDecoration: "none",
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-              };
-              return "href" in l ? (
-                <a
-                  key={l.href}
-                  href={l.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => setOpen(false)}
-                  style={linkStyle}
-                  className="demo-fab-link"
-                >
+          <nav className="dev-fab-panel__links">
+            {DEMO_LINKS.map((l) =>
+              "href" in l ? (
+                <a key={l.href} href={l.href} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>
                   {t(l.labelKey)} <ExternalLink size={12} style={{ color: "var(--color-fg-subtle)" }} />
                 </a>
               ) : (
-                <Link
-                  key={l.to}
-                  to={l.to}
-                  onClick={() => setOpen(false)}
-                  style={linkStyle}
-                  className="demo-fab-link"
-                >
+                <Link key={l.to} to={l.to} onClick={() => setOpen(false)}>
                   {t(l.labelKey)}
                 </Link>
-              );
-            })}
+              ),
+            )}
           </nav>
 
           <button
+            type="button"
+            className="k-btn k-btn--primary k-btn--sm k-btn--block"
             onClick={() => fund.mutate()}
             disabled={fund.isPending}
-            style={{
-              width: "100%",
-              padding: "9px 12px",
-              borderRadius: 999,
-              border: "none",
-              cursor: fund.isPending ? "wait" : "pointer",
-              fontWeight: 600,
-              fontSize: 13,
-              color: "#fff",
-              background: fund.isPending
-                ? "var(--color-fg-subtle)"
-                : "linear-gradient(90deg, var(--color-primary), var(--c-purple))",
-            }}
           >
             {fund.isPending ? t("demo_fab.funding") : t("demo_fab.fund_button")}
           </button>
 
           {fund.isSuccess && (
-            <div style={{ marginTop: 8, fontSize: 12, color: "var(--color-fg-muted)" }}>
+            <p className="dev-fab-panel__msg">
               {fund.data.funded ? t("demo_fab.funded") : t("demo_fab.funded_offchain")}
               {fund.data.explorer_url && (
-                <a
-                  href={fund.data.explorer_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 4,
-                    marginLeft: 6,
-                    color: "var(--color-primary)",
-                    fontWeight: 600,
-                  }}
-                >
+                <a href={fund.data.explorer_url} target="_blank" rel="noreferrer" className="k-link" style={{ marginLeft: 6 }}>
                   {t("demo_fab.view_tx")} <ExternalLink size={12} />
                 </a>
               )}
-            </div>
+            </p>
           )}
           {fund.isError && (
-            <div style={{ marginTop: 8, fontSize: 12, color: "#c0392b" }}>
+            <p className="dev-fab-panel__msg" style={{ color: "var(--color-danger)" }}>
               {t("demo_fab.error")}: {(fund.error as Error).message}
-            </div>
+            </p>
           )}
         </div>
       )}
 
       <button
+        type="button"
+        className="dev-fab"
         aria-label={t("demo_fab.title")}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
-        style={{
-          position: "fixed",
-          left: pos.x,
-          top: pos.y,
-          zIndex: 9999,
-          width: FAB_SIZE,
-          height: FAB_SIZE,
-          borderRadius: "50%",
-          border: "none",
-          cursor: "grab",
-          touchAction: "none",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          color: "#fff",
-          background: "linear-gradient(135deg, var(--color-primary), var(--c-purple))",
-          boxShadow: "0 6px 20px color-mix(in srgb, var(--c-purple) 40%, transparent)",
-        }}
+        style={{ left: pos.x, top: pos.y }}
       >
         <Zap size={22} />
       </button>
-
-      <style>{`
-        .demo-fab-link:hover {
-          background: color-mix(in srgb, var(--color-primary) 10%, transparent);
-        }
-      `}</style>
     </>
   );
 }

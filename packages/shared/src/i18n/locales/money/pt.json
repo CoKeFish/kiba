@@ -1,0 +1,46 @@
+{
+  "money": {
+    "billing": {
+      "title": "Saldo",
+      "subtitle": "Seu saldo paga os serviços que seu assistente usa. Recarregue quando precisar.",
+      "balance_label": "Saldo disponível",
+      "balance_hint": "≈ {{usd}} · 1 USD = {{rate}} Kibix",
+      "topup_title": "Recarregar",
+      "topup_desc": "Escolha como você quer pagar.",
+      "method_label": "Forma de pagamento",
+      "method_test": "Créditos de teste",
+      "amount_label": "Valor",
+      "custom_cop": "Outro valor em pesos",
+      "custom_usd": "Outro valor em dólares",
+      "test_desc": "Por enquanto o Kiba funciona em rede de testes: você pode adicionar créditos grátis para testar os serviços. Nada é cobrado.",
+      "test_button": "Adicionar {{kibix}} grátis",
+      "wallet_notice": "Prefere pagar com USDC da sua própria carteira?",
+      "wallet_link": "Abrir Carteira de pagamentos",
+      "history_title": "Histórico de recargas",
+      "history_empty_title": "Você ainda não recarregou",
+      "history_empty_text": "Cada vez que você adicionar saldo, a recarga aparece aqui.",
+      "th_date": "Data",
+      "th_amount": "Valor",
+      "th_status": "Status",
+      "th_receipt": "Comprovante"
+    },
+    "wallet": {
+      "title": "Carteira de pagamentos",
+      "subtitle": "Pague no Kiba com USDC a partir de uma carteira Stellar sua. Você assina uma permissão uma vez e seu assistente paga sem pedir assinatura a cada chamada; você pode sacar ou revogar quando quiser."
+    },
+    "transactions": {
+      "subtitle": "Cada chamada, recarga e reembolso, com o comprovante na Stellar quando houver."
+    },
+    "credentials": {
+      "subtitle": "Quem pode pagar serviços em seu nome: chaves para a API REST e apps autorizados via OAuth.",
+      "no_keys_title": "Você ainda não tem chaves",
+      "no_apps_title": "Nenhum app conectado"
+    },
+    "playground": {
+      "subtitle": "Chame um serviço diretamente com um JSON e veja como ele é pago, passo a passo."
+    },
+    "usage": {
+      "subtitle": "Quanto você gasta, em quais serviços e por qual canal."
+    }
+  }
+}

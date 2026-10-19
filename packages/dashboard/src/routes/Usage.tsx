@@ -25,25 +25,19 @@ import {
   usdToKibix,
   KIBIX_LABEL,
 } from "@kiba/shared/lib/format";
-import { Activity, Play, Receipt, Sparkles, TrendingUp } from "lucide-react";
+import { Play } from "lucide-react";
+import { EmptyState, Page, PageHeader, Panel, Stat } from "@kiba/shared/ui/kit";
 import "./usage.css";
 
-const MASCOTS = {
-  circuloPeek: "/agents/circulo-peek.png",
-  moradoSentado: "/agents/morado-sentado.png",
-  estrella: "/agents/estrella.png",
-} as const;
+// Colores de las mascotas (tonos legibles sobre blanco) para las porciones por servicio.
+const PALETTE = ["#2a7aa0", "#6c48ff", "#00b8aa", "#e0a100", "#e8559f", "#3f9a3f"];
 
-const PARADE = [
-  "/agents/cuadrado.png",
-  "/agents/triangulo.png",
-  "/agents/circulo.png",
-  "/agents/corazon.png",
-  "/agents/morado.png",
-  "/agents/estrella.png",
-] as const;
-
-const PALETTE = ["#9945FF", "#14F195", "#FFA500", "#5cf", "#f765", "#ff79c6"];
+const TOOLTIP_STYLE = {
+  backgroundColor: "#fff",
+  border: "1px solid var(--color-border)",
+  borderRadius: 10,
+  fontSize: 12,
+};
 
 function dayKey(ts: number): string {
   const d = new Date(ts * 1000);
@@ -79,7 +73,8 @@ export default function Usage() {
     return {
       totalSpent,
       avgCost,
-      topChannel: topChannel || "—",
+      // Llamadas sin canal registrado cuentan como "unknown": no lo mostramos como canal.
+      topChannel: topChannel && topChannel !== "unknown" ? topChannel.toUpperCase() : "—",
     };
   }, [calls]);
 
@@ -116,233 +111,81 @@ export default function Usage() {
   }, [calls]);
 
   return (
-    <div className="usage-page">
-      <header className="usage-head">
-        <h1 className="usage-title">{t("usage.title")}</h1>
-        <p className="usage-subtitle">{t("usage.subtitle")}</p>
-      </header>
-
-      <div className="usage-kpis">
-        <article className="usage-kpi">
-          <div className="usage-kpi__row">
-            <div>
-              <p className="usage-kpi__label">{t("usage.primary_channel")}</p>
-              <p className="usage-kpi__value">{stats.topChannel}</p>
-              <p className="usage-kpi__hint">{t("usage.primary_channel_hint")}</p>
-            </div>
-            <div
-              className="usage-kpi__icon"
-              style={{
-                background: "color-mix(in srgb, var(--c-purple) 14%, transparent)",
-                color: "var(--c-purple)",
-              }}
-            >
-              <Activity size={20} strokeWidth={2} />
-            </div>
-          </div>
-        </article>
-
-        <article className="usage-kpi">
-          <div className="usage-kpi__row">
-            <div>
-              <p className="usage-kpi__label">{t("usage.total_spent")}</p>
-              <p className="usage-kpi__value usage-kpi__value--normal">
-                {formatKibixLabel(usdToKibix(stats.totalSpent))}
-              </p>
-              <p className="usage-kpi__hint">
-                {t("usage.approx_usd", { usd: formatUsd(stats.totalSpent) })}
-              </p>
-            </div>
-            <div
-              className="usage-kpi__icon"
-              style={{
-                background: "color-mix(in srgb, var(--color-primary) 14%, transparent)",
-                color: "var(--color-primary)",
-              }}
-            >
-              <Receipt size={20} strokeWidth={2} />
-            </div>
-          </div>
-        </article>
-
-        <article className="usage-kpi">
-          <div className="usage-kpi__row">
-            <div>
-              <p className="usage-kpi__label">{t("usage.calls_made")}</p>
-              <p className="usage-kpi__value usage-kpi__value--normal">{calls.length}</p>
-              <p className="usage-kpi__hint">{t("usage.calls_made_hint")}</p>
-            </div>
-            <div
-              className="usage-kpi__icon"
-              style={{
-                background: "color-mix(in srgb, var(--color-success) 14%, transparent)",
-                color: "var(--color-success)",
-              }}
-            >
-              <Sparkles size={20} strokeWidth={2} />
-            </div>
-          </div>
-        </article>
-
-        <article className="usage-kpi usage-kpi--peek">
-          <div className="usage-kpi__row">
-            <div>
-              <p className="usage-kpi__label">{t("usage.avg_cost")}</p>
-              <p className="usage-kpi__value usage-kpi__value--normal">
-                {calls.length > 0 ? formatKibixLabel(usdToKibix(stats.avgCost)) : "—"}
-              </p>
-              <p className="usage-kpi__hint">
-                {calls.length > 0
-                  ? t("usage.avg_cost_per_call", { usd: formatUsd(stats.avgCost, 4) })
-                  : t("usage.per_call")}
-              </p>
-            </div>
-            <div
-              className="usage-kpi__icon"
-              style={{
-                background: "color-mix(in srgb, #f59e0b 14%, transparent)",
-                color: "#d97706",
-              }}
-            >
-              <TrendingUp size={20} strokeWidth={2} />
-            </div>
-          </div>
-          <img src={MASCOTS.circuloPeek} alt="" aria-hidden className="usage-kpi__peek" />
-        </article>
-      </div>
-
-      <div className="usage-charts">
-        <section className="usage-chart-card">
-          <div className="usage-chart-card__head">
-            <h2 className="usage-chart-card__title">{t("usage.spend_by_agent")}</h2>
-            <p className="usage-chart-card__desc">
-              {byAgent.length === 0
-                ? t("usage.no_calls_yet")
-                : t("usage.agent_count", { count: byAgent.length })}
-            </p>
-          </div>
-          <div
-            className={`usage-chart-card__body${byAgent.length > 0 ? " usage-chart-card__body--chart" : ""}`}
-          >
-            {byAgent.length === 0 ? (
-              <div className="usage-empty">
-                <img
-                  src={MASCOTS.moradoSentado}
-                  alt=""
-                  aria-hidden
-                  className="usage-empty__mascot usage-empty__mascot--sitting"
-                />
-                <p className="usage-empty__text">
-                  {isLoading ? t("usage.loading") : t("usage.no_agent_usage")}
-                </p>
-              </div>
-            ) : (
-              <div className="usage-chart-wrap">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={byAgent}
-                      dataKey="value"
-                      nameKey="label"
-                      cx="50%"
-                      cy="50%"
-                      outerRadius={88}
-                      innerRadius={52}
-                      paddingAngle={2}
-                    >
-                      {byAgent.map((slice, i) => (
-                        <Cell key={slice.name} fill={PALETTE[i % PALETTE.length]} />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#fff",
-                        border: "1px solid var(--color-border)",
-                        borderRadius: 10,
-                        fontSize: 12,
-                      }}
-                      formatter={(v: number, name) => [
-                        `${formatKibix(v)} ${KIBIX_LABEL}`,
-                        name as string,
-                      ]}
-                    />
-                    <Legend wrapperStyle={{ fontSize: 12 }} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </div>
-        </section>
-
-        <section className="usage-chart-card">
-          <div className="usage-chart-card__head">
-            <h2 className="usage-chart-card__title">{t("usage.daily_spend", { label: KIBIX_LABEL })}</h2>
-            <p className="usage-chart-card__desc">
-              {dailySpend.length === 0
-                ? t("usage.no_calls_yet")
-                : t("usage.last_days", { count: dailySpend.length })}
-            </p>
-          </div>
-          <div
-            className={`usage-chart-card__body${dailySpend.length > 0 ? " usage-chart-card__body--chart" : ""}`}
-          >
-            {dailySpend.length === 0 ? (
-              <div className="usage-empty">
-                <img
-                  src={MASCOTS.estrella}
-                  alt=""
-                  aria-hidden
-                  className="usage-empty__mascot usage-empty__mascot--wave"
-                />
-                <p className="usage-empty__text">
-                  {isLoading ? t("usage.loading") : t("usage.no_spend_data")}
-                </p>
-              </div>
-            ) : (
-              <div className="usage-chart-wrap">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={dailySpend}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-                    <XAxis dataKey="day" stroke="var(--color-fg-muted)" fontSize={12} />
-                    <YAxis stroke="var(--color-fg-muted)" fontSize={12} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: "#fff",
-                        border: "1px solid var(--color-border)",
-                        borderRadius: 10,
-                        fontSize: 12,
-                      }}
-                      formatter={(v: number) => `${formatKibix(v)} ${KIBIX_LABEL}`}
-                    />
-                    <Bar
-                      dataKey="kibix"
-                      fill="var(--color-primary)"
-                      radius={[6, 6, 0, 0]}
-                    />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            )}
-          </div>
-        </section>
-      </div>
-
-      <section className="usage-cta">
-        <div className="usage-cta__copy">
-          <p className="usage-cta__text">{t("usage.cta_text")}</p>
-          <Link to="/app/playground" className="usage-cta-btn">
-            <Play size={16} fill="currentColor" />
+    <Page>
+      <PageHeader
+        title={t("usage.title")}
+        description={t("money.usage.subtitle")}
+        actions={
+          <Link to="/app/playground" className="k-btn k-btn--secondary">
+            <Play size={15} />
             {t("usage.cta_button")}
           </Link>
-        </div>
-        <div className="usage-parade" aria-hidden="true">
-          <div className="usage-parade__mascots">
-            {PARADE.map((src) => (
-              <img key={src} src={src} alt="" className="usage-parade__mascot" />
-            ))}
-          </div>
-        </div>
-      </section>
-    </div>
+        }
+      />
+
+      <div className="usage-kpis">
+        <Stat label={t("usage.total_spent")} value={formatKibixLabel(usdToKibix(stats.totalSpent))} hint={t("usage.approx_usd", { usd: formatUsd(stats.totalSpent) })} />
+        <Stat label={t("usage.calls_made")} value={calls.length} hint={t("usage.calls_made_hint")} />
+        <Stat
+          label={t("usage.avg_cost")}
+          value={calls.length > 0 ? formatKibixLabel(usdToKibix(stats.avgCost)) : "—"}
+          hint={calls.length > 0 ? t("usage.avg_cost_per_call", { usd: formatUsd(stats.avgCost, 4) }) : t("usage.per_call")}
+        />
+        <Stat label={t("usage.primary_channel")} value={stats.topChannel} hint={t("usage.primary_channel_hint")} />
+      </div>
+
+      <div className="k-grid k-grid--2">
+        <Panel
+          title={t("usage.spend_by_agent")}
+          description={byAgent.length === 0 ? t("usage.no_calls_yet") : t("usage.agent_count", { count: byAgent.length })}
+        >
+          {byAgent.length === 0 ? (
+            <EmptyState mascot="/agents/morado-sentado.png" title={isLoading ? t("usage.loading") : t("usage.no_agent_usage")} />
+          ) : (
+            <div className="usage-chart">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={byAgent} dataKey="value" nameKey="label" cx="50%" cy="50%" outerRadius={88} innerRadius={56} paddingAngle={2}>
+                    {byAgent.map((slice, i) => (
+                      <Cell key={slice.name} fill={PALETTE[i % PALETTE.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={TOOLTIP_STYLE}
+                    formatter={(v: number, name) => [`${formatKibix(v)} ${KIBIX_LABEL}`, name as string]}
+                  />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </Panel>
+
+        <Panel
+          title={t("usage.daily_spend", { label: KIBIX_LABEL })}
+          description={dailySpend.length === 0 ? t("usage.no_calls_yet") : t("usage.last_days", { count: dailySpend.length })}
+        >
+          {dailySpend.length === 0 ? (
+            <EmptyState mascot="/agents/estrella.png" title={isLoading ? t("usage.loading") : t("usage.no_spend_data")} />
+          ) : (
+            <div className="usage-chart">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={dailySpend}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+                  <XAxis dataKey="day" stroke="var(--color-fg-subtle)" fontSize={12} tickLine={false} axisLine={false} />
+                  <YAxis stroke="var(--color-fg-subtle)" fontSize={12} tickLine={false} axisLine={false} width={40} />
+                  <Tooltip
+                    contentStyle={TOOLTIP_STYLE}
+                    cursor={{ fill: "var(--color-bg-sunken)" }}
+                    formatter={(v: number) => `${formatKibix(v)} ${KIBIX_LABEL}`}
+                  />
+                  <Bar dataKey="kibix" fill="var(--color-primary)" radius={[6, 6, 0, 0]} maxBarSize={40} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </Panel>
+      </div>
+    </Page>
   );
 }

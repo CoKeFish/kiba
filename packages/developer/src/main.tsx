@@ -6,6 +6,7 @@ import App from "./App";
 import { AuthProvider } from "@kiba/shared/lib/auth";
 import "@kiba/shared/i18n";
 import "@kiba/shared/styles/globals.css";
+import "./styles/developer.css";
 
 // Acento morado del sistema de diseño (ver styles/globals.css).
 document.documentElement.dataset.site = "developer";

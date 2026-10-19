@@ -115,7 +115,7 @@ const app = express();
 app.set('trust proxy', 1);
 // CORS con credentials habilitado para los frontends locales (dashboard SPA + landing).
 // Express acepta también un origin function que refleja el origin del request si está en allowlist.
-const ALLOWED_ORIGINS = (process.env.CORS_ORIGINS ?? 'http://localhost:3020,http://localhost:3010,http://localhost:5173,http://localhost:4321,http://localhost:8000')
+const ALLOWED_ORIGINS = (process.env.CORS_ORIGINS ?? 'http://localhost:3020,http://localhost:3021,http://localhost:3010,http://localhost:5173,http://localhost:4321,http://localhost:8000')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);

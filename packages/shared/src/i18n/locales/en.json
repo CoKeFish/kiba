@@ -31,7 +31,7 @@
     "advanced": "Advanced",
     "advanced_toggle": "Advanced options",
     "pay_wallet": "Payment wallet",
-    "for_developers": "Kiba for developers"
+    "for_developers": "For developers"
   },
   "topbar": {
     "balance": "Balance:",
@@ -82,9 +82,9 @@
     "search_placeholder": "Search — try \"audit contract\" or \"best APY\"",
     "search_mode_label": "Search mode",
     "mode": {
-      "keyword": "keyword",
-      "semantic": "semantic",
-      "hybrid": "hybrid"
+      "keyword": "Keyword",
+      "semantic": "Semantic",
+      "hybrid": "Hybrid"
     },
     "loading": "Loading…",
     "no_match": "No services matched \"{{query}}\". Try a different phrasing.",

@@ -1,0 +1,46 @@
+{
+  "money": {
+    "billing": {
+      "title": "Saldo",
+      "subtitle": "Tu saldo paga los servicios que usa tu asistente. Recarga cuando lo necesites.",
+      "balance_label": "Saldo disponible",
+      "balance_hint": "≈ {{usd}} · 1 USD = {{rate}} Kibix",
+      "topup_title": "Recargar",
+      "topup_desc": "Elige cómo quieres pagar.",
+      "method_label": "Método de pago",
+      "method_test": "Créditos de prueba",
+      "amount_label": "Monto",
+      "custom_cop": "Otro monto en pesos",
+      "custom_usd": "Otro monto en dólares",
+      "test_desc": "Kiba funciona por ahora en red de pruebas: puedes añadir créditos gratis para probar los servicios. No se cobra nada.",
+      "test_button": "Añadir {{kibix}} gratis",
+      "wallet_notice": "¿Prefieres pagar con USDC desde tu propia wallet?",
+      "wallet_link": "Abrir Wallet de pagos",
+      "history_title": "Historial de recargas",
+      "history_empty_title": "Aún no has recargado",
+      "history_empty_text": "Cuando añadas saldo, cada recarga aparecerá aquí.",
+      "th_date": "Fecha",
+      "th_amount": "Monto",
+      "th_status": "Estado",
+      "th_receipt": "Comprobante"
+    },
+    "wallet": {
+      "title": "Wallet de pagos",
+      "subtitle": "Paga en Kiba con USDC desde una wallet Stellar tuya. Firmas un permiso una vez y tu asistente paga sin pedirte firma en cada llamada; puedes retirar o revocar cuando quieras."
+    },
+    "transactions": {
+      "subtitle": "Cada llamada, recarga y reembolso, con su comprobante en Stellar cuando lo hay."
+    },
+    "credentials": {
+      "subtitle": "Quién puede pagar servicios en tu nombre: claves para la API REST y apps autorizadas por OAuth.",
+      "no_keys_title": "Aún no tienes claves",
+      "no_apps_title": "Ninguna app conectada"
+    },
+    "playground": {
+      "subtitle": "Llama a un servicio directamente con un JSON y mira cómo se cobra paso a paso."
+    },
+    "usage": {
+      "subtitle": "Cuánto gastas, en qué servicios y por qué canal."
+    }
+  }
+}

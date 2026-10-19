@@ -1,0 +1,78 @@
+/* Wallet de pagos (PayWalletBody + RechargeWalletKit). Usa los tokens del kit. */
+.wallet-stack { display: flex; flex-direction: column; gap: 14px; }
+.wallet-title { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.wallet-points {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--color-fg-muted);
+  font-size: 14px;
+}
+.wallet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wallet-addr {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 13px;
+  color: var(--color-fg-muted);
+}
+.wallet-addr__end { margin-left: auto; }
+.wallet-textbtn {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  color: var(--color-fg-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.wallet-textbtn:hover { color: var(--color-fg); }
+
+.wallet-stats {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--color-bg-sunken);
+}
+.wallet-stats dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.wallet-stats__strong { font-family: var(--font-display); font-weight: 700; font-size: 20px !important; }
+
+.wallet-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--color-border);
+}
+.wallet-box--row { flex-direction: row; align-items: flex-start; gap: 16px; }
+.wallet-box__col { display: flex; flex-direction: column; gap: 8px; min-width: 0; align-items: flex-start; }
+.wallet-box__text { margin: 0; font-size: 14px; }
+.wallet-qr { padding: 8px; border-radius: 12px; background: #fff; border: 1px solid var(--color-border); line-height: 0; flex-shrink: 0; }
+.wallet-break { margin: 0; word-break: break-all; }
+.wallet-amount { width: 140px; height: 40px; }
+.wallet-confirm { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+
+.wallet-charges { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.wallet-charges li { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.wallet-charges__date { width: 110px; }
+.wallet-charges .k-num { width: 96px; }
+.wallet-busy { display: inline-flex; align-items: center; gap: 8px; }
+
+@media (max-width: 640px) {
+  .wallet-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wallet-box--row { flex-direction: column; }
+  .wallet-addr__end { margin-left: 0; }
+}

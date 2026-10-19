@@ -2,14 +2,18 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type Agent, type AgentSearchHit } from "@kiba/shared/lib/api";
-import { formatUsd } from "@kiba/shared/lib/format";
+import { formatKibixLabel, formatUsd, usdToKibix } from "@kiba/shared/lib/format";
 import { chain } from "@kiba/shared/lib/chain";
 import { serviceToName, solToUsd } from "@kiba/shared/lib/agents";
-import { ArrowRight, BookOpen, Search } from "lucide-react";
+import { ArrowRight, Search } from "lucide-react";
 import { DEMO_AGENTS, DEMO_AGENT_TAGS } from "@/lib/demoAgents";
 import { mascotFor } from "@kiba/shared/lib/agentMascots";
 import { useTranslation } from "react-i18next";
+import { EmptyState, Page, PageHeader, Panel, Tabs } from "@kiba/shared/ui/kit";
+import { useAdvanced } from "@/lib/advanced";
 import "./agents.css";
+
+const shortAddr = (a: string) => (a.length > 12 ? `${a.slice(0, 4)}…${a.slice(-4)}` : a);
 
 type Mode = "keyword" | "semantic" | "hybrid";
 
@@ -21,6 +25,7 @@ function matchTag(agent: Agent | AgentSearchHit, mode: Mode): Mode {
 
 export default function Agents() {
   const { t } = useTranslation();
+  const { advanced } = useAdvanced();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [query, setQuery] = useState("");
@@ -84,104 +89,114 @@ export default function Agents() {
   );
 
   return (
-    <div className="agents-page">
-      <header className="agents-head">
-        <h1 className="agents-title">{t("agents.title")}</h1>
-        <p className="agents-subtitle">
-          {t("agents.subtitle", { network: chain.networkLabel })}
-        </p>
-      </header>
+    <Page>
+      <PageHeader title={t("services.title")} description={t("services.subtitle")} />
 
-      <div className="agents-search-card">
-        <div className="agents-search-wrap">
-          <Search size={18} strokeWidth={2} />
+      <div className="svc-search">
+        <label className="svc-search__field">
+          <Search size={18} aria-hidden />
+          <span className="k-sr-only">{t("services.search_label")}</span>
           <input
-            type="text"
-            className="agents-search-input"
+            type="search"
+            className="k-input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("agents.search_placeholder")}
+            placeholder={t("services.search_placeholder")}
           />
-        </div>
-        <div className="agents-mode-toggle" role="group" aria-label={t("agents.search_mode_label")}>
-          {(["keyword", "semantic", "hybrid"] as Mode[]).map((m) => (
-            <button
-              key={m}
-              type="button"
-              className={`agents-mode-btn${mode === m ? " is-active" : ""}`}
-              onClick={() => setMode(m)}
-            >
-              {t(`agents.mode.${m}`)}
-            </button>
-          ))}
-        </div>
+        </label>
+        {advanced && (
+          <Tabs
+            label={t("agents.search_mode_label")}
+            value={mode}
+            onChange={setMode}
+            options={(["keyword", "semantic", "hybrid"] as Mode[]).map((m) => ({
+              value: m,
+              label: t(`agents.mode.${m}`),
+            }))}
+          />
+        )}
       </div>
 
       {agents.length === 0 ? (
-        <div className="agents-empty">
-          {isFetching
-            ? t("agents.loading")
-            : hasQuery
-              ? t("agents.no_match", { query: debouncedQuery })
-              : t("agents.no_agents")}
-        </div>
+        <Panel>
+          <EmptyState
+            mascot="/agents/triangulo.png"
+            title={
+              isFetching
+                ? t("agents.loading")
+                : hasQuery
+                  ? t("services.no_match_title")
+                  : t("services.none_title")
+            }
+            text={hasQuery && !isFetching ? t("services.no_match_text", { query: debouncedQuery }) : undefined}
+          />
+        </Panel>
       ) : (
-        <div className="agents-grid">
+        <div className="svc-grid">
           {agents.map((a) => {
             const tag = matchTag(a, mode);
             const priceUsd = solToUsd(a.pricePerCall);
             const isMine = myServices.has(a.service);
 
             return (
-              <article key={a.service} className={`agents-card${isMine ? " is-mine" : ""}`}>
-                <div className="agents-card__mascot">
-                  <img src={mascotFor(a.service)} alt="" aria-hidden />
-                </div>
-                <div className="agents-card__body">
-                  <h2 className="agents-card__title">{serviceToName(a.service)}</h2>
-                  <p className="agents-card__desc">{a.description}</p>
-                  <div className="agents-card__meta">
-                    <span className="agents-card__price">{formatUsd(priceUsd, 4)}</span>
-                    <span className={`agents-card__tag agents-card__tag--${tag}`}>
-                      {t(`agents.mode.${tag}`, { defaultValue: tag })}
-                    </span>
+              <article key={a.service} className="k-panel svc-card">
+                <div className="svc-card__top">
+                  <img src={mascotFor(a.service)} alt="" aria-hidden className="svc-card__mascot" />
+                  <div className="svc-card__heading">
+                    <h2 className="svc-card__title">{serviceToName(a.service)}</h2>
+                    {isMine && <span className="k-badge k-badge--brand">{t("services.yours")}</span>}
                   </div>
-                  <button
-                    type="button"
-                    className="agents-call-btn"
-                    onClick={() =>
-                      navigate(`/app/playground?service=${encodeURIComponent(a.service)}`)
-                    }
-                  >
-                    {t("agents.call_agent")}
-                    <ArrowRight size={15} />
-                  </button>
+                </div>
+                <p className="svc-card__desc">{a.description}</p>
+                <p className="svc-card__price">
+                  <strong>{t("services.price", { price: formatKibixLabel(usdToKibix(priceUsd)) })}</strong>
+                  <span>≈ {formatUsd(priceUsd, 4)}</span>
+                </p>
+
+                {advanced && (
+                  <dl className="svc-card__tech">
+                    <div>
+                      <dt>{t("services.tech_id")}</dt>
+                      <dd className="k-mono">{a.service}</dd>
+                    </div>
+                    <div>
+                      <dt>{t("services.tech_endpoint")}</dt>
+                      <dd className="k-mono">{a.endpoint}</dd>
+                    </div>
+                    <div>
+                      <dt>{t("services.tech_owner")}</dt>
+                      <dd className="k-mono">
+                        <a href={chain.explorerAddr(a.ownerWallet)} target="_blank" rel="noopener noreferrer" className="k-link">
+                          {shortAddr(a.ownerWallet)}
+                        </a>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>{t("services.tech_calls")}</dt>
+                      <dd>{a.totalCalls.toLocaleString()} · {t(`agents.mode.${tag}`, { defaultValue: tag })}</dd>
+                    </div>
+                  </dl>
+                )}
+
+                <div className="svc-card__foot">
+                  {advanced ? (
+                    <button
+                      type="button"
+                      className="k-btn k-btn--secondary k-btn--sm"
+                      onClick={() => navigate(`/app/playground?service=${encodeURIComponent(a.service)}`)}
+                    >
+                      {t("services.try_playground")}
+                      <ArrowRight size={14} />
+                    </button>
+                  ) : (
+                    <p className="k-hint">{t("services.how_to_use")}</p>
+                  )}
                 </div>
               </article>
             );
           })}
         </div>
       )}
-
-      <section className="agents-help">
-        <img src="/agents/triangulo.png" alt="" aria-hidden className="agents-help__mascot" />
-        <div className="agents-help__center">
-          <div>
-            <p className="agents-help__title">{t("agents.help_title")}</p>
-            <p className="agents-help__text">{t("agents.help_text")}</p>
-          </div>
-          <a
-            href="https://github.com/CoKeFish/kiba/tree/main/docs"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="agents-help-btn"
-          >
-            <BookOpen size={16} />
-            {t("agents.explore_docs")}
-          </a>
-        </div>
-        <img src="/agents/corazon.png" alt="" aria-hidden className="agents-help__mascot" />
-      </section>
-    </div>
+    </Page>
   );
 }

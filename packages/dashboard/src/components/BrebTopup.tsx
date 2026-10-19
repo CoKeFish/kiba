@@ -5,14 +5,15 @@
  *   - sandbox (bre-b-sandbox): QR + llave Bre-B + botón "simular pago" (webhook simulado).
  *   - redirect (wompi): redirige al Web Checkout real de Wompi; al volver con `?id=`
  *     verifica la transacción contra la API y acredita los Kibix.
+ *
+ * Se monta dentro del panel "Recargar" de Saldo; el método (provider) lo elige el panel.
  */
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
 import { api, type PaymentCharge } from "@kiba/shared/lib/api";
-import { Card, CardBody, CardHeader, CardTitle, CardDescription } from "@kiba/shared/ui/card";
-import { Button } from "@kiba/shared/ui/button";
+import { Notice } from "@kiba/shared/ui/kit";
 import { formatKibix, formatUsd } from "@kiba/shared/lib/format";
 import {
   CheckCircle2,
@@ -33,7 +34,7 @@ const COP = new Intl.NumberFormat("es-CO", {
 const QUICK_COP = [20_000, 50_000, 100_000, 200_000];
 const PENDING_KEY = "kiba.payments.pending";
 
-export function BrebTopup() {
+export function BrebTopup({ provider }: { provider: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const [amountCop, setAmountCop] = useState<number>(50_000);
@@ -41,17 +42,9 @@ export function BrebTopup() {
   const [copied, setCopied] = useState(false);
   const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
 
-  const [selectedProvider, setSelectedProvider] = useState<string>("");
-
   const { data: config } = useQuery({ queryKey: ["payments-config"], queryFn: api.paymentsConfig });
   const methods = config?.methods ?? [];
-
-  // Selecciona el primer método cuando llega la config.
-  useEffect(() => {
-    if (!selectedProvider && methods.length > 0) setSelectedProvider(methods[0].provider);
-  }, [methods, selectedProvider]);
-
-  const selected = methods.find((m) => m.provider === selectedProvider) ?? methods[0];
+  const selected = methods.find((m) => m.provider === provider) ?? methods[0];
   const isRedirect = selected?.mode === "redirect";
   const isStripe = selected?.provider === "stripe";
 
@@ -186,37 +179,31 @@ export function BrebTopup() {
   // ── Estado: pagado ──
   if (charge && charge.status === "paid") {
     return (
-      <Card className="border-[var(--color-success)]">
-        <CardBody className="space-y-3 text-center py-8">
-          <CheckCircle2 className="w-10 h-10 text-[var(--color-success)] mx-auto" />
-          <div className="text-lg font-semibold">{t("payments.breb.paid_title")}</div>
-          <p className="text-sm text-[var(--color-fg-muted)]">
-            {t("payments.breb.paid_credited_before")}{" "}
-            <span className="text-[var(--color-success)] font-semibold">
-              {formatKibix(charge.kibix)} Kibix
-            </span>{" "}
-            {t("payments.breb.paid_credited_after", { cop: COP.format(charge.amount_cop) })}
-          </p>
-          <Button variant="subtle" size="sm" onClick={reset} className="mx-auto">
-            {t("payments.breb.another_topup")}
-          </Button>
-        </CardBody>
-      </Card>
+      <div className="k-empty">
+        <CheckCircle2 size={40} style={{ color: "var(--color-success)" }} />
+        <p className="k-empty__title">{t("payments.breb.paid_title")}</p>
+        <p className="k-empty__text">
+          {t("payments.breb.paid_credited_before")}{" "}
+          <strong style={{ color: "var(--color-success)" }}>{formatKibix(charge.kibix)} Kibix</strong>{" "}
+          {t("payments.breb.paid_credited_after", { cop: COP.format(charge.amount_cop) })}
+        </p>
+        <button type="button" className="k-btn k-btn--secondary" onClick={reset}>
+          {t("payments.breb.another_topup")}
+        </button>
+      </div>
     );
   }
 
   // ── Estado: verificando el retorno de Wompi ──
   if (verifyMsg) {
     return (
-      <Card>
-        <CardBody className="space-y-3 text-center py-8">
-          <RefreshCw className="w-7 h-7 text-[var(--color-primary)] mx-auto animate-spin" />
-          <p className="text-sm text-[var(--color-fg-muted)]">{verifyMsg}</p>
-          <Button variant="ghost" size="sm" onClick={reset} className="mx-auto">
-            {t("payments.breb.back")}
-          </Button>
-        </CardBody>
-      </Card>
+      <div className="k-empty">
+        <RefreshCw size={28} className="animate-spin" style={{ color: "var(--color-primary)" }} />
+        <p className="k-empty__text">{verifyMsg}</p>
+        <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={reset}>
+          {t("payments.breb.back")}
+        </button>
+      </div>
     );
   }
 
@@ -230,237 +217,181 @@ export function BrebTopup() {
       `&asset_code=${d.asset ?? "USDC"}` +
       (charge.detail.memo ? `&memo=${encodeURIComponent(charge.detail.memo)}&memo_type=MEMO_TEXT` : "");
     return (
-      <Card>
-        <CardHeader className="flex items-center justify-between flex-row">
+      <div className="breb">
+        <div className="breb__head">
           <div>
-            <CardTitle>{t("payments.breb.deposit_title", { network: d.network ?? "Stellar" })}</CardTitle>
-            <CardDescription>
+            <p className="breb__title">{t("payments.breb.deposit_title", { network: d.network ?? "Stellar" })}</p>
+            <p className="k-hint">
               {t("payments.breb.deposit_send_before")}{" "}
-              <span className="text-[var(--color-fg)] font-medium">
+              <strong style={{ color: "var(--color-fg)" }}>
                 {(d.amountUsdc ?? charge.amount_usd).toFixed(2)} {d.asset ?? "USDC"}
-              </span>{" "}
+              </strong>{" "}
               → {formatKibix(charge.kibix)} Kibix
-            </CardDescription>
+            </p>
           </div>
-          <Button variant="ghost" size="sm" onClick={reset}>
-            <X className="w-3 h-3" />
-          </Button>
-        </CardHeader>
-        <CardBody className="space-y-4">
-          <div className="flex flex-col sm:flex-row gap-5 items-center sm:items-start">
-            <div className="rounded-2xl border border-[var(--color-border)] p-3 bg-white shrink-0">
-              <QRCodeSVG value={sep7} size={148} level="M" />
-            </div>
-            <div className="space-y-3 flex-1 w-full min-w-0">
-              <div>
-                <div className="text-xs text-[var(--color-fg-subtle)] uppercase tracking-wider mb-1">
-                  {t("payments.breb.address_label", { network: d.network ?? "Stellar" })}
-                </div>
-                <div className="flex items-center gap-2 rounded-md border border-[var(--color-border)] px-3 py-2">
-                  <span className="font-mono text-xs flex-1 truncate">{d.depositAddress}</span>
-                  <Button variant="ghost" size="sm" onClick={() => copyText(d.depositAddress)}>
-                    <Copy className="w-3 h-3" />
-                  </Button>
-                </div>
-              </div>
-              <div>
-                <div className="text-xs text-[var(--color-fg-subtle)] uppercase tracking-wider mb-1">
-                  {t("payments.breb.memo_label")}
-                </div>
-                <div className="flex items-center gap-2 rounded-md border border-[var(--color-warning)] px-3 py-2">
-                  <span className="font-mono text-sm flex-1 truncate">{charge.detail.memo}</span>
-                  <Button variant="ghost" size="sm" onClick={() => copyText(charge.detail.memo)}>
-                    <Copy className="w-3 h-3" />
-                    {copied ? t("payments.breb.copied") : t("payments.breb.copy")}
-                  </Button>
-                </div>
-                <p className="text-xs text-[var(--color-warning)] mt-1">
-                  {t("payments.breb.memo_warning")}
-                </p>
+          <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={reset} aria-label={t("payments.breb.back")}>
+            <X size={16} />
+          </button>
+        </div>
+        <div className="breb__pay">
+          <div className="breb__qr">
+            <QRCodeSVG value={sep7} size={148} level="M" />
+          </div>
+          <div className="breb__fields">
+            <div className="k-field">
+              <span className="k-label">{t("payments.breb.address_label", { network: d.network ?? "Stellar" })}</span>
+              <div className="breb__value">
+                <span className="k-mono">{d.depositAddress}</span>
+                <button
+                  type="button"
+                  className="k-btn k-btn--ghost k-btn--sm"
+                  onClick={() => copyText(d.depositAddress)}
+                  aria-label={t("payments.breb.copy")}
+                >
+                  <Copy size={14} />
+                </button>
               </div>
             </div>
+            <div className="k-field">
+              <span className="k-label">{t("payments.breb.memo_label")}</span>
+              <div className="breb__value breb__value--warn">
+                <span className="k-mono">{charge.detail.memo}</span>
+                <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={() => copyText(charge.detail.memo)}>
+                  <Copy size={14} />
+                  {copied ? t("payments.breb.copied") : t("payments.breb.copy")}
+                </button>
+              </div>
+              <p className="k-hint" style={{ color: "var(--color-warning)" }}>
+                {t("payments.breb.memo_warning")}
+              </p>
+            </div>
           </div>
-
-          <div className="flex items-center justify-between gap-3 pt-3 border-t border-[var(--color-border)]">
-            <span className="inline-flex items-center gap-2 text-xs text-[var(--color-fg-muted)]">
-              <RefreshCw className="w-3 h-3 animate-spin" />
-              {t("payments.breb.waiting_onchain")}
-            </span>
-            <Button
-              size="sm"
-              onClick={() => verifyDeposit.mutate(charge.id)}
-              disabled={verifyDeposit.isPending}
-            >
-              {verifyDeposit.isPending
-                ? t("payments.breb.verifying_short")
-                : t("payments.breb.already_sent_verify")}
-            </Button>
-          </div>
-          <p className="text-xs text-[var(--color-fg-subtle)]">
-            {t("payments.breb.deposit_note", { network: d.network ?? "Stellar" })}
-          </p>
-        </CardBody>
-      </Card>
+        </div>
+        <div className="breb__foot">
+          <span className="k-hint breb__wait">
+            <RefreshCw size={13} className="animate-spin" />
+            {t("payments.breb.waiting_onchain")}
+          </span>
+          <button
+            type="button"
+            className="k-btn k-btn--primary k-btn--sm"
+            onClick={() => verifyDeposit.mutate(charge.id)}
+            disabled={verifyDeposit.isPending}
+          >
+            {verifyDeposit.isPending ? t("payments.breb.verifying_short") : t("payments.breb.already_sent_verify")}
+          </button>
+        </div>
+        <p className="k-hint">{t("payments.breb.deposit_note", { network: d.network ?? "Stellar" })}</p>
+      </div>
     );
   }
 
   // ── Estado: cobro QR pendiente (sandbox) ──
   if (charge && charge.detail.qrPayload) {
     return (
-      <Card>
-        <CardHeader className="flex items-center justify-between flex-row">
+      <div className="breb">
+        <div className="breb__head">
           <div>
-            <CardTitle>{t("payments.breb.qr_title")}</CardTitle>
-            <CardDescription>
+            <p className="breb__title">{t("payments.breb.qr_title")}</p>
+            <p className="k-hint">
               {COP.format(charge.amount_cop)} ·{" "}
-              <span className="text-[var(--color-fg)] font-medium">
-                {formatKibix(charge.kibix)} Kibix
-              </span>
-            </CardDescription>
+              <strong style={{ color: "var(--color-fg)" }}>{formatKibix(charge.kibix)} Kibix</strong>
+            </p>
           </div>
-          <Button variant="ghost" size="sm" onClick={reset}>
-            <X className="w-3 h-3" />
-          </Button>
-        </CardHeader>
-        <CardBody className="space-y-4">
-          <div className="flex flex-col sm:flex-row gap-5 items-center sm:items-start">
-            <div className="rounded-2xl border border-[var(--color-border)] p-3 bg-white shrink-0">
-              <QRCodeSVG value={charge.detail.qrPayload} size={148} level="M" />
-            </div>
-            <div className="space-y-3 flex-1 w-full">
-              <div className="flex items-start gap-2 text-sm text-[var(--color-fg-muted)]">
-                <Smartphone className="w-4 h-4 mt-0.5 shrink-0 text-[var(--color-primary)]" />
-                <span>{t("payments.breb.qr_instructions")}</span>
-              </div>
-              <div>
-                <div className="text-xs text-[var(--color-fg-subtle)] uppercase tracking-wider mb-1">
-                  {t("payments.breb.llave_label")}
-                </div>
-                <div className="flex items-center gap-2 rounded-md border border-[var(--color-border)] px-3 py-2">
-                  <span className="font-mono text-sm flex-1">{charge.detail.llave}</span>
-                  <Button variant="ghost" size="sm" onClick={copyLlave}>
-                    <Copy className="w-3 h-3" />
-                    {copied ? t("payments.breb.copied") : t("payments.breb.copy")}
-                  </Button>
-                </div>
-              </div>
-              <div className="text-xs text-[var(--color-fg-subtle)]">
-                {t("payments.breb.reference_label")}{" "}
-                <span className="font-mono">{charge.reference}</span>
+          <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={reset} aria-label={t("payments.breb.back")}>
+            <X size={16} />
+          </button>
+        </div>
+        <div className="breb__pay">
+          <div className="breb__qr">
+            <QRCodeSVG value={charge.detail.qrPayload} size={148} level="M" />
+          </div>
+          <div className="breb__fields">
+            <p className="breb__instr">
+              <Smartphone size={16} />
+              <span>{t("payments.breb.qr_instructions")}</span>
+            </p>
+            <div className="k-field">
+              <span className="k-label">{t("payments.breb.llave_label")}</span>
+              <div className="breb__value">
+                <span className="k-mono">{charge.detail.llave}</span>
+                <button type="button" className="k-btn k-btn--ghost k-btn--sm" onClick={copyLlave}>
+                  <Copy size={14} />
+                  {copied ? t("payments.breb.copied") : t("payments.breb.copy")}
+                </button>
               </div>
             </div>
+            <p className="k-hint">
+              {t("payments.breb.reference_label")} <span className="k-mono">{charge.reference}</span>
+            </p>
           </div>
-
-          <div className="flex items-center justify-between gap-3 pt-3 border-t border-[var(--color-border)]">
-            <span className="inline-flex items-center gap-2 text-xs text-[var(--color-fg-muted)]">
-              <RefreshCw className="w-3 h-3 animate-spin" />
-              {t("payments.breb.waiting_payment")}
-            </span>
-            <Button size="sm" onClick={() => simulate.mutate(charge.id)} disabled={simulate.isPending}>
-              {simulate.isPending
-                ? t("payments.breb.simulating")
-                : t("payments.breb.simulate_payment")}
-            </Button>
-          </div>
-          <p className="text-xs text-[var(--color-fg-subtle)]">
-            {t("payments.breb.sandbox_note")}
-          </p>
-          {simulate.isError && (
-            <p className="text-sm text-[var(--color-danger)]">{(simulate.error as Error).message}</p>
-          )}
-        </CardBody>
-      </Card>
+        </div>
+        <div className="breb__foot">
+          <span className="k-hint breb__wait">
+            <RefreshCw size={13} className="animate-spin" />
+            {t("payments.breb.waiting_payment")}
+          </span>
+          <button
+            type="button"
+            className="k-btn k-btn--primary k-btn--sm"
+            onClick={() => simulate.mutate(charge.id)}
+            disabled={simulate.isPending}
+          >
+            {simulate.isPending ? t("payments.breb.simulating") : t("payments.breb.simulate_payment")}
+          </button>
+        </div>
+        <p className="k-hint">{t("payments.breb.sandbox_note")}</p>
+        {simulate.isError && <Notice tone="err">{(simulate.error as Error).message}</Notice>}
+      </div>
     );
   }
 
   // ── Estado: elegir monto ──
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("payments.breb.recharge_title")}</CardTitle>
-        <CardDescription>
-          {t("payments.breb.recharge_desc")}
-          {isStripe
-            ? t("payments.breb.recharge_desc_stripe")
-            : selected?.country === "CO"
-              ? t("payments.breb.recharge_desc_co")
-              : ""}
-        </CardDescription>
-      </CardHeader>
-      <CardBody className="space-y-4">
-        {/* Selector de método (Bre-B / Tarjeta / …) */}
-        {methods.length > 1 && (
-          <div className="flex flex-wrap gap-2">
-            {methods.map((m) => {
-              const active = m.provider === selected?.provider;
-              return (
-                <button
-                  key={m.provider}
-                  type="button"
-                  onClick={() => {
-                    setSelectedProvider(m.provider);
-                    create.reset();
-                  }}
-                  className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
-                    active
-                      ? "border-[var(--color-primary)] bg-[color-mix(in_srgb,var(--color-primary)_14%,transparent)] text-[var(--color-fg)]"
-                      : "border-[var(--color-border)] text-[var(--color-fg-muted)] hover:border-[var(--color-primary)]"
-                  }`}
-                >
-                  {m.label}
-                  {m.country ? ` · ${m.country}` : ""}
-                </button>
-              );
-            })}
-          </div>
-        )}
+    <div className="breb">
+      {(isStripe || selected?.country === "CO") && (
+        <p className="k-hint">
+          {(isStripe ? t("payments.breb.recharge_desc_stripe") : t("payments.breb.recharge_desc_co")).trim()}
+        </p>
+      )}
 
-        <div className="flex flex-wrap gap-2">
-          {QUICK_COP.map((c) => (
-            <button
-              key={c}
-              type="button"
-              onClick={() => setAmountCop(c)}
-              className={`rounded-full border px-4 py-2 text-sm transition-colors ${
-                amountCop === c
-                  ? "border-[var(--color-primary)] bg-[color-mix(in_srgb,var(--color-primary)_12%,transparent)] text-[var(--color-fg)]"
-                  : "border-[var(--color-border)] text-[var(--color-fg-muted)] hover:border-[var(--color-primary)]"
-              }`}
-            >
-              {COP.format(c)}
-            </button>
-          ))}
-          <div className="flex items-center gap-2">
-            <span className="text-sm text-[var(--color-fg-muted)]">COP</span>
-            <input
-              type="number"
-              min={1000}
-              step={1000}
-              value={amountCop}
-              onChange={(e) => setAmountCop(Math.floor(Number(e.target.value) || 0))}
-              className="w-28 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-3 py-2 text-sm focus:outline-none focus:border-[var(--color-primary)]"
-            />
-          </div>
-        </div>
+      <div className="k-choices" role="group" aria-label={t("money.billing.amount_label")}>
+        {QUICK_COP.map((c) => (
+          <button key={c} type="button" className="k-choice" aria-pressed={amountCop === c} onClick={() => setAmountCop(c)}>
+            {COP.format(c)}
+          </button>
+        ))}
+        <label className="billing-custom">
+          <span>COP</span>
+          <input
+            type="number"
+            min={1000}
+            step={1000}
+            value={amountCop}
+            onChange={(e) => setAmountCop(Math.floor(Number(e.target.value) || 0))}
+            className="k-input"
+            aria-label={t("money.billing.custom_cop")}
+          />
+        </label>
+      </div>
 
-        {amountCop >= 1000 && (
-          <div className="text-sm text-[var(--color-fg-muted)]">
-            {COP.format(amountCop)} →{" "}
-            <span className="font-semibold text-[var(--color-fg)]">
-              {formatKibix(kibixFor(amountCop))} Kibix
-            </span>{" "}
-            <span className="text-xs">
-              (≈ {formatUsd(config ? amountCop / config.cop_usd_rate : 0)})
-            </span>
-          </div>
-        )}
+      {amountCop >= 1000 && (
+        <p className="billing-convert">
+          {COP.format(amountCop)} → <strong>{formatKibix(kibixFor(amountCop))} Kibix</strong>{" "}
+          <span>(≈ {formatUsd(config ? amountCop / config.cop_usd_rate : 0)})</span>
+        </p>
+      )}
 
-        {create.isError && (
-          <p className="text-sm text-[var(--color-danger)]">{(create.error as Error).message}</p>
-        )}
+      {create.isError && <Notice tone="err">{(create.error as Error).message}</Notice>}
 
-        <Button onClick={() => create.mutate()} disabled={create.isPending || amountCop < 1000}>
-          {isRedirect ? <ExternalLink className="w-4 h-4" /> : <QrCode className="w-4 h-4" />}
+      <div>
+        <button
+          type="button"
+          className="k-btn k-btn--primary k-btn--lg"
+          onClick={() => create.mutate()}
+          disabled={create.isPending || amountCop < 1000}
+        >
+          {isRedirect ? <ExternalLink size={16} /> : <QrCode size={16} />}
           {create.isPending
             ? isRedirect
               ? t("payments.breb.redirecting")
@@ -468,8 +399,8 @@ export function BrebTopup() {
             : t("payments.breb.pay_with", {
                 label: selected?.label ?? (isRedirect ? t("payments.breb.checkout_fallback") : "Bre-B"),
               })}
-        </Button>
-      </CardBody>
-    </Card>
+        </button>
+      </div>
+    </div>
   );
 }
