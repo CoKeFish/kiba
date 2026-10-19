@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { api } from "@kiba/shared/lib/api";
 import { format } from "date-fns";
 import { BookOpen, Check, Copy, Trash2 } from "lucide-react";
 import "./credentials.css";

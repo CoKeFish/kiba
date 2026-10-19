@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { api, type Transaction } from "@/lib/api";
-import { Card, CardBody, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
-import { Button } from "@/components/ui/button";
+import { api, type Transaction } from "@kiba/shared/lib/api";
+import { Card, CardBody, CardHeader, CardTitle, CardDescription } from "@kiba/shared/ui/card";
+import { Badge } from "@kiba/shared/ui/badge";
+import { Table, Tbody, Td, Th, Thead, Tr } from "@kiba/shared/ui/table";
+import { Button } from "@kiba/shared/ui/button";
 import {
   formatUsd,
   lamportsToUsd,
@@ -14,7 +14,7 @@ import {
   KIBIX_LABEL,
   shortSig,
   explorerUrl,
-} from "@/lib/format";
+} from "@kiba/shared/lib/format";
 import { format } from "date-fns";
 import { ExternalLink } from "lucide-react";
 

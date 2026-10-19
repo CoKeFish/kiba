@@ -8,6 +8,8 @@
     "packages/backend",
     "packages/landing",
     "packages/dashboard",
+    "packages/shared",
+    "packages/developer",
     "packages/demo-agents",
     "packages/orchestrator-agent",
     "packages/gateway",
@@ -27,7 +29,8 @@
     "build:docs": "npm --prefix packages/docs run build",
     "build:agents": "npm run build --workspace=@kiba/demo-agents",
     "build:orchestrator": "npm run build --workspace=@kiba/orchestrator-agent",
-    "build:all": "npm run build:sdk && npm run build:backend && npm run build:landing && npm run build:dashboard && npm run build:agents && npm run build:orchestrator"
+    "build:all": "npm run build:sdk && npm run build:backend && npm run build:landing && npm run build:dashboard && npm run build:developer && npm run build:agents && npm run build:orchestrator",
+    "build:developer": "npm run build --workspace=@kiba/developer"
   },
   "devDependencies": {
     "typescript": "^5.4.0",

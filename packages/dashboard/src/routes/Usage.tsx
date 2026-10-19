@@ -15,8 +15,8 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { api } from "@/lib/api";
-import { serviceToName } from "@/components/AgentManager";
+import { api } from "@kiba/shared/lib/api";
+import { serviceToName } from "@kiba/shared/lib/agents";
 import {
   formatUsd,
   lamportsToUsd,
@@ -24,7 +24,7 @@ import {
   formatKibixLabel,
   usdToKibix,
   KIBIX_LABEL,
-} from "@/lib/format";
+} from "@kiba/shared/lib/format";
 import { Activity, Play, Receipt, Sparkles, TrendingUp } from "lucide-react";
 import "./usage.css";
 

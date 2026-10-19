@@ -1,4 +1,4 @@
-import type { Agent } from "@/lib/api";
+import type { Agent } from "@kiba/shared/lib/api";
 
 /** Catálogo demo — visible cuando el backend no tiene agentes indexados (local sin Docker/on-chain). */
 export const DEMO_AGENTS: Agent[] = [

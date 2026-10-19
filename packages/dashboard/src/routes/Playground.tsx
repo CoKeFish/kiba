@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Agent, type X402Trace } from "@/lib/api";
-import { formatKibix, formatUsd, usdToKibix, KIBIX_LABEL } from "@/lib/format";
-import { chain } from "@/lib/chain";
-import { serviceToName, solToUsd } from "@/components/AgentManager";
+import { api, type Agent, type X402Trace } from "@kiba/shared/lib/api";
+import { formatKibix, formatUsd, usdToKibix, KIBIX_LABEL } from "@kiba/shared/lib/format";
+import { chain } from "@kiba/shared/lib/chain";
+import { serviceToName, solToUsd } from "@kiba/shared/lib/agents";
 import { DEMO_AGENTS } from "@/lib/demoAgents";
-import { mascotFor } from "@/lib/agentMascots";
+import { mascotFor } from "@kiba/shared/lib/agentMascots";
 import { Bot, Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";

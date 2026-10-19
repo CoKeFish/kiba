@@ -13,14 +13,9 @@ import Playground from "@/routes/Playground";
 import Usage from "@/routes/Usage";
 import Billing from "@/routes/Billing";
 import Settings from "@/routes/Settings";
-import PublisherOverview from "@/routes/publisher/Overview";
-import PublisherAgents from "@/routes/publisher/Agents";
-import PublisherAnalytics from "@/routes/publisher/Analytics";
-import PublisherPayouts from "@/routes/publisher/Payouts";
-import PublisherPricing from "@/routes/publisher/Pricing";
-import PublisherPublish from "@/routes/publisher/Publish";
-import { PublisherGate } from "@/components/PublisherGate";
-import { useAuth } from "@/lib/auth";
+import Wallet from "@/routes/Wallet";
+import { DEVELOPER_URL, safeNext } from "@kiba/shared/lib/sites";
+import { useAuth } from "@kiba/shared/lib/auth";
 
 function Protected({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -34,11 +29,22 @@ function Protected({ children }: { children: React.ReactNode }) {
 // Rutas públicas de auth: si el usuario ya tiene sesión válida (cookie), no le mostramos
 // el formulario otra vez — lo mandamos al app. Sin esto, entrar al dashboard desde el
 // landing (cuyos CTAs apuntan a /login y /signup) parecía "perder la sesión".
+// `?next=` permite volver a la web de desarrollador (misma sesión) tras el login.
 function GuestOnly({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) return <div className="p-10 text-sm text-[var(--color-fg-muted)]">Loading…</div>;
-  if (user) return <Navigate to="/app" replace />;
+  if (user) {
+    const next = safeNext(new URLSearchParams(location.search).get("next"));
+    if (next && !next.startsWith("/")) return <ExternalRedirect to={next} />;
+    return <Navigate to={next ?? "/app"} replace />;
+  }
   return <>{children}</>;
+}
+
+function ExternalRedirect({ to }: { to: string }) {
+  window.location.replace(to);
+  return null;
 }
 
 export default function App() {
@@ -64,22 +70,18 @@ export default function App() {
         <Route path="playground" element={<Playground />} />
         <Route path="credentials" element={<Credentials />} />
         <Route path="billing" element={<Billing />} />
+        <Route path="wallet" element={<Wallet />} />
         {/* /app/platform (Platform Revenue) retirada del dashboard de usuario final:
             mostraba la tesorería/comisión de Kiba — info interna, no una herramienta
             del usuario. Platform.tsx queda sin cablear por si vuelve como vista admin. */}
         <Route path="settings" element={<Settings />} />
 
-        {/* Publisher area — same account, gated by "Become a publisher" onboarding */}
-        <Route path="publisher" element={<PublisherGate><PublisherOverview /></PublisherGate>} />
-        <Route path="publisher/agents" element={<PublisherGate><PublisherAgents /></PublisherGate>} />
-        <Route path="publisher/analytics" element={<PublisherGate><PublisherAnalytics /></PublisherGate>} />
-        <Route path="publisher/payouts" element={<PublisherGate><PublisherPayouts /></PublisherGate>} />
-        <Route path="publisher/pricing" element={<PublisherGate><PublisherPricing /></PublisherGate>} />
-        <Route path="publisher/publish" element={<PublisherGate><PublisherPublish /></PublisherGate>} />
       </Route>
       {/* Enlaces externos legacy (p.ej. el "View all agents" del landing apunta a
           /agents): normalizamos el path plano a su equivalente bajo /app. */}
       <Route path="/agents" element={<Navigate to="/app/agents" replace />} />
+      {/* El área de publicador se mudó a la web de desarrollador. */}
+      <Route path="/app/publisher/*" element={<ExternalRedirect to={DEVELOPER_URL} />} />
       <Route path="/" element={<Navigate to="/app" replace />} />
       <Route path="*" element={<Navigate to="/app" replace />} />
     </Routes>

@@ -14,15 +14,21 @@ WORKDIR /app
 
 COPY package.json package-lock.json ./
 COPY packages/dashboard/package.json ./packages/dashboard/
+COPY packages/shared/package.json ./packages/shared/
 RUN npm install --workspace=@kiba/dashboard
 
+COPY packages/shared ./packages/shared
 COPY packages/dashboard ./packages/dashboard
 WORKDIR /app/packages/dashboard
 
 # Vite hornea VITE_* en build time: llegan como build args desde el compose.
 ARG VITE_WS_URL
+ARG VITE_APP_URL
+ARG VITE_DEVELOPER_URL
 ARG VITE_UMAMI_WEBSITE_ID
 ENV VITE_WS_URL=$VITE_WS_URL \
+    VITE_APP_URL=$VITE_APP_URL \
+    VITE_DEVELOPER_URL=$VITE_DEVELOPER_URL \
     VITE_UMAMI_WEBSITE_ID=$VITE_UMAMI_WEBSITE_ID
 
 RUN npm run build

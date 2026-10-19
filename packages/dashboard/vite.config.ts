@@ -9,6 +9,8 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
+      // Código común con la web de desarrollador (packages/shared), consumido como fuente.
+      "@kiba/shared": path.resolve(__dirname, "../shared/src"),
     },
   },
   server: {

@@ -282,7 +282,7 @@ app.post('/signup', async (req, res) => {
   if ('error' in result) return fail(400, result.error);
 
   const token = signJwt({ id: result.id, email: result.email });
-  res.cookie('session', token, { httpOnly: true, sameSite: 'lax', maxAge: 30 * 24 * 60 * 60 * 1000 });
+  setSessionCookie(res, token);
 
   if (json) {
     return res.json({
@@ -300,6 +300,24 @@ app.post('/signup', async (req, res) => {
   res.redirect(next_url);
 });
 
+// ─── Cookie de sesión ──────────────────────────────────────────
+// COOKIE_DOMAIN (p.ej. `.kiba.tools`) comparte la sesión entre la web de usuario
+// (app.kiba.tools) y la de desarrollador (developers.kiba.tools). Sin la variable, la
+// cookie es de host único, como antes. Al emitir/borrar también se limpia la de host
+// único que quedara de antes del cambio, para que el logout no deje una sesión viva.
+const COOKIE_DOMAIN = process.env.COOKIE_DOMAIN || undefined;
+const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+
+function setSessionCookie(res: Response, token: string) {
+  if (COOKIE_DOMAIN) res.clearCookie('session');
+  res.cookie('session', token, { httpOnly: true, sameSite: 'lax', maxAge: SESSION_MAX_AGE_MS, domain: COOKIE_DOMAIN });
+}
+
+function clearSessionCookie(res: Response) {
+  res.clearCookie('session');
+  if (COOKIE_DOMAIN) res.clearCookie('session', { domain: COOKIE_DOMAIN });
+}
+
 // ─── Login ─────────────────────────────────────────────────────
 
 app.get('/login', (req, res) => {
@@ -316,7 +334,7 @@ app.post('/login', async (req, res) => {
     return res.status(401).send(loginView('Email o contraseña incorrectos', next_url));
   }
   const token = signJwt({ id: user.id, email: user.email });
-  res.cookie('session', token, { httpOnly: true, sameSite: 'lax', maxAge: 30 * 24 * 60 * 60 * 1000 });
+  setSessionCookie(res, token);
 
   if (json) {
     return res.json({
@@ -335,12 +353,12 @@ app.post('/login', async (req, res) => {
 });
 
 app.get('/logout', (_req, res) => {
-  res.clearCookie('session');
+  clearSessionCookie(res);
   res.redirect('/');
 });
 
 app.post('/logout', (_req, res) => {
-  res.clearCookie('session');
+  clearSessionCookie(res);
   res.json({ ok: true });
 });
 

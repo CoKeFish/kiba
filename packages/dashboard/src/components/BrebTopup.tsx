@@ -10,10 +10,10 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
-import { api, type PaymentCharge } from "@/lib/api";
-import { Card, CardBody, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { formatKibix, formatUsd } from "@/lib/format";
+import { api, type PaymentCharge } from "@kiba/shared/lib/api";
+import { Card, CardBody, CardHeader, CardTitle, CardDescription } from "@kiba/shared/ui/card";
+import { Button } from "@kiba/shared/ui/button";
+import { formatKibix, formatUsd } from "@kiba/shared/lib/format";
 import {
   CheckCircle2,
   Copy,

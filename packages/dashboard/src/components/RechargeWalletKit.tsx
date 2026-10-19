@@ -8,9 +8,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CheckCircle2, ExternalLink, Send, Wallet } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { chain } from "@/lib/chain";
+import { Button } from "@kiba/shared/ui/button";
+import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@kiba/shared/ui/card";
+import { chain } from "@kiba/shared/lib/chain";
 
 // `@/lib/stellar-wallet` arrastra @stellar/stellar-sdk + el Wallets Kit (~900 kB). Se importa
 // dinámicamente al interactuar, para no inflar el bundle inicial del dashboard.

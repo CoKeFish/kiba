@@ -1,14 +1,14 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
-import { chain } from "@/lib/chain";
+import { api } from "@kiba/shared/lib/api";
+import { chain } from "@kiba/shared/lib/chain";
 import {
   formatUsd,
   formatKibixLabel,
   usdToKibix,
   shortSig,
-} from "@/lib/format";
+} from "@kiba/shared/lib/format";
 import {
   Check,
   Copy,

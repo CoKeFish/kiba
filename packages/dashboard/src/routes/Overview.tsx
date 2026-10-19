@@ -1,270 +1,173 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
-import { useAuth } from "@/lib/auth";
-import {
-  formatUsd,
-  lamportsToUsd,
-  formatKibix,
-  formatKibixLabel,
-  usdToKibix,
-  baseUnitsToKibix,
-  KIBIX_LABEL,
-  shortSig,
-  explorerUrl,
-} from "@/lib/format";
-import {
-  ArrowUpRight,
-  Receipt,
-  Wallet,
-  Activity,
-  Bot,
-  BookOpen,
-  MessageCircle,
-  Plus,
-} from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
-import { ConnectPanel } from "@/components/ConnectPanel";
-import "./overview.css";
+import { api } from "@kiba/shared/lib/api";
+import { useAuth } from "@kiba/shared/lib/auth";
+import { serviceToName } from "@kiba/shared/lib/agents";
+import { mascotFor } from "@kiba/shared/lib/agentMascots";
+import { baseUnitsToKibix, formatKibixLabel, formatUsd, lamportsToUsd, usdToKibix } from "@kiba/shared/lib/format";
+import { EmptyState, Page, Panel, Stat } from "@kiba/shared/ui/kit";
+import { useAdvanced } from "@/lib/advanced";
+import { useDateLocale } from "@kiba/shared/lib/dateLocale";
 
-const MASCOTS = {
-  purple: "/agents/morado.png",
-  square: "/agents/cuadrado.png",
-} as const;
-
-function OverviewSparks() {
-  return (
-    <svg className="overview-sparks" viewBox="0 0 22 18" fill="none" aria-hidden="true">
-      <path d="M11 10V3" stroke="var(--c-purple)" strokeWidth="2.5" strokeLinecap="round" />
-      <path d="M11 10L17 6" stroke="var(--c-purple)" strokeWidth="2.5" strokeLinecap="round" />
-      <path d="M11 10L15 16" stroke="var(--c-purple)" strokeWidth="2.5" strokeLinecap="round" />
-    </svg>
-  );
-}
+const WEEK_S = 7 * 24 * 60 * 60;
 
 function displayName(email?: string) {
-  if (!email) return "";
-  const local = email.split("@")[0] ?? "";
-  const first = local.split(/[._-]/)[0] ?? local;
-  if (!first) return "";
-  return first.charAt(0).toUpperCase() + first.slice(1);
+  const first = (email?.split("@")[0] ?? "").split(/[._-]/)[0] ?? "";
+  return first ? first.charAt(0).toUpperCase() + first.slice(1) : "";
 }
 
+/**
+ * Inicio de la web de usuario. Responde tres preguntas, en este orden:
+ * ¿mi asistente está conectado?, ¿cuánto saldo tengo?, ¿qué me ha entregado?
+ */
 export default function Overview() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const { advanced } = useAdvanced();
+  const locale = useDateLocale();
   const { data: balance } = useQuery({ queryKey: ["balance"], queryFn: api.balance });
-  const { data: txs = [] } = useQuery({
-    queryKey: ["transactions"],
-    queryFn: () => api.transactions(5),
-  });
+  const { data: connections = [] } = useQuery({ queryKey: ["oauth-connections"], queryFn: api.oauthConnections });
+  const { data: txs = [] } = useQuery({ queryKey: ["transactions", 100], queryFn: () => api.transactions(100) });
+  const { data: results = [] } = useQuery({ queryKey: ["results", 5], queryFn: () => api.results(5) });
 
-  const callTxs = txs.filter((t) => t.type === "call");
-  const totalSpend = callTxs.reduce((acc, t) => acc + lamportsToUsd(t.amount_lamports), 0);
+  // Conectado = autorizó un asistente por OAuth o ya llegó alguna llamada por MCP.
+  const connected = connections.length > 0 || txs.some((tx) => tx.channel === "mcp");
+  const clients = [...new Set(connections.map((c) => c.client_name))].join(", ");
+  const now = Date.now() / 1000;
+  const weekSpend = txs
+    .filter((tx) => tx.type === "call" && now - tx.created_at < WEEK_S)
+    .reduce((acc, tx) => acc + lamportsToUsd(tx.amount_lamports), 0);
   const name = displayName(user?.email) || t("overview.default_name");
+  const ago = (s: number) => formatDistanceToNow(new Date(s * 1000), { addSuffix: true, locale });
 
   return (
-    <div className="overview-page">
-      <header className="overview-head">
-        <div className="overview-title-wrap">
-          <OverviewSparks />
-          <h1 className="overview-title">{t("overview.title")}</h1>
-        </div>
-        <p className="overview-subtitle">{t("overview.subtitle")}</p>
-      </header>
-
-      <section className="overview-welcome">
-        <div className="overview-welcome__dots" aria-hidden="true" />
-        <div className="overview-welcome__copy">
-          <p className="overview-welcome__greeting">{t("overview.welcome_greeting", { name })}</p>
-          <p className="overview-welcome__tagline">{t("overview.welcome_tagline")}</p>
-          <Link to="/app/agents" className="overview-explore-btn">
-            <Bot size={17} strokeWidth={2.25} />
-            {t("overview.explore_agents")}
-          </Link>
+    <Page>
+      <section className="k-hero">
+        <div>
+          <h1 className="k-hero__title">
+            {connected ? t("home.ready_title", { name }) : t("home.connect_title")}
+          </h1>
+          <p className="k-hero__text">
+            {connected
+              ? clients
+                ? t("home.ready_text_clients", { clients })
+                : t("home.ready_text")
+              : t("home.connect_text")}
+          </p>
+          <div className="k-hero__actions">
+            {connected ? (
+              <>
+                <Link to="/app/agents" className="k-btn k-btn--primary">{t("home.see_services")}</Link>
+                <Link to="/app/results" className="k-btn k-btn--secondary">{t("home.see_results")}</Link>
+              </>
+            ) : (
+              <>
+                <Link to="/app/connect" className="k-btn k-btn--primary k-btn--lg">{t("home.connect_cta")}</Link>
+                <Link to="/app/agents" className="k-btn k-btn--secondary k-btn--lg">{t("home.see_services")}</Link>
+              </>
+            )}
+          </div>
         </div>
         <img
-          src={MASCOTS.purple}
+          src={connected ? "/agents/morado.png" : "/agents/estrella.png"}
           alt=""
           aria-hidden
-          className="overview-welcome__mascot"
+          className="k-hero__mascot"
         />
       </section>
 
-      <ConnectPanel compact />
-
-      <div className="overview-kpis">
-        <article className="overview-kpi">
-          <div className="overview-kpi__row">
-            <div>
-              <p className="overview-kpi__label">{t("overview.kpi_balance_label")}</p>
-              <p className="overview-kpi__value">
-                {balance ? formatKibixLabel(usdToKibix(balance.balance_usd)) : "—"}
-              </p>
-              <p className="overview-kpi__hint">
-                {balance
-                  ? t("overview.kpi_balance_hint", {
-                      usd: formatUsd(balance.balance_usd),
-                      label: KIBIX_LABEL,
-                    })
-                  : t("overview.kpi_balance_hint_empty", { label: KIBIX_LABEL })}
-              </p>
-            </div>
-            <div
-              className="overview-kpi__icon"
-              style={{
-                background: "color-mix(in srgb, var(--color-primary) 16%, transparent)",
-                color: "var(--color-primary)",
-              }}
-            >
-              <Wallet size={22} strokeWidth={2} />
-            </div>
-          </div>
-        </article>
-
-        <article className="overview-kpi">
-          <div className="overview-kpi__row">
-            <div>
-              <p className="overview-kpi__label">{t("overview.kpi_calls_label")}</p>
-              <p className="overview-kpi__value">{callTxs.length}</p>
-              <p className="overview-kpi__hint">
-                {callTxs.length > 0
-                  ? t("overview.kpi_calls_hint_active")
-                  : t("overview.kpi_calls_hint_empty")}
-              </p>
-            </div>
-            <div
-              className="overview-kpi__icon"
-              style={{
-                background: "color-mix(in srgb, var(--c-purple) 14%, transparent)",
-                color: "var(--c-purple)",
-              }}
-            >
-              <Activity size={22} strokeWidth={2} />
-            </div>
-          </div>
-        </article>
-
-        <article className="overview-kpi">
-          <div className="overview-kpi__row">
-            <div>
-              <p className="overview-kpi__label">{t("overview.kpi_spend_label")}</p>
-              <p className="overview-kpi__value">{formatKibixLabel(usdToKibix(totalSpend))}</p>
-              <p className="overview-kpi__hint">
-                {t("overview.kpi_spend_hint", { usd: formatUsd(totalSpend, 4) })}
-              </p>
-            </div>
-            <div
-              className="overview-kpi__icon"
-              style={{
-                background: "color-mix(in srgb, var(--color-success) 14%, transparent)",
-                color: "var(--color-success)",
-              }}
-            >
-              <Receipt size={22} strokeWidth={2} />
-            </div>
-          </div>
-        </article>
+      <div className="k-grid k-grid--2">
+        <Stat
+          label={t("home.balance")}
+          value={balance ? formatKibixLabel(usdToKibix(balance.balance_usd)) : "—"}
+          hint={
+            <>
+              {balance && `≈ ${formatUsd(balance.balance_usd)} · `}
+              <Link to="/app/billing" className="k-link">{t("home.top_up")}</Link>
+            </>
+          }
+        />
+        <Stat
+          label={t("home.week_spend")}
+          value={formatKibixLabel(usdToKibix(weekSpend))}
+          hint={`≈ ${formatUsd(weekSpend, 4)}`}
+        />
       </div>
 
-      <section className="overview-tx-card">
-        <div className="overview-tx-head">
-          <div>
-            <h2 className="overview-tx-title">{t("overview.tx_title")}</h2>
-            <p className="overview-tx-desc">{t("overview.tx_desc")}</p>
-          </div>
-          <Link to="/app/transactions" className="overview-tx-link">
-            {t("overview.tx_view_all")} <ArrowUpRight size={14} />
-          </Link>
-        </div>
-        <div className="overview-tx-body">
-          {txs.length === 0 ? (
-            <p
-              className="text-sm text-center py-8"
-              style={{ color: "var(--color-fg-muted)", fontFamily: "var(--font-sans)" }}
-            >
-              {t("overview.tx_empty")}
-            </p>
-          ) : (
-            <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-              {txs.map((tx) => {
-                const kibix = formatKibix(baseUnitsToKibix(tx.amount_lamports));
-                const usd = formatUsd(lamportsToUsd(tx.amount_lamports));
-                const isTopup = tx.type === "topup";
+      <Panel
+        title={t("home.results_title")}
+        description={t("home.results_desc")}
+        action={results.length > 0 && <Link to="/app/results" className="k-link">{t("home.see_all")}</Link>}
+        flush
+      >
+        {results.length === 0 ? (
+          <EmptyState mascot="/agents/cuadrado.png" title={t("home.results_empty_title")} text={t("home.results_empty_text")} />
+        ) : (
+          <ul className="k-list">
+            {results.map((r) => (
+              <li key={r.resultId}>
+                <Link to={`/app/results/${r.resultId}`} className="k-row">
+                  <img src={mascotFor(r.service)} alt="" aria-hidden width={32} height={32} style={{ objectFit: "contain" }} />
+                  <div className="k-row__main">
+                    <p className="k-row__title">{serviceToName(r.service)}</p>
+                    <p className="k-row__meta">{ago(r.createdAt)}</p>
+                  </div>
+                  <span
+                    className={`k-badge ${r.status === "done" ? "k-badge--ok" : r.status === "error" ? "k-badge--err" : "k-badge--warn"}`}
+                  >
+                    {t(`home.status_${r.status}`)}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
 
-                return (
-                  <li key={tx.id} className="overview-tx-row">
-                    <div className="overview-tx-left">
-                      {isTopup && (
-                        <span className="overview-tx-plus">
-                          <Plus size={16} strokeWidth={2.5} />
-                        </span>
-                      )}
-                      <span className="overview-tx-badge">
-                        {isTopup ? t("overview.tx_badge_topup") : tx.type}
-                      </span>
-                      <div className="overview-tx-meta">
-                        <p className="overview-tx-service">{tx.service || "—"}</p>
-                        <p className="overview-tx-time">
-                          {formatDistanceToNow(new Date(tx.created_at * 1000), { addSuffix: true })}
-                          {tx.tx_signature && (
-                            <>
-                              {" · "}
-                              <a
-                                href={explorerUrl(tx.tx_signature)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="hover:underline"
-                                style={{ color: "inherit" }}
-                              >
-                                {shortSig(tx.tx_signature)}
-                              </a>
-                            </>
-                          )}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="overview-tx-amount">
-                      <div>
-                        {isTopup ? "+" : "-"}
-                        {kibix} {KIBIX_LABEL}
-                      </div>
-                      <div className="overview-tx-amount-sub">= {usd}</div>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-      </section>
-
-      <section className="overview-help">
-        <img src={MASCOTS.square} alt="" aria-hidden className="overview-help__mascot" />
-        <div className="overview-help__center">
-          <div>
-            <p className="overview-help__title">{t("overview.help_title")}</p>
-            <p className="overview-help__text">{t("overview.help_text")}</p>
-          </div>
-          <div className="overview-help__actions">
-            <a
-              href="https://github.com/CoKeFish/kiba/tree/main/docs"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="overview-help-btn"
-            >
-              <BookOpen size={16} />
-              {t("overview.help_view_docs")}
-            </a>
-            <a href="mailto:support@kiba.dev" className="overview-help-btn">
-              <MessageCircle size={16} />
-              {t("overview.help_contact")}
-            </a>
-          </div>
-        </div>
-        <img src={MASCOTS.purple} alt="" aria-hidden className="overview-help__mascot" />
-      </section>
-    </div>
+      <Panel
+        title={t("home.activity_title")}
+        action={
+          txs.length > 0 && (
+            <Link to={advanced ? "/app/transactions" : "/app/billing"} className="k-link">
+              {t("home.see_all")}
+            </Link>
+          )
+        }
+        flush
+      >
+        {txs.length === 0 ? (
+          <EmptyState title={t("home.activity_empty_title")} text={t("home.activity_empty_text")} />
+        ) : (
+          <ul className="k-list">
+            {txs.slice(0, 5).map((tx) => {
+              const isCredit = tx.type !== "call";
+              return (
+                <li key={tx.id} className="k-row">
+                  <div className="k-row__main">
+                    <p className="k-row__title">
+                      {tx.type === "topup"
+                        ? t("home.tx_topup")
+                        : tx.type === "refund"
+                          ? t("home.tx_refund", { service: serviceToName(tx.service ?? "") })
+                          : serviceToName(tx.service ?? "—")}
+                    </p>
+                    <p className="k-row__meta">{ago(tx.created_at)}</p>
+                  </div>
+                  <div className="k-row__end">
+                    <p className={`k-row__title${isCredit ? " k-pos" : ""}`}>
+                      {isCredit ? "+" : "−"}
+                      {formatKibixLabel(baseUnitsToKibix(tx.amount_lamports))}
+                    </p>
+                    <p className="k-row__meta">≈ {formatUsd(lamportsToUsd(tx.amount_lamports), 4)}</p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Panel>
+    </Page>
   );
 }

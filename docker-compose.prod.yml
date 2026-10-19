@@ -92,7 +92,9 @@ services:
       - PUBLIC_URL=https://api.kiba.tools
       - PUBLIC_DASHBOARD_URL=https://app.kiba.tools
       - BACKEND_URL=http://backend:4000
-      - CORS_ORIGINS=https://app.kiba.tools,https://kiba.tools
+      - CORS_ORIGINS=https://app.kiba.tools,https://developers.kiba.tools,https://kiba.tools
+      # Sesión compartida entre app.kiba.tools y developers.kiba.tools.
+      - COOKIE_DOMAIN=.kiba.tools
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:8000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
@@ -582,8 +584,30 @@ services:
         VITE_WS_URL: wss://data.kiba.tools/ws
         # Id del sitio "app.kiba.tools" en Umami (métricas internas); sin él no hay tracker.
         VITE_UMAMI_WEBSITE_ID: 68c60caf-8a7c-455f-9569-ee54313a44a4
+        VITE_APP_URL: https://app.kiba.tools
+        VITE_DEVELOPER_URL: https://developers.kiba.tools
     healthcheck:
       # 127.0.0.1, no localhost: en alpine resuelve primero a ::1 y nginx escucha solo IPv4
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 15s
+    depends_on:
+      - gateway
+      - backend
+
+  # Web de desarrollador (publicar servicios, precios, cobros). Misma sesión que el
+  # dashboard (gateway con COOKIE_DOMAIN=.kiba.tools). Dominio en Coolify:
+  # developers → https://developers.kiba.tools:80 (requiere el registro DNS antes).
+  developer:
+    build:
+      context: .
+      dockerfile: packages/developer/Dockerfile.coolify
+      args:
+        VITE_APP_URL: https://app.kiba.tools
+        VITE_DEVELOPER_URL: https://developers.kiba.tools
+    healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
       interval: 30s
       timeout: 10s

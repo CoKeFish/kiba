@@ -1,11 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { api, type CallResult } from "@/lib/api";
-import { Card, CardBody, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
-import { formatKibix, baseUnitsToKibix, KIBIX_LABEL } from "@/lib/format";
+import { api, type CallResult } from "@kiba/shared/lib/api";
+import { Card, CardBody, CardHeader, CardTitle, CardDescription } from "@kiba/shared/ui/card";
+import { Badge } from "@kiba/shared/ui/badge";
+import { Table, Tbody, Td, Th, Thead, Tr } from "@kiba/shared/ui/table";
+import { formatKibix, baseUnitsToKibix, KIBIX_LABEL } from "@kiba/shared/lib/format";
 import { format } from "date-fns";
 
 export function statusTone(status: CallResult["status"]) {

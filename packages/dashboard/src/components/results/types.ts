@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { CallResult } from "@/lib/api";
+import type { CallResult } from "@kiba/shared/lib/api";
 
 /** Una URL encontrada en la respuesta del servicio, con la clave donde apareció. */
 export type FoundUrl = { key: string; url: string };

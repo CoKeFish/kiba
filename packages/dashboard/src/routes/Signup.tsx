@@ -1,14 +1,15 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
-import { useAuth } from "@/lib/auth";
-import { AuthShell } from "@/components/auth/AuthShell";
+import { useAuth } from "@kiba/shared/lib/auth";
+import { AuthShell } from "@kiba/shared/components/auth/AuthShell";
 
-import { TitleSparks } from "@/components/auth/TitleSparks";
+import { TitleSparks } from "@kiba/shared/components/auth/TitleSparks";
 
 export default function Signup() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { t } = useTranslation();
   const { signup } = useAuth();
   const [email, setEmail] = useState("");
@@ -27,7 +28,7 @@ export default function Signup() {
     setError(null);
     try {
       await signup(email, password);
-      navigate("/app");
+      if (!new URLSearchParams(location.search).has("next")) navigate("/app");
     } catch (err: any) {
       setError(err.message || t("auth.signup.failed"));
     } finally {
@@ -39,7 +40,7 @@ export default function Signup() {
     <AuthShell
       headerPrompt={t("auth.signup.header_prompt")}
       headerLinkLabel={t("auth.signup.header_link")}
-      headerLinkTo="/login"
+      headerLinkTo={`/login${location.search}`}
       mascot="triangle"
     >
       <div className="auth-card">

@@ -18,11 +18,11 @@ import {
   ShieldCheck,
   Wallet,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { api, type PreparedTx, type SpendStatus } from "@/lib/api";
-import { chain } from "@/lib/chain";
+import { Button } from "@kiba/shared/ui/button";
+import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@kiba/shared/ui/card";
+import { Badge } from "@kiba/shared/ui/badge";
+import { api, type PreparedTx, type SpendStatus } from "@kiba/shared/lib/api";
+import { chain } from "@kiba/shared/lib/chain";
 
 export interface PayWalletSigner {
   kind: "privy" | "external";

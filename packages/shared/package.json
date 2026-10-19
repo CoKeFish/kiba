@@ -1,0 +1,7 @@
+{
+  "name": "@kiba/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Diseño, componentes, cliente API, sesión e i18n comunes a la web de usuario (dashboard) y la de desarrollador. Se consume como código fuente vía el alias @kiba/shared de Vite; las dependencias (react, i18next, lucide-react…) las aporta cada app."
+}

@@ -53,17 +53,47 @@ services:
       dockerfile: packages/dashboard/Dockerfile
     container_name: kiba-dashboard
     volumes:
-      - ./packages/dashboard/src:/app/src
-      - ./packages/dashboard/public:/app/public
-      - ./packages/dashboard/index.html:/app/index.html
-      - ./packages/dashboard/vite.config.ts:/app/vite.config.ts
+      - ./packages/dashboard/src:/app/packages/dashboard/src
+      - ./packages/dashboard/public:/app/packages/dashboard/public
+      - ./packages/dashboard/index.html:/app/packages/dashboard/index.html
+      - ./packages/dashboard/vite.config.ts:/app/packages/dashboard/vite.config.ts
+      - ./packages/shared/src:/app/packages/shared/src
     ports:
       - "3020:5173"
     environment:
       - NODE_ENV=development
       - VITE_GATEWAY_URL=http://gateway:8000
       - VITE_BACKEND_URL=http://backend:4000
+      - VITE_APP_URL=http://localhost:3020
+      - VITE_DEVELOPER_URL=http://localhost:3021
       # Cadena para la UI (etiquetas, explorer, tasa). Se deriva de CHAIN.
+      - VITE_CHAIN=${CHAIN:-stellar}
+      - VITE_USDC_USD_RATE=${USDC_USD_RATE:-1.0}
+    depends_on:
+      - gateway
+      - backend
+
+  # Web de desarrollador. En local comparte la cookie de sesión con el dashboard
+  # (las cookies de localhost no distinguen puerto).
+  developer:
+    build:
+      context: .
+      dockerfile: packages/developer/Dockerfile
+    container_name: kiba-developer
+    volumes:
+      - ./packages/developer/src:/app/packages/developer/src
+      - ./packages/developer/public:/app/packages/developer/public
+      - ./packages/developer/index.html:/app/packages/developer/index.html
+      - ./packages/developer/vite.config.ts:/app/packages/developer/vite.config.ts
+      - ./packages/shared/src:/app/packages/shared/src
+    ports:
+      - "3021:5174"
+    environment:
+      - NODE_ENV=development
+      - VITE_GATEWAY_URL=http://gateway:8000
+      - VITE_BACKEND_URL=http://backend:4000
+      - VITE_APP_URL=http://localhost:3020
+      - VITE_DEVELOPER_URL=http://localhost:3021
       - VITE_CHAIN=${CHAIN:-stellar}
       - VITE_USDC_USD_RATE=${USDC_USD_RATE:-1.0}
     depends_on:

@@ -2,9 +2,9 @@ import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { Eye, EyeOff, Lock, Mail } from "lucide-react";
-import { useAuth } from "@/lib/auth";
-import { AuthShell } from "@/components/auth/AuthShell";
-import { TitleSparks } from "@/components/auth/TitleSparks";
+import { useAuth } from "@kiba/shared/lib/auth";
+import { AuthShell } from "@kiba/shared/components/auth/AuthShell";
+import { TitleSparks } from "@kiba/shared/components/auth/TitleSparks";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -24,7 +24,11 @@ export default function Login() {
     setError(null);
     try {
       await login(email, password);
-      navigate(from?.startsWith("/app") ? from : "/app");
+      // Con ?next= (p.ej. viene de la web de desarrollador) redirige GuestOnly al
+      // actualizarse la sesión; si no, volvemos a la página pedida.
+      if (!new URLSearchParams(location.search).has("next")) {
+        navigate(from?.startsWith("/app") ? from : "/app");
+      }
     } catch (err: any) {
       setError(err.message || t("auth.login.failed"));
     } finally {
@@ -36,7 +40,7 @@ export default function Login() {
     <AuthShell
       headerPrompt={t("auth.login.header_prompt")}
       headerLinkLabel={t("auth.login.header_link")}
-      headerLinkTo="/signup"
+      headerLinkTo={`/signup${location.search}`}
       headerLinkAccent
       mascot="heart"
     >

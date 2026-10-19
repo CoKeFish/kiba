@@ -9,6 +9,10 @@ interface ImportMetaEnv {
   readonly VITE_MCP_URL?: string;
   /** Id del sitio en Umami (métricas internas). Vacío en dev = sin tracker. */
   readonly VITE_UMAMI_WEBSITE_ID?: string;
+  /** URL pública de la web de usuario (login, saldo). */
+  readonly VITE_APP_URL?: string;
+  /** URL pública de la web de desarrollador. */
+  readonly VITE_DEVELOPER_URL?: string;
 }
 
 interface ImportMeta {

@@ -9,7 +9,7 @@
 import { Asset, BASE_FEE, Horizon, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { Networks, StellarWalletsKit } from "@creit.tech/stellar-wallets-kit";
 import { defaultModules } from "@creit.tech/stellar-wallets-kit/modules/utils";
-import { chain } from "./chain";
+import { chain } from "@kiba/shared/lib/chain";
 
 let initialized = false;
 

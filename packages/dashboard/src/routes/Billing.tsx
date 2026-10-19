@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { api } from "@kiba/shared/lib/api";
 import {
   formatUsd,
   lamportsToUsd,
@@ -13,7 +13,7 @@ import {
   KIBIX_LABEL,
   shortSig,
   explorerUrl,
-} from "@/lib/format";
+} from "@kiba/shared/lib/format";
 import { format } from "date-fns";
 import {
   AlertCircle,
@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { BrebTopup } from "@/components/BrebTopup";
 import { RechargeWalletKit } from "@/components/RechargeWalletKit";
-import { useAuth } from "@/lib/auth";
+import { useAuth } from "@kiba/shared/lib/auth";
 
 // La wallet de pagos trae el SDK de Privy (pesado): se carga solo al abrir Facturación.
 const PayWallet = lazy(() => import("@/components/paywallet/PayWallet"));

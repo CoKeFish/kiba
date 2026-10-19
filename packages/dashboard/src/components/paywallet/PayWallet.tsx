@@ -17,7 +17,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PrivyProvider, useLogin, usePrivy, useLogout } from "@privy-io/react-auth";
 import { useCreateWallet, useSignRawHash } from "@privy-io/react-auth/extended-chains";
-import { api, type PreparedTx, type SpendStatus } from "@/lib/api";
+import { api, type PreparedTx, type SpendStatus } from "@kiba/shared/lib/api";
 import { PayWalletBody, type PayWalletSigner } from "./PayWalletBody";
 
 type SubmitBody = { hash: string; signature: string } | { xdr: string };

@@ -43,6 +43,8 @@ jobs:
               - 'packages/sdk/**'
               - 'packages/landing/**'
               - 'packages/dashboard/**'
+              - 'packages/developer/**'
+              - 'packages/shared/**'
               - 'packages/docs/**'
               - 'package-lock.json'
               - 'docker-compose.prod.yml'

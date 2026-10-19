@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
-import { api } from "@/lib/api";
-import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { api } from "@kiba/shared/lib/api";
+import { Card, CardBody, CardHeader, CardTitle } from "@kiba/shared/ui/card";
+import { Badge } from "@kiba/shared/ui/badge";
 import { ResultPreview, latestState } from "@/components/results/ResultPreview";
 import { field } from "@/components/results/content";
-import { formatKibix, baseUnitsToKibix, KIBIX_LABEL } from "@/lib/format";
+import { formatKibix, baseUnitsToKibix, KIBIX_LABEL } from "@kiba/shared/lib/format";
 import { format } from "date-fns";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { statusTone } from "@/routes/Results";

@@ -1,4 +1,4 @@
-import type { CallResult } from "@/lib/api";
+import type { CallResult } from "@kiba/shared/lib/api";
 import { collectUrls } from "./content";
 import { resolveView } from "./registry";
 

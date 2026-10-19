@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { api } from "@kiba/shared/lib/api";
 import { format } from "date-fns";
-import { chain } from "@/lib/chain";
+import { chain } from "@kiba/shared/lib/chain";
 import {
   Bell,
   Check,

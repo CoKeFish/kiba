@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Agent, type AgentSearchHit } from "@/lib/api";
-import { formatUsd } from "@/lib/format";
-import { chain } from "@/lib/chain";
-import { serviceToName, solToUsd } from "@/components/AgentManager";
+import { api, type Agent, type AgentSearchHit } from "@kiba/shared/lib/api";
+import { formatUsd } from "@kiba/shared/lib/format";
+import { chain } from "@kiba/shared/lib/chain";
+import { serviceToName, solToUsd } from "@kiba/shared/lib/agents";
 import { ArrowRight, BookOpen, Search } from "lucide-react";
 import { DEMO_AGENTS, DEMO_AGENT_TAGS } from "@/lib/demoAgents";
-import { mascotFor } from "@/lib/agentMascots";
+import { mascotFor } from "@kiba/shared/lib/agentMascots";
 import { useTranslation } from "react-i18next";
 import "./agents.css";
 
