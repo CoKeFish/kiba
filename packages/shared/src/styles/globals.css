@@ -648,8 +648,17 @@ a.k-row:hover { background: var(--color-bg-sunken); }
 .k-row__end { text-align: right; font-variant-numeric: tabular-nums; flex-shrink: 0; }
 @media (max-width: 640px) { .k-row { padding: 12px 18px; } }
 
-/* Tabla */
-.k-table-wrap { overflow-x: auto; }
+/* Tabla: caja con contorno de tinta (pegatina), cabecera teñida con el color de la sección */
+.k-table-wrap {
+  overflow-x: auto;
+  border: var(--sticker-border);
+  border-radius: 16px;
+  box-shadow: var(--sticker-shadow-sm);
+  background: var(--color-bg-card);
+}
+/* En paneles a sangre la caja no toca los bordes del panel */
+.k-panel__body--flush > .k-table-wrap { margin: 6px 20px 18px; }
+.k-table thead th { background: var(--tone-soft); }
 .k-table { width: 100%; border-collapse: collapse; font-size: 16px; }
 .k-table th {
   text-align: left;
@@ -658,8 +667,9 @@ a.k-row:hover { background: var(--color-bg-sunken); }
   font-size: 15px;
   color: var(--color-fg-subtle);
   padding: 10px 24px;
-  border-bottom: 1.5px solid var(--color-border-strong);
+  border-bottom: 2px solid var(--c-ink);
   white-space: nowrap;
+  color: var(--c-ink);
 }
 .k-table td { padding: 14px 24px; border-bottom: 1px solid var(--color-border); vertical-align: middle; }
 .k-table tr:last-child td { border-bottom: none; }

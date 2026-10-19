@@ -276,8 +276,12 @@ C["morado"] = dict(
 
 if __name__ == "__main__":
     out = sys.argv[1]
-    if len(sys.argv) > 2:
-        AUTO.update(json.load(open(sys.argv[2], encoding="utf-8")))
+    heads = "--cabezas" in sys.argv
+    args = [x for x in sys.argv[2:] if not x.startswith("--")]
+    if args:
+        AUTO.update(json.load(open(args[0], encoding="utf-8")))
     for name, c in C.items():
+        if heads:
+            c = dict(c, back=[], front=[], auto_limbs=False)
         open(f"{out}/{name}.svg", "w", encoding="utf-8").write(svg(c, name))
     print("ok", list(C))

@@ -1,7 +1,7 @@
-# Mascotas de Kiba en vector (SVG)
+# Mascotas de Kiba en vector (SVG): cabezas
 
-Las seis mascotas redibujadas en SVG limpio, nítidas a cualquier tamaño (web, vídeo,
-impresión). Mismo lienzo y proporciones que los PNG de `packages/dashboard/public/agents/`.
+Cuerpo y cara de las seis mascotas, redibujados en SVG limpio (1–2 KB cada uno),
+nítidos a cualquier tamaño. El lienzo está recortado al contenido para usarlas como icono.
 
 | Archivo | Personaje | Color |
 | --- | --- | --- |
@@ -12,30 +12,19 @@ impresión). Mismo lienzo y proporciones que los PNG de `packages/dashboard/publ
 | `cuadrado.svg` | Cuadrado | `#dc4242` |
 | `morado.svg` | Morado | `#7b54c5` |
 
-Tinta de todos los contornos y caras: `#1b1416`.
+Tinta de contornos y caras: `#1b1416`. El color va desplazado unos píxeles respecto al
+contorno, como un registro de serigrafía.
 
-## Estilo
+Solo cabezas: los brazos y piernas no se vectorizaron (los intentos automáticos y a mano no
+dieron un resultado usable). Para la mascota completa siguen los PNG de
+`packages/dashboard/public/agents/`.
 
-- Cuerpo: forma limpia con contorno de tinta y esquinas redondeadas. El color va
-  desplazado unos píxeles respecto al contorno, como un registro de serigrafía.
-- Brazos y piernas: tubos con contorno uniforme e interior **blanco** (se ven bien sobre
-  cualquier fondo, a diferencia de los PNG, donde el interior es transparente).
-- Caras: trazos de grosor fijo con puntas redondeadas.
+## Cómo se editan
 
-## Cómo se hicieron y cómo se editan
-
-- **Cuerpos y caras** están dibujados a mano como geometría en `generar.py` (contorno,
-  color, ojos, boca…).
-- **Brazos, manos, piernas y pies** salen de la silueta exacta de los PNG originales con
-  `extremidades.py`: se toma la forma de cada extremidad, se lleva a la línea media del
-  trazo y se suaviza con curvas. Así conservan la pose real sin el borde de crayón. El
-  resultado queda en `extremidades.json`; `generar.py` lo usa al montar cada SVG.
-
-Para regenerar (Python 3.12 con `numpy pillow scipy scikit-image resvg-py`):
+Se generan desde `generar.py`, donde cada personaje es geometría simple (contorno, color,
+ojos, boca). Para cambiar un color, un grosor o una expresión se edita ahí y se regeneran
+(Python 3 con `resvg-py`, `numpy` y `pillow` para el recorte):
 
 ```sh
-python extremidades.py packages/dashboard/public/agents extremidades.json estrella,corazon,circulo,triangulo,cuadrado,morado
-python generar.py . extremidades.json
+python generar.py . --cabezas
 ```
-
-Pendiente: las variantes `*-peek` (asomadas) y `morado-sentado` aún no están redibujadas.
