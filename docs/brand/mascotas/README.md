@@ -1,35 +1,35 @@
 # Mascotas de Kiba en vector (SVG)
 
-Versiones vectoriales de las mascotas de `packages/dashboard/public/agents/*.png`, para
-usarlas a cualquier tamaño (web, vídeo, impresión). Mismo nombre que el PNG de origen.
+Las seis mascotas redibujadas en SVG limpio, nítidas a cualquier tamaño (web, vídeo,
+impresión). Mismo lienzo y proporciones que los PNG de `packages/dashboard/public/agents/`.
 
-| Personaje | Archivos |
-| --- | --- |
-| Estrella (azul) | `estrella.svg`, `star.svg` |
-| Corazón (rosa) | `corazon.svg`, `heart.svg`, `heart-peek.svg` |
-| Círculo (verde) | `circulo.svg`, `circulo-peek.svg` |
-| Triángulo (amarillo) | `triangulo.svg`, `triangle.svg` |
-| Cuadrado (rojo) | `cuadrado.svg`, `cuadrado-peek.svg` |
-| Morado | `morado.svg`, `morado-sentado.svg`, `blob.svg` |
+| Archivo | Personaje | Color |
+| --- | --- | --- |
+| `estrella.svg` | Estrella | `#54aec5` |
+| `corazon.svg` | Corazón | `#e695d4` |
+| `circulo.svg` | Círculo | `#54c557` |
+| `triangulo.svg` | Triángulo | `#e9ea76` |
+| `cuadrado.svg` | Cuadrado | `#dc4242` |
+| `morado.svg` | Morado | `#7b54c5` |
 
-`square.png` no se vectorizó: no tiene transparencia (fondo negro).
+Tinta de todos los contornos y caras: `#1b1416`.
 
-## Cómo se hicieron
+## Estilo
 
-Trazado automático, no redibujado a mano:
+- Cuerpo: forma limpia con contorno de tinta y esquinas redondeadas. El color va
+  desplazado unos píxeles respecto al contorno, como un registro de serigrafía.
+- Brazos y piernas: tubos con contorno uniforme e interior **blanco** (se ven bien sobre
+  cualquier fondo, a diferencia de los PNG, donde el interior es transparente).
+- Caras: trazos de grosor fijo con puntas redondeadas.
 
-1. Cada PNG se lleva a 420 px de alto y se reduce a su paleta exacta (tinta, relleno y,
-   si lo tiene, blanco), sin antialiasing.
-2. Se traza a color con [vtracer](https://github.com/visioncortex/vtracer) a 3× de resolución.
-3. Se optimiza con `svgo --multipass --precision 1`.
+## Cómo se editan
 
-La silueta coincide con el PNG entre el 97 y el 99 %. Como los PNG, el interior de brazos
-y piernas es transparente (toma el color del fondo).
-
-Para regenerarlas (Python 3.12 con `vtracer resvg-py numpy pillow`; en Windows, vtracer
-falla, usar Linux/Docker):
+No se tocan los SVG a mano: se generan desde `generar.py`, donde cada personaje es
+geometría simple (contorno, extremidades, cara). Para cambiar un color, un grosor o una
+expresión, se edita ahí y se regenera:
 
 ```sh
-python -I vectorize.py packages/dashboard/public/agents salida/
-npx svgo@3.3.2 --multipass --precision 1 -f salida -o docs/brand/mascotas
+python generar.py docs/brand/mascotas
 ```
+
+Pendiente: las variantes `*-peek` (asomadas) y `morado-sentado` aún no están redibujadas.
