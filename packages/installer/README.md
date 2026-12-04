@@ -82,7 +82,8 @@ npm run dev
 # 4. Production bundle (produces .exe + .msi installer in src-tauri/target/release/bundle/)
 npm run build
 
-# Rust tests (need the extension in src-tauri/resources/: run `npm run mcpb` once)
+# Rust tests (need the extension in src-tauri/resources/: run `npm run mcpb` once).
+# CI runs them after the build, and a failing test stops the release.
 cd src-tauri && cargo test
 ```
 
@@ -117,7 +118,8 @@ real logo, drop your own 1024×1024 PNG over `app-icon.png` and re-run
    - Windows, classic version (`%LOCALAPPDATA%\AnthropicClaude`): opens the
      file with the app associated to `.mcpb`. Not tested yet.
    - macOS: `open -a Claude <file>`. Not tested yet.
-   - Linux: there is no Claude Desktop for Linux.
+   - Linux: Claude Desktop has a beta for Linux, but the installer doesn't
+     support it yet (where it keeps its data hasn't been checked).
 3. The result says that one step is left: clicking **Install** in Claude
    Desktop.
 

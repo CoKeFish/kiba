@@ -42,7 +42,7 @@ export type DemoStrings = {
 const DEFAULT_DEMO_STRINGS: DemoStrings = {
   steps: ["Download", "Install", "Ask", "Pay", "Answer"],
   captions: [
-    "Download the 1.1 MB installer — no terminal, no config files.",
+    "Download the 4 MB installer — no terminal, no config files.",
     "It detects Claude Desktop, Cursor & Claude Code and wires up MCP for you.",
     "Ask your assistant anything — it finds the right specialized service on its own.",
     "Payment clears over x402 and settles on-chain with an atomic 95/5 split.",
@@ -169,7 +169,7 @@ function SceneDownload() {
             kiba-installer.exe
           </div>
           <div style={{ fontFamily: "var(--font-mono)", fontSize: 12, color: "var(--fg-3)" }}>
-            1.1 MB · Windows
+            4 MB · Windows
           </div>
         </div>
       </div>

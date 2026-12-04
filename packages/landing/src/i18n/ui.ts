@@ -153,7 +153,7 @@ export const ui = {
     "demo.step.ask": "Ask",
     "demo.step.pay": "Pay",
     "demo.step.answer": "Answer",
-    "demo.caption.1": "Download the 1.1 MB installer — no terminal, no config files.",
+    "demo.caption.1": "Download the 4 MB installer — no terminal, no config files.",
     "demo.caption.2": "It detects Claude Desktop, Cursor & Claude Code and wires up MCP for you.",
     "demo.caption.3": "Ask your assistant anything — it finds the right specialized service on its own.",
     "demo.caption.4": "Payment clears over x402 and settles on-chain with an atomic 95/5 split.",
@@ -167,7 +167,7 @@ export const ui = {
     "codetabs.mcp.label": "MCP Server",
     "codetabs.mcp.desc": "OAuth-based. No API keys. Plug directly into Claude Desktop or Cursor.",
     "codetabs.installer.label": "One-click .exe",
-    "codetabs.installer.desc": "For non-technical users. Download a 1.1 MB installer, double-click, and your AI assistant gains four new tools. Zero JSON, zero terminal.",
+    "codetabs.installer.desc": "For non-technical users. Download a 4 MB installer, double-click, and your AI assistant gains Kiba's tools. Zero JSON, zero terminal.",
 
     // ── Guide page ──
     "guide.h1": "How to use Kiba",
@@ -417,7 +417,7 @@ export const ui = {
     "demo.step.ask": "Preguntar",
     "demo.step.pay": "Pagar",
     "demo.step.answer": "Responder",
-    "demo.caption.1": "Descarga el instalador de 1,1 MB — sin terminal, sin archivos de configuración.",
+    "demo.caption.1": "Descarga el instalador de 4 MB — sin terminal, sin archivos de configuración.",
     "demo.caption.2": "Detecta Claude Desktop, Cursor y Claude Code y configura MCP por ti.",
     "demo.caption.3": "Pregúntale lo que sea a tu asistente — encuentra el servicio especializado adecuado por su cuenta.",
     "demo.caption.4": "El pago se procesa vía x402 y se liquida on-chain con un reparto atómico 95/5.",
@@ -431,7 +431,7 @@ export const ui = {
     "codetabs.mcp.label": "Servidor MCP",
     "codetabs.mcp.desc": "Basado en OAuth. Sin API keys. Conéctalo directamente a Claude Desktop o Cursor.",
     "codetabs.installer.label": ".exe de un clic",
-    "codetabs.installer.desc": "Para usuarios no técnicos. Descarga un instalador de 1,1 MB, haz doble clic y tu asistente de IA gana cuatro herramientas nuevas. Cero JSON, cero terminal.",
+    "codetabs.installer.desc": "Para usuarios no técnicos. Descarga un instalador de 4 MB, haz doble clic y tu asistente de IA gana las herramientas de Kiba. Cero JSON, cero terminal.",
 
     // ── Guide page ──
     "guide.h1": "Cómo usar Kiba",
@@ -681,7 +681,7 @@ export const ui = {
     "demo.step.ask": "Perguntar",
     "demo.step.pay": "Pagar",
     "demo.step.answer": "Responder",
-    "demo.caption.1": "Baixe o instalador de 1,1 MB — sem terminal, sem arquivos de configuração.",
+    "demo.caption.1": "Baixe o instalador de 4 MB — sem terminal, sem arquivos de configuração.",
     "demo.caption.2": "Ele detecta Claude Desktop, Cursor e Claude Code e configura o MCP para você.",
     "demo.caption.3": "Pergunte qualquer coisa ao seu assistente — ele encontra o serviço especializado certo sozinho.",
     "demo.caption.4": "O pagamento é processado via x402 e liquida on-chain com um repasse atômico 95/5.",
@@ -695,7 +695,7 @@ export const ui = {
     "codetabs.mcp.label": "Servidor MCP",
     "codetabs.mcp.desc": "Baseado em OAuth. Sem API keys. Conecte direto ao Claude Desktop ou Cursor.",
     "codetabs.installer.label": ".exe de um clique",
-    "codetabs.installer.desc": "Para usuários não técnicos. Baixe um instalador de 1,1 MB, dê dois cliques e seu assistente de IA ganha quatro ferramentas novas. Zero JSON, zero terminal.",
+    "codetabs.installer.desc": "Para usuários não técnicos. Baixe um instalador de 4 MB, dê dois cliques e seu assistente de IA ganha as ferramentas da Kiba. Zero JSON, zero terminal.",
 
     // ── Guide page ──
     "guide.h1": "Como usar a Kiba",
