@@ -180,7 +180,10 @@ fn claude_desktop_launcher() -> Option<DesktopLauncher> {
     }
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     {
-        None // Claude Desktop no tiene versión para Linux.
+        // Claude Desktop tiene versión beta para Ubuntu y Debian (comando `claude-desktop`),
+        // pero su documentación no dice dónde guarda los datos ni si abre extensiones
+        // `.mcpb`. Hasta probarlo en un Linux, el instalador no lo ofrece.
+        None
     }
 }
 
