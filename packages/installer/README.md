@@ -48,6 +48,22 @@ None of the clients needs Node.js on the computer:
   dev` and `npm run build`). Its version is the `kiba-mcp` version.
 - **No frameworks**, no build step for the frontend, no Node bundler.
 
+## Languages
+
+The installer speaks English, Spanish and Portuguese, like the dashboard and
+the landing:
+
+- **The app** (`src/i18n.js`): it opens in the Windows display language (or
+  English if it's none of the three), and the selector at the top right
+  changes it; the choice is remembered. Static texts carry `data-i18n` keys.
+- **Results** come from Rust as a stable `code` (`installed`, `desktop_confirm`,
+  `invalid_json`…) plus the raw system error in `detail`. The UI turns the
+  code into a sentence in the current language and shows the file and the
+  system error below it, in small print. A new code needs a `result.<code>`
+  entry in `i18n.js` (English at least; missing keys fall back to English).
+- **The setup wizard** (NSIS): `bundle.windows.nsis.languages` in
+  `tauri.conf.json`; NSIS picks the Windows language.
+
 ## Build prerequisites
 
 1. **Rust** (any recent stable). Install via `winget install Rustlang.Rustup`

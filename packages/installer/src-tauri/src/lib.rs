@@ -244,6 +244,24 @@ fn detect_clients() -> Vec<McpClient> {
 
 // ─── Resultado ────────────────────────────────────────────────
 
+/// Por qué falló un paso: `code` es estable y la interfaz lo traduce; `detail` es
+/// el error del sistema tal cual (va aparte, en letra chica, para soporte).
+#[derive(Debug, PartialEq)]
+pub struct Failure {
+    pub code: &'static str,
+    pub detail: Option<String>,
+}
+
+fn failure(code: &'static str, detail: impl ToString) -> Failure {
+    Failure { code, detail: Some(detail.to_string()) }
+}
+
+fn failure_code(code: &'static str) -> Failure {
+    Failure { code, detail: None }
+}
+
+/// Resultado de un cliente. La interfaz arma el texto en el idioma del usuario a
+/// partir de `code` (por ejemplo `installed`, `desktop_confirm`, `invalid_json`).
 #[derive(Serialize, Debug)]
 pub struct InstallResult {
     pub client_id: String,
@@ -251,19 +269,20 @@ pub struct InstallResult {
     /// El instalador hizo su parte y falta un paso del usuario en el cliente
     /// (confirmar la extensión en Claude Desktop, o quitarla desde sus ajustes).
     pub needs_user: bool,
-    pub message: String,
+    pub code: String,
+    pub detail: Option<String>,
     pub backup_path: Option<String>,
 }
 
 impl InstallResult {
-    fn ok(id: &str, message: &str, backup_path: Option<String>) -> Self {
-        Self { client_id: id.to_string(), ok: true, needs_user: false, message: message.to_string(), backup_path }
+    fn ok(id: &str, code: &str, backup_path: Option<String>) -> Self {
+        Self { client_id: id.to_string(), ok: true, needs_user: false, code: code.to_string(), detail: None, backup_path }
     }
-    fn fail(id: &str, message: String, backup_path: Option<String>) -> Self {
-        Self { client_id: id.to_string(), ok: false, needs_user: false, message, backup_path }
+    fn fail(id: &str, f: Failure, backup_path: Option<String>) -> Self {
+        Self { client_id: id.to_string(), ok: false, needs_user: false, code: f.code.to_string(), detail: f.detail, backup_path }
     }
-    fn needs_user(id: &str, message: &str, backup_path: Option<String>) -> Self {
-        Self { client_id: id.to_string(), ok: true, needs_user: true, message: message.to_string(), backup_path }
+    fn needs_user(id: &str, code: &str, backup_path: Option<String>) -> Self {
+        Self { client_id: id.to_string(), ok: true, needs_user: true, code: code.to_string(), detail: None, backup_path }
     }
 }
 
@@ -271,26 +290,24 @@ impl InstallResult {
 
 /// Lee y parsea la config. `Ok(None)` si no existe o está vacía;
 /// `Err` con mensaje accionable si el JSON es inválido (no se toca el archivo).
-fn read_config(path: &Path) -> Result<Option<Value>, String> {
+fn read_config(path: &Path) -> Result<Option<Value>, Failure> {
     if !path.exists() {
         return Ok(None);
     }
-    let content = fs::read_to_string(path).map_err(|e| format!("Could not read config: {}", e))?;
+    let content = fs::read_to_string(path).map_err(|e| failure("read_failed", e))?;
     if content.trim().is_empty() {
         return Ok(None);
     }
-    serde_json::from_str(&content).map(Some).map_err(|e| {
-        format!("Existing config is not valid JSON: {}. Fix or delete it before retrying.", e)
-    })
+    serde_json::from_str(&content).map(Some).map_err(|e| failure("invalid_json", e))
 }
 
 /// Copia el archivo a `<name>.json.bak` antes de modificar. `Ok(None)` si aún no existe.
-fn backup(path: &Path) -> Result<Option<String>, String> {
+fn backup(path: &Path) -> Result<Option<String>, Failure> {
     if !path.exists() {
         return Ok(None);
     }
     let bak = path.with_extension("json.bak");
-    fs::copy(path, &bak).map_err(|e| format!("Could not write backup: {}", e))?;
+    fs::copy(path, &bak).map_err(|e| failure("backup_failed", e))?;
     Ok(Some(bak.to_string_lossy().to_string()))
 }
 
@@ -302,17 +319,17 @@ fn write_atomic(path: &Path, contents: &str) -> std::io::Result<()> {
     fs::rename(&tmp, path)
 }
 
-fn write_config(path: &Path, config: &Value) -> Result<(), String> {
-    let pretty = serde_json::to_string_pretty(config).map_err(|e| format!("Could not serialize config: {}", e))?;
-    write_atomic(path, &pretty).map_err(|e| format!("Could not write config: {}", e))
+fn write_config(path: &Path, config: &Value) -> Result<(), Failure> {
+    let pretty = serde_json::to_string_pretty(config).map_err(|e| failure("write_failed", e))?;
+    write_atomic(path, &pretty).map_err(|e| failure("write_failed", e))
 }
 
 /// Inserta/actualiza `mcpServers.kiba` con la entrada de ese cliente. Crea `mcpServers` si falta.
 /// `Err` si el root o `mcpServers` existen pero no son objetos (no se corrompe nada).
-fn inject_kiba(config: &mut Value, block: Value) -> Result<(), String> {
+fn inject_kiba(config: &mut Value, block: Value) -> Result<(), Failure> {
     let obj = config
         .as_object_mut()
-        .ok_or_else(|| "config root is not a JSON object".to_string())?;
+        .ok_or_else(|| failure("bad_structure", "the file is not a JSON object"))?;
     let mcp_servers = obj
         .entry("mcpServers".to_string())
         .or_insert_with(|| json!({}));
@@ -321,7 +338,7 @@ fn inject_kiba(config: &mut Value, block: Value) -> Result<(), String> {
             map.insert("kiba".to_string(), block);
             Ok(())
         }
-        None => Err("Existing `mcpServers` field is not an object".to_string()),
+        None => Err(failure("bad_structure", "`mcpServers` is not an object")),
     }
 }
 
@@ -344,7 +361,7 @@ fn remove_kiba(config: &mut Value) -> bool {
 /// Quita la entrada `kiba` de un archivo, con copia previa. Preserva el resto de
 /// `mcpServers` y cualquier otro ajuste. NO restaura el `.bak` (pudo quedar
 /// contaminado al reinstalar). `Ok((false, None))` si no había entrada: no se toca.
-fn remove_entry_at(path: &Path) -> Result<(bool, Option<String>), String> {
+fn remove_entry_at(path: &Path) -> Result<(bool, Option<String>), Failure> {
     let Some(mut config) = read_config(path)? else {
         return Ok((false, None));
     };
@@ -363,7 +380,7 @@ fn install_config_client(client: &McpClient) -> InstallResult {
     let id = client.id.as_str();
     let path = PathBuf::from(&client.config_path);
     if !client.exists {
-        return InstallResult::fail(id, format!("{} is not installed on this computer", client.name), None);
+        return InstallResult::fail(id, failure_code("not_installed"), None);
     }
 
     let mut config = match read_config(&path) {
@@ -381,12 +398,12 @@ fn install_config_client(client: &McpClient) -> InstallResult {
     if let Err(e) = write_config(&path, &config) {
         return InstallResult::fail(id, e, backup_path);
     }
-    InstallResult::ok(id, "Installed", backup_path)
+    InstallResult::ok(id, "installed", backup_path)
 }
 
 /// Abre la extensión con Claude Desktop, que muestra su ventana de instalación.
-fn open_in_claude_desktop(extension: &Path) -> Result<(), String> {
-    let launcher = claude_desktop_launcher().ok_or_else(|| "Claude Desktop is not installed".to_string())?;
+fn open_in_claude_desktop(extension: &Path) -> Result<(), Failure> {
+    let launcher = claude_desktop_launcher().ok_or_else(|| failure_code("not_installed"))?;
     let result = match launcher {
         DesktopLauncher::Exe(exe) => std::process::Command::new(exe).arg(extension).spawn().map(|_| ()),
         DesktopLauncher::MacApp(app) => std::process::Command::new("open")
@@ -397,10 +414,10 @@ fn open_in_claude_desktop(extension: &Path) -> Result<(), String> {
             .map(|_| ()),
         DesktopLauncher::Association => {
             return tauri_plugin_opener::open_path(extension, None::<&str>)
-                .map_err(|e| format!("Could not open the Kiba extension: {}", e));
+                .map_err(|e| failure("open_failed", e));
         }
     };
-    result.map_err(|e| format!("Could not open Claude Desktop: {}", e))
+    result.map_err(|e| failure("open_failed", e))
 }
 
 fn install_claude_desktop(client: &McpClient, extension: Option<PathBuf>) -> InstallResult {
@@ -414,14 +431,10 @@ fn install_claude_desktop(client: &McpClient, extension: Option<PathBuf>) -> Ins
         }
     }
     let Some(extension) = extension.filter(|p| p.exists()) else {
-        return InstallResult::fail(id, "The Kiba extension is missing from this installer".to_string(), backup_path);
+        return InstallResult::fail(id, failure_code("extension_missing"), backup_path);
     };
     match open_in_claude_desktop(&extension) {
-        Ok(()) => InstallResult::needs_user(
-            id,
-            "Claude Desktop opened the Kiba extension. Click Install there to finish.",
-            backup_path,
-        ),
+        Ok(()) => InstallResult::needs_user(id, "desktop_confirm", backup_path),
         Err(e) => InstallResult::fail(id, e, backup_path),
     }
 }
@@ -436,12 +449,10 @@ fn install(app: AppHandle, client_ids: Vec<String>) -> Vec<InstallResult> {
     client_ids
         .into_iter()
         .map(|id| match detected.iter().find(|c| c.id == id) {
-            Some(c) if !c.exists => {
-                InstallResult::fail(&c.id, format!("{} is not installed on this computer", c.name), None)
-            }
+            Some(c) if !c.exists => InstallResult::fail(&c.id, failure_code("not_installed"), None),
             Some(c) if c.method == "extension" => install_claude_desktop(c, bundled_extension_path(&app)),
             Some(c) => install_config_client(c),
-            None => InstallResult::fail(&id, "Client not found in detection".to_string(), None),
+            None => InstallResult::fail(&id, failure_code("unknown_client"), None),
         })
         .collect()
 }
@@ -451,8 +462,8 @@ fn install(app: AppHandle, client_ids: Vec<String>) -> Vec<InstallResult> {
 fn uninstall_config_client(client: &McpClient) -> InstallResult {
     let id = client.id.as_str();
     match remove_entry_at(Path::new(&client.config_path)) {
-        Ok((true, backup_path)) => InstallResult::ok(id, "Removed", backup_path),
-        Ok((false, _)) => InstallResult::ok(id, "kiba was not configured", None),
+        Ok((true, backup_path)) => InstallResult::ok(id, "removed", backup_path),
+        Ok((false, _)) => InstallResult::ok(id, "not_configured", None),
         Err(e) => InstallResult::fail(id, e, None),
     }
 }
@@ -471,13 +482,9 @@ fn uninstall_claude_desktop(client: &McpClient) -> InstallResult {
         }
     }
     if dirs.iter().any(|d| installed_extension_version(d).is_some()) {
-        InstallResult::needs_user(
-            id,
-            "Remove the extension in Claude Desktop: Settings → Extensions → Kiba → Uninstall.",
-            backup_path,
-        )
+        InstallResult::needs_user(id, "desktop_remove_in_app", backup_path)
     } else {
-        InstallResult::ok(id, "Removed", backup_path)
+        InstallResult::ok(id, "removed", backup_path)
     }
 }
 
@@ -508,11 +515,11 @@ fn credential_still_needed(desktop_removed: bool) -> bool {
 }
 
 /// Borra la credencial guardada. `Ok(true)` si había una.
-fn forget_credential(path: &Path) -> Result<bool, String> {
+fn forget_credential(path: &Path) -> Result<bool, Failure> {
     if !path.exists() {
         return Ok(false);
     }
-    fs::remove_file(path).map_err(|e| format!("Could not delete the saved Kiba sign-in: {}", e))?;
+    fs::remove_file(path).map_err(|e| failure("credential_delete_failed", e))?;
     Ok(true)
 }
 
@@ -525,13 +532,13 @@ fn uninstall(client_ids: Vec<String>) -> Vec<InstallResult> {
         .map(|id| match detected.iter().find(|c| c.id == id) {
             Some(c) if c.method == "extension" => uninstall_claude_desktop(c),
             Some(c) => uninstall_config_client(c),
-            None => InstallResult::fail(&id, "Client not found in detection".to_string(), None),
+            None => InstallResult::fail(&id, failure_code("unknown_client"), None),
         })
         .collect();
     if !credential_still_needed(desktop_removed) {
         if let Some(path) = saved_credential_path() {
             match forget_credential(&path) {
-                Ok(true) => results.push(InstallResult::ok("credential", "Deleted the saved Kiba sign-in", None)),
+                Ok(true) => results.push(InstallResult::ok("credential", "credential_deleted", None)),
                 Ok(false) => {}
                 Err(e) => results.push(InstallResult::fail("credential", e, None)),
             }
@@ -583,7 +590,20 @@ mod tests {
     #[test]
     fn inject_errors_on_non_object_mcpservers() {
         let mut c = json!({ "mcpServers": [] });
-        assert!(inject_kiba(&mut c, mcp_block_for("cursor")).is_err());
+        assert_eq!(inject_kiba(&mut c, mcp_block_for("cursor")).unwrap_err().code, "bad_structure");
+    }
+
+    #[test]
+    fn invalid_json_fails_with_its_code_and_leaves_the_file_alone() {
+        let dir = temp_dir("invalid-json");
+        let path = dir.join("mcp.json");
+        fs::write(&path, "{ esto no es json").unwrap();
+        let r = install_config_client(&config_client("cursor", &path));
+        assert!(!r.ok);
+        assert_eq!(r.code, "invalid_json");
+        assert!(r.detail.is_some(), "el detalle técnico va aparte, para soporte");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{ esto no es json");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -642,7 +662,7 @@ mod tests {
         let client = config_client("cursor", &path);
 
         let r = install_config_client(&client);
-        assert!(r.ok, "install: {}", r.message);
+        assert!(r.ok, "install: {} {:?}", r.code, r.detail);
         let after: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert!(after["mcpServers"]["kiba"].is_object());
         assert!(after["mcpServers"]["other"].is_object()); // preservado
@@ -652,7 +672,7 @@ mod tests {
         assert!(install_config_client(&client).ok);
 
         let u = uninstall_config_client(&client);
-        assert!(u.ok, "uninstall: {}", u.message);
+        assert!(u.ok, "uninstall: {} {:?}", u.code, u.detail);
         let after2: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert!(after2.get("mcpServers").and_then(|m| m.get("kiba")).is_none(), "kiba debe irse");
         assert!(after2["mcpServers"]["other"].is_object(), "otros servers se preservan");
@@ -672,6 +692,7 @@ mod tests {
         assert!(!c.exists, "sin la carpeta de Cursor, Cursor no está instalado");
         let r = install_config_client(&c);
         assert!(!r.ok);
+        assert_eq!(r.code, "not_installed");
         assert!(!path.parent().unwrap().exists(), "no se crea la carpeta de un cliente ausente");
         let _ = fs::remove_dir_all(&dir);
     }
