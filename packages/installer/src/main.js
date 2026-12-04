@@ -7,6 +7,7 @@ const DASHBOARD_URL = "https://app.kiba.tools";
 const NODEJS_URL = "https://nodejs.org/en/download";
 
 let detectedClients = [];
+let hasNode = true;
 let selectedIds = new Set();
 let mode = "install"; // "install" | "uninstall"
 
@@ -20,16 +21,27 @@ function showScreen(name) {
 function renderClients() {
   const list = $("client-list");
   list.innerHTML = "";
+  let blockedByNode = false;
   for (const c of detectedClients) {
-    // En install: seleccionable si NO está ya instalado. En uninstall: solo si lo está.
-    const selectable = mode === "install" ? !c.already_installed : c.already_installed;
+    // Una instalación vieja (otra entrada `kiba`) se puede actualizar.
+    const outdated = c.already_installed && !c.up_to_date;
+    // Solo los clientes que lanzan un programa local (Claude Desktop) necesitan Node.
+    const missingNode = mode === "install" && c.needs_node && !hasNode && !c.up_to_date;
+    if (missingNode) blockedByNode = true;
+    // En install: seleccionable si falta o está desactualizado. En uninstall: solo si está.
+    const selectable =
+      mode === "install" ? (!c.already_installed || outdated) && !missingNode : c.already_installed;
     const li = document.createElement("li");
     li.className = "client";
     if (!selectable) li.classList.add("disabled");
 
     let tagHtml;
     if (mode === "install") {
-      tagHtml = c.already_installed
+      tagHtml = missingNode
+        ? '<span class="tag notfound">Needs Node.js</span>'
+        : outdated
+        ? '<span class="tag detected">Update available</span>'
+        : c.already_installed
         ? '<span class="tag installed">Already installed</span>'
         : c.exists
         ? '<span class="tag detected">Detected</span>'
@@ -63,6 +75,7 @@ function renderClients() {
 
     list.appendChild(li);
   }
+  $("node-hint").hidden = !blockedByNode;
   updateInstallButton();
 }
 
@@ -111,11 +124,7 @@ function escapeHtml(s) {
 
 async function init() {
   showScreen("loading");
-  const hasNode = await invoke("check_node");
-  if (!hasNode) {
-    showScreen("no-node");
-    return;
-  }
+  hasNode = await invoke("check_node");
   detectedClients = await invoke("detect_clients");
   renderClients();
   showScreen("pick");

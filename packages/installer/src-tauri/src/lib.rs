@@ -18,6 +18,8 @@ pub struct McpClient {
     pub config_path: String,  // absolute path
     pub exists: bool,         // does the directory we'd write to exist?
     pub already_installed: bool, // is kiba already configured?
+    pub needs_node: bool,     // su entrada lanza un programa local con Node
+    pub up_to_date: bool,     // la entrada `kiba` existente es la que escribiría este instalador
 }
 
 fn home() -> Option<PathBuf> {
@@ -66,26 +68,20 @@ fn claude_code_config_path() -> Option<PathBuf> {
 
 fn detect_client(id: &str, name: &str, path: PathBuf) -> McpClient {
     let parent_exists = path.parent().map(|p| p.exists()).unwrap_or(false);
-    let already_installed = if path.exists() {
-        match fs::read_to_string(&path) {
-            Ok(content) => match serde_json::from_str::<Value>(&content) {
-                Ok(v) => v
-                    .get("mcpServers")
-                    .and_then(|m| m.get("kiba"))
-                    .is_some(),
-                Err(_) => false,
-            },
-            Err(_) => false,
-        }
-    } else {
-        false
-    };
+    let current: Option<Value> = fs::read_to_string(&path)
+        .ok()
+        .and_then(|content| serde_json::from_str::<Value>(&content).ok())
+        .and_then(|v| v.get("mcpServers").and_then(|m| m.get("kiba")).cloned());
+    let already_installed = current.is_some();
+    let up_to_date = current.as_ref() == Some(&mcp_block_for(id));
     McpClient {
         id: id.to_string(),
         name: name.to_string(),
         config_path: path.to_string_lossy().to_string(),
         exists: parent_exists,
         already_installed,
+        needs_node: needs_node(id),
+        up_to_date,
     }
 }
 
@@ -124,6 +120,28 @@ pub struct InstallResult {
 /// lo declaramos explícito acá para que el config sea autodescriptivo y para
 /// que el usuario pueda apuntar a un gateway propio editando solo este campo.
 const PROD_GATEWAY_URL: &str = "https://api.kiba.tools";
+
+/// Conector remoto de Kiba (MCP por HTTP con OAuth). Claude Code y Cursor se
+/// conectan directo a esta dirección: no necesitan Node ni ningún programa local,
+/// y el propio cliente hace el inicio de sesión la primera vez.
+const REMOTE_MCP_URL: &str = "https://api.kiba.tools/mcp";
+
+/// Entrada `mcpServers.kiba` que corresponde a cada cliente.
+fn mcp_block_for(client_id: &str) -> Value {
+    match client_id {
+        // Claude Code: servidor HTTP remoto (`claude mcp add --transport http`).
+        "claude-code" => json!({ "type": "http", "url": REMOTE_MCP_URL }),
+        // Cursor: una entrada con `url` es un servidor remoto.
+        "cursor" => json!({ "url": REMOTE_MCP_URL }),
+        // Claude Desktop solo carga programas locales desde este archivo.
+        _ => mcp_block(),
+    }
+}
+
+/// Solo Claude Desktop necesita Node.js (lanza `npx -y kiba-mcp`).
+fn needs_node(client_id: &str) -> bool {
+    mcp_block_for(client_id).get("command").is_some()
+}
 
 fn mcp_block() -> Value {
     // En Windows, `npx` no es un ejecutable directo (es `npx.cmd`). Los clientes
@@ -188,9 +206,9 @@ fn write_atomic(path: &Path, contents: &str) -> std::io::Result<()> {
     fs::rename(&tmp, path)
 }
 
-/// Inserta/actualiza `mcpServers.kiba`. Crea `mcpServers` si falta.
+/// Inserta/actualiza `mcpServers.kiba` con la entrada de ese cliente. Crea `mcpServers` si falta.
 /// `Err` si el root o `mcpServers` existen pero no son objetos (no se corrompe nada).
-fn inject_kiba(config: &mut Value) -> Result<(), String> {
+fn inject_kiba(config: &mut Value, block: Value) -> Result<(), String> {
     let obj = config
         .as_object_mut()
         .ok_or_else(|| "config root is not a JSON object".to_string())?;
@@ -199,7 +217,7 @@ fn inject_kiba(config: &mut Value) -> Result<(), String> {
         .or_insert_with(|| json!({}));
     match mcp_servers.as_object_mut() {
         Some(map) => {
-            map.insert("kiba".to_string(), mcp_block());
+            map.insert("kiba".to_string(), block);
             Ok(())
         }
         None => Err("Existing `mcpServers` field is not an object".to_string()),
@@ -257,7 +275,7 @@ fn install_one(client: &McpClient) -> InstallResult {
     };
 
     // Inject mcpServers.kiba
-    if let Err(e) = inject_kiba(&mut config) {
+    if let Err(e) = inject_kiba(&mut config, mcp_block_for(&client.id)) {
         return InstallResult { client_id: client.id.clone(), ok: false, message: e, backup_path };
     }
 
@@ -431,7 +449,7 @@ mod tests {
     #[test]
     fn inject_adds_kiba_and_preserves_others() {
         let mut c = json!({ "mcpServers": { "other": { "command": "x" } } });
-        inject_kiba(&mut c).unwrap();
+        inject_kiba(&mut c, mcp_block()).unwrap();
         assert!(c["mcpServers"]["kiba"].is_object());
         assert!(c["mcpServers"]["other"].is_object()); // preservado
     }
@@ -439,15 +457,37 @@ mod tests {
     #[test]
     fn inject_is_idempotent() {
         let mut c = json!({});
-        inject_kiba(&mut c).unwrap();
-        inject_kiba(&mut c).unwrap();
+        inject_kiba(&mut c, mcp_block()).unwrap();
+        inject_kiba(&mut c, mcp_block()).unwrap();
         assert!(c["mcpServers"]["kiba"].is_object()); // un solo objeto kiba, sin duplicar
     }
 
     #[test]
     fn inject_errors_on_non_object_mcpservers() {
         let mut c = json!({ "mcpServers": [] });
-        assert!(inject_kiba(&mut c).is_err());
+        assert!(inject_kiba(&mut c, mcp_block()).is_err());
+    }
+
+    #[test]
+    fn claude_code_and_cursor_use_the_remote_connector() {
+        assert_eq!(mcp_block_for("claude-code"), json!({ "type": "http", "url": REMOTE_MCP_URL }));
+        assert_eq!(mcp_block_for("cursor"), json!({ "url": REMOTE_MCP_URL }));
+        assert!(!needs_node("claude-code"));
+        assert!(!needs_node("cursor"));
+    }
+
+    #[test]
+    fn claude_desktop_still_runs_a_local_program() {
+        assert!(mcp_block_for("claude-desktop").get("command").is_some());
+        assert!(needs_node("claude-desktop"));
+    }
+
+    #[test]
+    fn reinstall_replaces_an_old_npx_entry() {
+        // Instalación vieja de Cursor: `npx -y kiba-mcp`. Al reinstalar queda la remota.
+        let mut c = json!({ "mcpServers": { "kiba": { "command": "npx", "args": ["-y", "kiba-mcp"] } } });
+        inject_kiba(&mut c, mcp_block_for("cursor")).unwrap();
+        assert_eq!(c["mcpServers"]["kiba"], json!({ "url": REMOTE_MCP_URL }));
     }
 
     #[test]
@@ -467,6 +507,24 @@ mod tests {
     }
 
     #[test]
+    fn old_installation_is_detected_as_outdated_and_updated() {
+        let dir = std::env::temp_dir().join(format!("kiba-installer-upd-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("mcp.json");
+        fs::write(&path, r#"{"mcpServers":{"kiba":{"command":"npx","args":["-y","kiba-mcp"]}}}"#).unwrap();
+
+        let before = detect_client("cursor", "Cursor", path.clone());
+        assert!(before.already_installed);
+        assert!(!before.up_to_date, "la entrada npx vieja no es la actual");
+
+        assert!(install_one(&before).ok);
+        let after = detect_client("cursor", "Cursor", path.clone());
+        assert!(after.up_to_date, "tras instalar queda la entrada remota");
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn install_then_uninstall_roundtrip_on_temp_file() {
         let dir = std::env::temp_dir().join(format!("kiba-installer-test-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
@@ -479,6 +537,8 @@ mod tests {
             config_path: path.to_string_lossy().to_string(),
             exists: true,
             already_installed: false,
+            needs_node: false,
+            up_to_date: false,
         };
 
         // install

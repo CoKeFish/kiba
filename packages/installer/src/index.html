@@ -27,20 +27,6 @@
         <p class="dim">Detecting installed clients…</p>
       </section>
 
-      <section id="screen-no-node" class="screen">
-        <div class="screen-card">
-          <h2>Node.js is required</h2>
-          <p>
-            Kiba runs as an <code>npx</code> command, so it needs
-            Node.js 18 or newer installed on your computer.
-          </p>
-          <p>
-            <a href="#" id="open-nodejs">Download Node.js →</a>
-          </p>
-          <p class="dim">After installing Node.js, reopen this installer.</p>
-        </div>
-      </section>
-
       <section id="screen-pick" class="screen">
         <div class="screen-card screen-card--grow">
           <h2 id="pick-title">Where do you want to install?</h2>
@@ -53,6 +39,11 @@
             Existing settings are backed up automatically.
           </p>
           <ul id="client-list" class="client-list"></ul>
+          <p id="node-hint" class="small dim" hidden>
+            Claude Desktop needs Node.js 18 or newer.
+            <a href="#" id="open-nodejs">Download Node.js →</a>
+            Then reopen this installer.
+          </p>
           <div class="actions">
             <button id="btn-install" class="primary" disabled>Install</button>
           </div>

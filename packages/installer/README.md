@@ -18,8 +18,12 @@ right path on their OS.
    other setting you had.
 5. Closes with a "Open Dashboard" button so the user lands at signup.
 
-If Node.js isn't installed, the installer detects that up front and offers
-to open `nodejs.org` — `npx -y kiba-mcp` won't run without it.
+Claude Code and Cursor connect to Kiba's remote MCP server
+(`https://api.kiba.tools/mcp`) and sign in themselves the first time, so they
+need nothing else installed. Claude Desktop still launches `npx -y kiba-mcp`,
+so it needs Node.js: if Node.js is missing, Claude Desktop is shown as
+"Needs Node.js" with a link to `nodejs.org`, and the other clients can still
+be installed.
 
 ## Stack
 
@@ -84,13 +88,16 @@ For each client config it touches, the installer:
 
 1. Reads the existing JSON (or creates `{}` if missing).
 2. Copies the file to `<path>.bak`.
-3. Sets `mcpServers["kiba"]` to:
-   ```json
-   {
-     "command": "npx",
-     "args": ["-y", "kiba-mcp"]
-   }
-   ```
+3. Sets `mcpServers["kiba"]` to the entry for that client:
+
+   | Client | Entry |
+   |---|---|
+   | Claude Code | `{ "type": "http", "url": "https://api.kiba.tools/mcp" }` |
+   | Cursor | `{ "url": "https://api.kiba.tools/mcp" }` |
+   | Claude Desktop | `{ "command": "npx", "args": ["-y", "kiba-mcp"], "env": { "KIBA_URL": "https://api.kiba.tools" } }` (on Windows, `"command": "cmd"` with `["/c", "npx", "-y", "kiba-mcp"]`) |
+
+   An older `npx` entry in Claude Code or Cursor is replaced by the remote one
+   when you install again.
 4. Writes back, pretty-printed (2-space indent).
 
 It does NOT touch any other key in the file. If `mcpServers` already exists,
