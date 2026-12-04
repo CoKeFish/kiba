@@ -1,61 +1,36 @@
 // Kiba MCP Installer
 //
-// One-shot job: detect Claude Desktop / Cursor / Claude Code configs on the
-// host machine, then surgically inject the kiba MCP server entry
-// into each. Backs up existing files before touching them.
+// Detecta Claude Desktop, Cursor y Claude Code en el equipo y conecta Kiba en
+// cada uno:
+//
+// - Cursor y Claude Code: escribe la entrada `mcpServers.kiba` con la dirección
+//   del conector remoto. Hace una copia del archivo antes de tocarlo.
+// - Claude Desktop: abre la extensión `kiba.mcpb` que va dentro del instalador.
+//   Claude Desktop la instala con el Node que trae incluido.
+//
+// Ningún cliente necesita Node.js en el equipo.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
+use tauri::{path::BaseDirectory, AppHandle, Manager};
 
-// ─── Client detection ─────────────────────────────────────────
+// ─── Clientes ─────────────────────────────────────────────────
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct McpClient {
-    pub id: String,           // "claude-desktop" | "cursor" | "claude-code"
-    pub name: String,         // human label
-    pub config_path: String,  // absolute path
-    pub exists: bool,         // does the directory we'd write to exist?
-    pub already_installed: bool, // is kiba already configured?
-    pub needs_node: bool,     // su entrada lanza un programa local con Node
-    pub up_to_date: bool,     // la entrada `kiba` existente es la que escribiría este instalador
+    pub id: String,              // "claude-desktop" | "cursor" | "claude-code"
+    pub name: String,            // nombre para mostrar
+    pub config_path: String,     // archivo de configuración, o carpeta de datos de Claude Desktop
+    pub method: String,          // "config" (entrada en un archivo) | "extension" (Claude Desktop)
+    pub exists: bool,            // ¿está instalado el cliente?
+    pub already_installed: bool, // ¿tiene ya alguna versión de Kiba?
+    pub up_to_date: bool,        // ¿la que tiene es la que instalaría este instalador?
 }
 
 fn home() -> Option<PathBuf> {
     dirs::home_dir()
-}
-
-fn appdata_roaming() -> Option<PathBuf> {
-    // Windows: %APPDATA% (Roaming). On other OS, dirs::config_dir() approximates.
-    #[cfg(target_os = "windows")]
-    {
-        dirs::config_dir()
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        dirs::config_dir()
-    }
-}
-
-fn claude_desktop_config_path() -> Option<PathBuf> {
-    #[cfg(target_os = "windows")]
-    {
-        appdata_roaming().map(|p| p.join("Claude").join("claude_desktop_config.json"))
-    }
-    #[cfg(target_os = "macos")]
-    {
-        home().map(|p| {
-            p.join("Library")
-                .join("Application Support")
-                .join("Claude")
-                .join("claude_desktop_config.json")
-        })
-    }
-    #[cfg(target_os = "linux")]
-    {
-        home().map(|p| p.join(".config").join("Claude").join("claude_desktop_config.json"))
-    }
 }
 
 fn cursor_config_path() -> Option<PathBuf> {
@@ -66,112 +41,216 @@ fn claude_code_config_path() -> Option<PathBuf> {
     home().map(|p| p.join(".claude.json"))
 }
 
-fn detect_client(id: &str, name: &str, path: PathBuf) -> McpClient {
-    let parent_exists = path.parent().map(|p| p.exists()).unwrap_or(false);
-    let current: Option<Value> = fs::read_to_string(&path)
-        .ok()
-        .and_then(|content| serde_json::from_str::<Value>(&content).ok())
-        .and_then(|v| v.get("mcpServers").and_then(|m| m.get("kiba")).cloned());
-    let already_installed = current.is_some();
-    let up_to_date = current.as_ref() == Some(&mcp_block_for(id));
-    McpClient {
-        id: id.to_string(),
-        name: name.to_string(),
-        config_path: path.to_string_lossy().to_string(),
-        exists: parent_exists,
-        already_installed,
-        needs_node: needs_node(id),
-        up_to_date,
-    }
-}
-
-#[tauri::command]
-fn detect_clients() -> Vec<McpClient> {
-    let mut out = vec![];
-    if let Some(p) = claude_desktop_config_path() {
-        out.push(detect_client("claude-desktop", "Claude Desktop", p));
-    }
-    if let Some(p) = cursor_config_path() {
-        out.push(detect_client("cursor", "Cursor", p));
-    }
-    if let Some(p) = claude_code_config_path() {
-        out.push(detect_client("claude-code", "Claude Code (CLI)", p));
-    }
-    out
-}
-
-#[tauri::command]
-fn check_node() -> bool {
-    which::which("node").is_ok()
-}
-
-// ─── Install ─────────────────────────────────────────────────
-
-#[derive(Serialize, Debug)]
-pub struct InstallResult {
-    pub client_id: String,
-    pub ok: bool,
-    pub message: String,
-    pub backup_path: Option<String>,
-}
-
-/// URL del gateway de producción inyectada en la config del cliente. Aunque el
-/// MCP server tiene este mismo default hardcoded (`packages/mcp-server/src/index.ts`),
-/// lo declaramos explícito acá para que el config sea autodescriptivo y para
-/// que el usuario pueda apuntar a un gateway propio editando solo este campo.
-const PROD_GATEWAY_URL: &str = "https://api.kiba.tools";
-
 /// Conector remoto de Kiba (MCP por HTTP con OAuth). Claude Code y Cursor se
 /// conectan directo a esta dirección: no necesitan Node ni ningún programa local,
 /// y el propio cliente hace el inicio de sesión la primera vez.
 const REMOTE_MCP_URL: &str = "https://api.kiba.tools/mcp";
 
-/// Entrada `mcpServers.kiba` que corresponde a cada cliente.
+/// Entrada `mcpServers.kiba` de los clientes que se configuran por archivo.
 fn mcp_block_for(client_id: &str) -> Value {
     match client_id {
         // Claude Code: servidor HTTP remoto (`claude mcp add --transport http`).
         "claude-code" => json!({ "type": "http", "url": REMOTE_MCP_URL }),
         // Cursor: una entrada con `url` es un servidor remoto.
-        "cursor" => json!({ "url": REMOTE_MCP_URL }),
-        // Claude Desktop solo carga programas locales desde este archivo.
-        _ => mcp_block(),
+        _ => json!({ "url": REMOTE_MCP_URL }),
     }
 }
 
-/// Solo Claude Desktop necesita Node.js (lanza `npx -y kiba-mcp`).
-fn needs_node(client_id: &str) -> bool {
-    mcp_block_for(client_id).get("command").is_some()
+/// Entrada `kiba` actual de un archivo de configuración, si la hay.
+fn kiba_entry(path: &Path) -> Option<Value> {
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|content| serde_json::from_str::<Value>(&content).ok())
+        .and_then(|v| v.get("mcpServers").and_then(|m| m.get("kiba")).cloned())
 }
 
-fn mcp_block() -> Value {
-    // En Windows, `npx` no es un ejecutable directo (es `npx.cmd`). Los clientes
-    // MCP que usan `child_process.spawn` sin shell (Claude Code, Cursor) fallan
-    // con ENOENT al buscar `npx` literal. Workaround validado por chrome-devtools
-    // MCP: spawn `cmd /c npx ...` que Windows sí resuelve. En macOS/Linux `npx`
-    // sirve directo.
+fn detect_config_client(id: &str, name: &str, path: PathBuf) -> McpClient {
+    let parent_exists = path.parent().map(|p| p.exists()).unwrap_or(false);
+    let current = kiba_entry(&path);
+    McpClient {
+        id: id.to_string(),
+        name: name.to_string(),
+        config_path: path.to_string_lossy().to_string(),
+        method: "config".to_string(),
+        exists: parent_exists,
+        already_installed: current.is_some(),
+        up_to_date: current.as_ref() == Some(&mcp_block_for(id)),
+    }
+}
+
+// ─── Claude Desktop: extensión .mcpb ──────────────────────────
+
+/// Nombre de la extensión en su manifest (`packages/mcp-server/scripts/build-mcpb.mjs`).
+const EXTENSION_NAME: &str = "kiba";
+
+/// Archivo de la extensión dentro de los recursos del instalador (`tauri.conf.json`).
+const EXTENSION_RESOURCE: &str = "kiba.mcpb";
+
+/// Versión de kiba-mcp que lleva la extensión empaquetada en este instalador.
+fn bundled_extension_version() -> String {
+    serde_json::from_str::<Value>(include_str!("../../../mcp-server/package.json"))
+        .ok()
+        .and_then(|p| p.get("version").and_then(|v| v.as_str()).map(str::to_string))
+        .unwrap_or_default()
+}
+
+/// Carpetas de datos de Claude Desktop que existen en este equipo. Ahí están su
+/// archivo de configuración y el registro de extensiones instaladas.
+fn claude_desktop_data_dirs() -> Vec<PathBuf> {
+    let mut candidates: Vec<PathBuf> = vec![];
     #[cfg(target_os = "windows")]
     {
-        json!({
-            "command": "cmd",
-            "args": ["/c", "npx", "-y", "kiba-mcp"],
-            "env": {
-                "KIBA_URL": PROD_GATEWAY_URL
+        // Instalación clásica.
+        if let Some(roaming) = dirs::config_dir() {
+            candidates.push(roaming.join("Claude"));
+        }
+        if let Some(local) = dirs::data_local_dir() {
+            // Versión de la Microsoft Store: una carpeta por instalación.
+            if let Ok(entries) = fs::read_dir(local.join("Claude-Data")) {
+                for e in entries.flatten() {
+                    if e.file_name().to_string_lossy().starts_with("claude_") {
+                        candidates.push(e.path());
+                    }
+                }
             }
-        })
+            // Versiones de la Store que guardan en la carpeta virtual del paquete.
+            if let Ok(entries) = fs::read_dir(local.join("Packages")) {
+                for e in entries.flatten() {
+                    if e.file_name().to_string_lossy().starts_with("Claude_") {
+                        candidates.push(e.path().join("LocalCache").join("Roaming").join("Claude"));
+                    }
+                }
+            }
+        }
     }
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "macos")]
     {
-        json!({
-            "command": "npx",
-            "args": ["-y", "kiba-mcp"],
-            "env": {
-                "KIBA_URL": PROD_GATEWAY_URL
-            }
-        })
+        if let Some(h) = home() {
+            candidates.push(h.join("Library").join("Application Support").join("Claude"));
+        }
+    }
+    candidates.into_iter().filter(|p| p.is_dir()).collect()
+}
+
+/// Cómo se le pasa un archivo a Claude Desktop. Cada sistema usa solo sus variantes.
+#[allow(dead_code)]
+enum DesktopLauncher {
+    /// Programa que recibe la ruta como argumento (alias de la Microsoft Store).
+    Exe(PathBuf),
+    /// Abrir con la aplicación asociada a `.mcpb` (instalación clásica de Windows).
+    Association,
+    /// `open -a <app> <archivo>` (macOS).
+    MacApp(PathBuf),
+}
+
+fn claude_desktop_launcher() -> Option<DesktopLauncher> {
+    #[cfg(target_os = "windows")]
+    {
+        let local = dirs::data_local_dir()?;
+        let store_alias = local.join("Microsoft").join("WindowsApps").join("claude-desktop.exe");
+        if store_alias.exists() {
+            return Some(DesktopLauncher::Exe(store_alias));
+        }
+        if local.join("AnthropicClaude").join("claude.exe").exists() {
+            return Some(DesktopLauncher::Association);
+        }
+        None
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let mut apps = vec![PathBuf::from("/Applications/Claude.app")];
+        if let Some(h) = home() {
+            apps.push(h.join("Applications").join("Claude.app"));
+        }
+        apps.into_iter().find(|a| a.exists()).map(DesktopLauncher::MacApp)
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        None // Claude Desktop no tiene versión para Linux.
     }
 }
 
-// ─── Helpers reutilizables (install + uninstall) ──────────────
+/// Versión de la extensión de Kiba registrada en una carpeta de datos de Claude Desktop.
+fn installed_extension_version(data_dir: &Path) -> Option<String> {
+    let content = fs::read_to_string(data_dir.join("extensions-installations.json")).ok()?;
+    let registry: Value = serde_json::from_str(&content).ok()?;
+    registry
+        .get("extensions")?
+        .as_object()?
+        .values()
+        .find(|ext| ext.pointer("/manifest/name").and_then(|n| n.as_str()) == Some(EXTENSION_NAME))
+        .and_then(|ext| ext.get("version").and_then(|v| v.as_str()).map(str::to_string))
+}
+
+fn desktop_config_file(data_dir: &Path) -> PathBuf {
+    data_dir.join("claude_desktop_config.json")
+}
+
+/// Estado de Claude Desktop a partir de sus carpetas de datos.
+fn detect_claude_desktop_in(data_dirs: &[PathBuf], app_installed: bool, bundled: &str) -> McpClient {
+    let versions: Vec<String> = data_dirs.iter().filter_map(|d| installed_extension_version(d)).collect();
+    // Instalaciones de antes de la extensión: `npx -y kiba-mcp` en su archivo de configuración.
+    let old_entry = data_dirs.iter().any(|d| kiba_entry(&desktop_config_file(d)).is_some());
+    McpClient {
+        id: "claude-desktop".to_string(),
+        name: "Claude Desktop".to_string(),
+        config_path: data_dirs
+            .first()
+            .map(|d| d.to_string_lossy().to_string())
+            .unwrap_or_default(),
+        method: "extension".to_string(),
+        exists: app_installed,
+        already_installed: !versions.is_empty() || old_entry,
+        up_to_date: !versions.is_empty() && versions.iter().all(|v| v == bundled) && !old_entry,
+    }
+}
+
+fn detect_claude_desktop() -> McpClient {
+    detect_claude_desktop_in(
+        &claude_desktop_data_dirs(),
+        claude_desktop_launcher().is_some(),
+        &bundled_extension_version(),
+    )
+}
+
+#[tauri::command]
+fn detect_clients() -> Vec<McpClient> {
+    let mut out = vec![detect_claude_desktop()];
+    if let Some(p) = cursor_config_path() {
+        out.push(detect_config_client("cursor", "Cursor", p));
+    }
+    if let Some(p) = claude_code_config_path() {
+        out.push(detect_config_client("claude-code", "Claude Code (CLI)", p));
+    }
+    out
+}
+
+// ─── Resultado ────────────────────────────────────────────────
+
+#[derive(Serialize, Debug)]
+pub struct InstallResult {
+    pub client_id: String,
+    pub ok: bool,
+    /// El instalador hizo su parte y falta un paso del usuario en el cliente
+    /// (confirmar la extensión en Claude Desktop, o quitarla desde sus ajustes).
+    pub needs_user: bool,
+    pub message: String,
+    pub backup_path: Option<String>,
+}
+
+impl InstallResult {
+    fn ok(id: &str, message: &str, backup_path: Option<String>) -> Self {
+        Self { client_id: id.to_string(), ok: true, needs_user: false, message: message.to_string(), backup_path }
+    }
+    fn fail(id: &str, message: String, backup_path: Option<String>) -> Self {
+        Self { client_id: id.to_string(), ok: false, needs_user: false, message, backup_path }
+    }
+    fn needs_user(id: &str, message: &str, backup_path: Option<String>) -> Self {
+        Self { client_id: id.to_string(), ok: true, needs_user: true, message: message.to_string(), backup_path }
+    }
+}
+
+// ─── Archivos de configuración ────────────────────────────────
 
 /// Lee y parsea la config. `Ok(None)` si no existe o está vacía;
 /// `Err` con mensaje accionable si el JSON es inválido (no se toca el archivo).
@@ -204,6 +283,11 @@ fn write_atomic(path: &Path, contents: &str) -> std::io::Result<()> {
     let tmp = path.with_extension("json.tmp");
     fs::write(&tmp, contents)?;
     fs::rename(&tmp, path)
+}
+
+fn write_config(path: &Path, config: &Value) -> Result<(), String> {
+    let pretty = serde_json::to_string_pretty(config).map_err(|e| format!("Could not serialize config: {}", e))?;
+    write_atomic(path, &pretty).map_err(|e| format!("Could not write config: {}", e))
 }
 
 /// Inserta/actualiza `mcpServers.kiba` con la entrada de ese cliente. Crea `mcpServers` si falta.
@@ -240,204 +324,166 @@ fn remove_kiba(config: &mut Value) -> bool {
     removed
 }
 
-fn install_one(client: &McpClient) -> InstallResult {
+/// Quita la entrada `kiba` de un archivo, con copia previa. Preserva el resto de
+/// `mcpServers` y cualquier otro ajuste. NO restaura el `.bak` (pudo quedar
+/// contaminado al reinstalar). `Ok((false, None))` si no había entrada: no se toca.
+fn remove_entry_at(path: &Path) -> Result<(bool, Option<String>), String> {
+    let Some(mut config) = read_config(path)? else {
+        return Ok((false, None));
+    };
+    if config.get("mcpServers").and_then(|m| m.get("kiba")).is_none() {
+        return Ok((false, None));
+    }
+    let backup_path = backup(path)?;
+    remove_kiba(&mut config);
+    write_config(path, &config)?;
+    Ok((true, backup_path))
+}
+
+// ─── Instalar ─────────────────────────────────────────────────
+
+fn install_config_client(client: &McpClient) -> InstallResult {
+    let id = client.id.as_str();
     let path = PathBuf::from(&client.config_path);
 
-    // Ensure parent dir exists
     if let Some(parent) = path.parent() {
         if !parent.exists() {
             if let Err(e) = fs::create_dir_all(parent) {
-                return InstallResult {
-                    client_id: client.id.clone(),
-                    ok: false,
-                    message: format!("Could not create directory: {}", e),
-                    backup_path: None,
-                };
+                return InstallResult::fail(id, format!("Could not create directory: {}", e), None);
             }
         }
     }
 
-    // Read existing config (or start fresh)
     let mut config = match read_config(&path) {
         Ok(Some(v)) => v,
         Ok(None) => json!({}),
-        Err(e) => {
-            return InstallResult { client_id: client.id.clone(), ok: false, message: e, backup_path: None }
-        }
+        Err(e) => return InstallResult::fail(id, e, None),
     };
-
-    // Backup before touching
     let backup_path = match backup(&path) {
         Ok(b) => b,
-        Err(e) => {
-            return InstallResult { client_id: client.id.clone(), ok: false, message: e, backup_path: None }
-        }
+        Err(e) => return InstallResult::fail(id, e, None),
     };
-
-    // Inject mcpServers.kiba
-    if let Err(e) = inject_kiba(&mut config, mcp_block_for(&client.id)) {
-        return InstallResult { client_id: client.id.clone(), ok: false, message: e, backup_path };
+    if let Err(e) = inject_kiba(&mut config, mcp_block_for(id)) {
+        return InstallResult::fail(id, e, backup_path);
     }
+    if let Err(e) = write_config(&path, &config) {
+        return InstallResult::fail(id, e, backup_path);
+    }
+    InstallResult::ok(id, "Installed", backup_path)
+}
 
-    // Serialize + atomic write
-    let pretty = match serde_json::to_string_pretty(&config) {
-        Ok(s) => s,
-        Err(e) => {
-            return InstallResult {
-                client_id: client.id.clone(),
-                ok: false,
-                message: format!("Could not serialize config: {}", e),
-                backup_path,
-            }
+/// Abre la extensión con Claude Desktop, que muestra su ventana de instalación.
+fn open_in_claude_desktop(extension: &Path) -> Result<(), String> {
+    let launcher = claude_desktop_launcher().ok_or_else(|| "Claude Desktop is not installed".to_string())?;
+    let result = match launcher {
+        DesktopLauncher::Exe(exe) => std::process::Command::new(exe).arg(extension).spawn().map(|_| ()),
+        DesktopLauncher::MacApp(app) => std::process::Command::new("open")
+            .arg("-a")
+            .arg(app)
+            .arg(extension)
+            .spawn()
+            .map(|_| ()),
+        DesktopLauncher::Association => {
+            return tauri_plugin_opener::open_path(extension, None::<&str>)
+                .map_err(|e| format!("Could not open the Kiba extension: {}", e));
         }
     };
-    if let Err(e) = write_atomic(&path, &pretty) {
-        return InstallResult {
-            client_id: client.id.clone(),
-            ok: false,
-            message: format!("Could not write config: {}", e),
+    result.map_err(|e| format!("Could not open Claude Desktop: {}", e))
+}
+
+fn install_claude_desktop(client: &McpClient, extension: Option<PathBuf>) -> InstallResult {
+    let id = client.id.as_str();
+    // La entrada vieja (`npx -y kiba-mcp`) se quita para no tener Kiba dos veces.
+    let mut backup_path = None;
+    for dir in claude_desktop_data_dirs() {
+        match remove_entry_at(&desktop_config_file(&dir)) {
+            Ok((_, b)) => backup_path = backup_path.or(b),
+            Err(e) => return InstallResult::fail(id, e, backup_path),
+        }
+    }
+    let Some(extension) = extension.filter(|p| p.exists()) else {
+        return InstallResult::fail(id, "The Kiba extension is missing from this installer".to_string(), backup_path);
+    };
+    match open_in_claude_desktop(&extension) {
+        Ok(()) => InstallResult::needs_user(
+            id,
+            "Claude Desktop opened the Kiba extension. Click Install there to finish.",
             backup_path,
-        };
+        ),
+        Err(e) => InstallResult::fail(id, e, backup_path),
     }
+}
 
-    InstallResult {
-        client_id: client.id.clone(),
-        ok: true,
-        message: "Installed".to_string(),
-        backup_path,
-    }
+fn bundled_extension_path(app: &AppHandle) -> Option<PathBuf> {
+    app.path().resolve(EXTENSION_RESOURCE, BaseDirectory::Resource).ok()
 }
 
 #[tauri::command]
-fn install(client_ids: Vec<String>) -> Vec<InstallResult> {
+fn install(app: AppHandle, client_ids: Vec<String>) -> Vec<InstallResult> {
     let detected = detect_clients();
-    let mut results = vec![];
-    for id in client_ids {
-        match detected.iter().find(|c| c.id == id) {
-            Some(c) => results.push(install_one(c)),
-            None => results.push(InstallResult {
-                client_id: id,
-                ok: false,
-                message: "Client not found in detection".to_string(),
-                backup_path: None,
-            }),
-        }
-    }
-    results
+    client_ids
+        .into_iter()
+        .map(|id| match detected.iter().find(|c| c.id == id) {
+            Some(c) if c.method == "extension" => install_claude_desktop(c, bundled_extension_path(&app)),
+            Some(c) => install_config_client(c),
+            None => InstallResult::fail(&id, "Client not found in detection".to_string(), None),
+        })
+        .collect()
 }
 
-// ─── Uninstall ───────────────────────────────────────────────
+// ─── Quitar ───────────────────────────────────────────────────
 
-/// Quita quirúrgicamente el bloque `kiba` de la config del cliente, preservando
-/// el resto de `mcpServers` y cualquier otro ajuste del usuario. NO restaura el
-/// `.bak` (que pudo quedar contaminado al reinstalar) — solo borra la clave kiba.
-fn uninstall_one(client: &McpClient) -> InstallResult {
-    let path = PathBuf::from(&client.config_path);
-
-    let mut config = match read_config(&path) {
-        Ok(Some(v)) => v,
-        Ok(None) => {
-            return InstallResult {
-                client_id: client.id.clone(),
-                ok: true,
-                message: "Not installed (no config file)".to_string(),
-                backup_path: None,
-            }
-        }
-        Err(e) => {
-            return InstallResult { client_id: client.id.clone(), ok: false, message: e, backup_path: None }
-        }
-    };
-
-    // Si kiba no está, no tocamos el archivo (idempotente).
-    let present = config
-        .get("mcpServers")
-        .and_then(|m| m.get("kiba"))
-        .is_some();
-    if !present {
-        return InstallResult {
-            client_id: client.id.clone(),
-            ok: true,
-            message: "kiba was not configured".to_string(),
-            backup_path: None,
-        };
+fn uninstall_config_client(client: &McpClient) -> InstallResult {
+    let id = client.id.as_str();
+    match remove_entry_at(Path::new(&client.config_path)) {
+        Ok((true, backup_path)) => InstallResult::ok(id, "Removed", backup_path),
+        Ok((false, _)) => InstallResult::ok(id, "kiba was not configured", None),
+        Err(e) => InstallResult::fail(id, e, None),
     }
+}
 
-    // Backup antes de modificar
-    let backup_path = match backup(&path) {
-        Ok(b) => b,
-        Err(e) => {
-            return InstallResult { client_id: client.id.clone(), ok: false, message: e, backup_path: None }
+/// Claude Desktop guarda sus extensiones en un registro propio que no conviene
+/// editar con la aplicación abierta: el instalador quita la entrada vieja, si la
+/// hay, y la extensión la quita el usuario desde los ajustes de Claude Desktop.
+fn uninstall_claude_desktop(client: &McpClient) -> InstallResult {
+    let id = client.id.as_str();
+    let dirs = claude_desktop_data_dirs();
+    let mut backup_path = None;
+    for dir in &dirs {
+        match remove_entry_at(&desktop_config_file(dir)) {
+            Ok((_, b)) => backup_path = backup_path.or(b),
+            Err(e) => return InstallResult::fail(id, e, backup_path),
         }
-    };
-
-    remove_kiba(&mut config);
-
-    let pretty = match serde_json::to_string_pretty(&config) {
-        Ok(s) => s,
-        Err(e) => {
-            return InstallResult {
-                client_id: client.id.clone(),
-                ok: false,
-                message: format!("Could not serialize config: {}", e),
-                backup_path,
-            }
-        }
-    };
-    if let Err(e) = write_atomic(&path, &pretty) {
-        return InstallResult {
-            client_id: client.id.clone(),
-            ok: false,
-            message: format!("Could not write config: {}", e),
+    }
+    if dirs.iter().any(|d| installed_extension_version(d).is_some()) {
+        InstallResult::needs_user(
+            id,
+            "Remove the extension in Claude Desktop: Settings → Extensions → Kiba → Uninstall.",
             backup_path,
-        };
-    }
-
-    InstallResult {
-        client_id: client.id.clone(),
-        ok: true,
-        message: "Removed".to_string(),
-        backup_path,
+        )
+    } else {
+        InstallResult::ok(id, "Removed", backup_path)
     }
 }
 
 #[tauri::command]
 fn uninstall(client_ids: Vec<String>) -> Vec<InstallResult> {
     let detected = detect_clients();
-    let mut results = vec![];
-    for id in client_ids {
-        match detected.iter().find(|c| c.id == id) {
-            Some(c) => results.push(uninstall_one(c)),
-            None => results.push(InstallResult {
-                client_id: id,
-                ok: false,
-                message: "Client not found in detection".to_string(),
-                backup_path: None,
-            }),
-        }
-    }
-    results
-}
-
-#[tauri::command]
-fn open_url(url: String) -> Result<(), String> {
-    // Delegated to plugin-opener at the frontend layer; this stub kept for
-    // explicit invocation if needed.
-    let _ = url;
-    Ok(())
+    client_ids
+        .into_iter()
+        .map(|id| match detected.iter().find(|c| c.id == id) {
+            Some(c) if c.method == "extension" => uninstall_claude_desktop(c),
+            Some(c) => uninstall_config_client(c),
+            None => InstallResult::fail(&id, "Client not found in detection".to_string(), None),
+        })
+        .collect()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![
-            detect_clients,
-            check_node,
-            install,
-            uninstall,
-            open_url
-        ])
+        .invoke_handler(tauri::generate_handler![detect_clients, install, uninstall])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
@@ -446,10 +492,21 @@ pub fn run() {
 mod tests {
     use super::*;
 
+    fn temp_dir(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("kiba-installer-{}-{}", tag, std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn config_client(id: &str, path: &Path) -> McpClient {
+        detect_config_client(id, id, path.to_path_buf())
+    }
+
     #[test]
     fn inject_adds_kiba_and_preserves_others() {
         let mut c = json!({ "mcpServers": { "other": { "command": "x" } } });
-        inject_kiba(&mut c, mcp_block()).unwrap();
+        inject_kiba(&mut c, mcp_block_for("cursor")).unwrap();
         assert!(c["mcpServers"]["kiba"].is_object());
         assert!(c["mcpServers"]["other"].is_object()); // preservado
     }
@@ -457,29 +514,21 @@ mod tests {
     #[test]
     fn inject_is_idempotent() {
         let mut c = json!({});
-        inject_kiba(&mut c, mcp_block()).unwrap();
-        inject_kiba(&mut c, mcp_block()).unwrap();
+        inject_kiba(&mut c, mcp_block_for("cursor")).unwrap();
+        inject_kiba(&mut c, mcp_block_for("cursor")).unwrap();
         assert!(c["mcpServers"]["kiba"].is_object()); // un solo objeto kiba, sin duplicar
     }
 
     #[test]
     fn inject_errors_on_non_object_mcpservers() {
         let mut c = json!({ "mcpServers": [] });
-        assert!(inject_kiba(&mut c, mcp_block()).is_err());
+        assert!(inject_kiba(&mut c, mcp_block_for("cursor")).is_err());
     }
 
     #[test]
     fn claude_code_and_cursor_use_the_remote_connector() {
         assert_eq!(mcp_block_for("claude-code"), json!({ "type": "http", "url": REMOTE_MCP_URL }));
         assert_eq!(mcp_block_for("cursor"), json!({ "url": REMOTE_MCP_URL }));
-        assert!(!needs_node("claude-code"));
-        assert!(!needs_node("cursor"));
-    }
-
-    #[test]
-    fn claude_desktop_still_runs_a_local_program() {
-        assert!(mcp_block_for("claude-desktop").get("command").is_some());
-        assert!(needs_node("claude-desktop"));
     }
 
     #[test]
@@ -508,17 +557,16 @@ mod tests {
 
     #[test]
     fn old_installation_is_detected_as_outdated_and_updated() {
-        let dir = std::env::temp_dir().join(format!("kiba-installer-upd-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
+        let dir = temp_dir("upd");
         let path = dir.join("mcp.json");
         fs::write(&path, r#"{"mcpServers":{"kiba":{"command":"npx","args":["-y","kiba-mcp"]}}}"#).unwrap();
 
-        let before = detect_client("cursor", "Cursor", path.clone());
+        let before = config_client("cursor", &path);
         assert!(before.already_installed);
         assert!(!before.up_to_date, "la entrada npx vieja no es la actual");
 
-        assert!(install_one(&before).ok);
-        let after = detect_client("cursor", "Cursor", path.clone());
+        assert!(install_config_client(&before).ok);
+        let after = config_client("cursor", &path);
         assert!(after.up_to_date, "tras instalar queda la entrada remota");
 
         let _ = fs::remove_dir_all(&dir);
@@ -526,23 +574,13 @@ mod tests {
 
     #[test]
     fn install_then_uninstall_roundtrip_on_temp_file() {
-        let dir = std::env::temp_dir().join(format!("kiba-installer-test-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
+        let dir = temp_dir("roundtrip");
         let path = dir.join("cfg.json");
         // config previa con OTRO mcp server que debe sobrevivir
         fs::write(&path, r#"{"mcpServers":{"other":{"command":"x"}},"theme":"dark"}"#).unwrap();
-        let client = McpClient {
-            id: "t".into(),
-            name: "T".into(),
-            config_path: path.to_string_lossy().to_string(),
-            exists: true,
-            already_installed: false,
-            needs_node: false,
-            up_to_date: false,
-        };
+        let client = config_client("cursor", &path);
 
-        // install
-        let r = install_one(&client);
+        let r = install_config_client(&client);
         assert!(r.ok, "install: {}", r.message);
         let after: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert!(after["mcpServers"]["kiba"].is_object());
@@ -550,10 +588,9 @@ mod tests {
         assert_eq!(after["theme"], "dark"); // resto de la config intacto
 
         // re-install no duplica
-        assert!(install_one(&client).ok);
+        assert!(install_config_client(&client).ok);
 
-        // uninstall
-        let u = uninstall_one(&client);
+        let u = uninstall_config_client(&client);
         assert!(u.ok, "uninstall: {}", u.message);
         let after2: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert!(after2.get("mcpServers").and_then(|m| m.get("kiba")).is_none(), "kiba debe irse");
@@ -561,8 +598,78 @@ mod tests {
         assert_eq!(after2["theme"], "dark");
 
         // uninstall idempotente
-        assert!(uninstall_one(&client).ok);
+        assert!(uninstall_config_client(&client).ok);
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    // ─── Claude Desktop ───
+
+    fn write_registry(dir: &Path, name: &str, version: &str) {
+        let registry = json!({ "extensions": { format!("local.mcpb.{0}.{0}", name): {
+            "id": format!("local.mcpb.{0}.{0}", name),
+            "version": version,
+            "manifest": { "name": name, "version": version }
+        } } });
+        fs::write(dir.join("extensions-installations.json"), registry.to_string()).unwrap();
+    }
+
+    #[test]
+    fn bundled_version_comes_from_the_connector_package() {
+        let pkg: Value = serde_json::from_str(include_str!("../../../mcp-server/package.json")).unwrap();
+        assert_eq!(bundled_extension_version(), pkg["version"].as_str().unwrap());
+        assert!(!bundled_extension_version().is_empty());
+    }
+
+    #[test]
+    fn desktop_without_kiba_is_not_installed() {
+        let dir = temp_dir("cd-empty");
+        write_registry(&dir, "other-extension", "1.0.0");
+        let c = detect_claude_desktop_in(&[dir.clone()], true, "0.1.9");
+        assert_eq!(c.method, "extension");
+        assert!(c.exists);
+        assert!(!c.already_installed);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn desktop_with_current_extension_is_up_to_date() {
+        let dir = temp_dir("cd-current");
+        write_registry(&dir, EXTENSION_NAME, "0.1.9");
+        let c = detect_claude_desktop_in(&[dir.clone()], true, "0.1.9");
+        assert!(c.already_installed);
+        assert!(c.up_to_date);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn desktop_with_older_extension_needs_update() {
+        let dir = temp_dir("cd-old-ext");
+        write_registry(&dir, EXTENSION_NAME, "0.1.8");
+        let c = detect_claude_desktop_in(&[dir.clone()], true, "0.1.9");
+        assert!(c.already_installed);
+        assert!(!c.up_to_date);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn desktop_npx_entry_counts_as_an_old_installation() {
+        let dir = temp_dir("cd-npx");
+        write_registry(&dir, EXTENSION_NAME, "0.1.9");
+        fs::write(
+            desktop_config_file(&dir),
+            r#"{"mcpServers":{"kiba":{"command":"cmd","args":["/c","npx","-y","kiba-mcp"]}}}"#,
+        )
+        .unwrap();
+        let c = detect_claude_desktop_in(&[dir.clone()], true, "0.1.9");
+        assert!(c.already_installed);
+        assert!(!c.up_to_date, "con la entrada vieja, Kiba quedaría dos veces");
+
+        // Al instalar o quitar, la entrada vieja sale y lo demás se conserva.
+        let (removed, backup) = remove_entry_at(&desktop_config_file(&dir)).unwrap();
+        assert!(removed);
+        assert!(backup.is_some());
+        assert!(detect_claude_desktop_in(&[dir.clone()], true, "0.1.9").up_to_date);
         let _ = fs::remove_dir_all(&dir);
     }
 }

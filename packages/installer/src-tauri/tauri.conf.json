@@ -39,6 +39,9 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "resources": {
+      "resources/kiba.mcpb": "kiba.mcpb"
+    },
     "windows": {
       "nsis": {
         "installMode": "currentUser"

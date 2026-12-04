@@ -453,6 +453,13 @@ button.secondary:hover {
   font-size: 16px;
 }
 
+/* Falta un paso del usuario en el cliente (p. ej. confirmar la extensión en Claude Desktop). */
+.result.pending {
+  border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 7%, transparent);
+}
+
+.result.pending .result-icon { color: var(--color-primary); }
 .result.ok .result-icon { color: var(--color-success); }
 .result.fail .result-icon { color: var(--color-danger); }
 

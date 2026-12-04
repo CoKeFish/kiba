@@ -5,7 +5,10 @@
   "private": true,
   "scripts": {
     "tauri": "tauri",
+    "mcpb": "node ../mcp-server/scripts/build-mcpb.mjs src-tauri/resources/kiba.mcpb",
+    "predev": "npm run mcpb",
     "dev": "tauri dev",
+    "prebuild": "npm run mcpb",
     "build": "tauri build"
   },
   "devDependencies": {

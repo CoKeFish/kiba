@@ -18,19 +18,25 @@ right path on their OS.
    other setting you had.
 5. Closes with a "Open Dashboard" button so the user lands at signup.
 
-Claude Code and Cursor connect to Kiba's remote MCP server
-(`https://api.kiba.tools/mcp`) and sign in themselves the first time, so they
-need nothing else installed. Claude Desktop still launches `npx -y kiba-mcp`,
-so it needs Node.js: if Node.js is missing, Claude Desktop is shown as
-"Needs Node.js" with a link to `nodejs.org`, and the other clients can still
-be installed.
+None of the clients needs Node.js on the computer:
+
+- **Claude Code and Cursor** connect to Kiba's remote MCP server
+  (`https://api.kiba.tools/mcp`) and sign in themselves the first time.
+- **Claude Desktop** gets Kiba as a desktop extension (`kiba.mcpb`) that ships
+  inside the installer. The installer opens it with Claude Desktop, which shows
+  its own install window: the user clicks **Install** there, and Claude Desktop
+  runs the extension with its built-in Node.js. An old `npx -y kiba-mcp` entry
+  in `claude_desktop_config.json` is removed so Kiba doesn't load twice.
 
 ## Stack
 
 - **Tauri 2** (Rust + WebView2 on Windows). Final binary ~3-5 MB.
 - **Frontend**: vanilla HTML/CSS/JS, dark Solana palette, ~3 KB total.
-- **Backend**: Rust commands (`detect_clients`, `check_node`, `install`)
+- **Backend**: Rust commands (`detect_clients`, `install`, `uninstall`)
   invoked from JS via `@tauri-apps/api`.
+- **Claude Desktop extension**: `src-tauri/resources/kiba.mcpb`, built from
+  `packages/mcp-server` by `npm run mcpb` (runs automatically before `npm run
+  dev` and `npm run build`). Its version is the `kiba-mcp` version.
 - **No frameworks**, no build step for the frontend, no Node bundler.
 
 ## Build prerequisites
@@ -38,7 +44,9 @@ be installed.
 1. **Rust** (any recent stable). Install via `winget install Rustlang.Rustup`
    on Windows.
 2. **MSVC Build Tools** (Windows only): `winget install Microsoft.VisualStudio.2022.BuildTools --silent --override "--wait --quiet --add Microsoft.VisualStudio.Workload.VCTools"`
-3. **Node.js** ≥ 18 (for the Tauri CLI npm wrapper).
+3. **Node.js** ≥ 18 (for the Tauri CLI npm wrapper and to build the extension).
+4. The connector's dependencies, from the repository root:
+   `npm ci --workspace=kiba-mcp`.
 
 After installing, verify:
 
@@ -59,11 +67,14 @@ npm install
 # 2. Generate icons (writes PNGs + .ico/.icns into src-tauri/icons/)
 npx tauri icon app-icon.png
 
-# 3. Dev mode (live-reload while iterating)
+# 3. Dev mode (live-reload while iterating). Builds the extension first.
 npm run dev
 
 # 4. Production bundle (produces .exe + .msi installer in src-tauri/target/release/bundle/)
 npm run build
+
+# Rust tests (need the extension in src-tauri/resources/: run `npm run mcpb` once)
+cd src-tauri && cargo test
 ```
 
 The Windows bundle lives at:
@@ -82,9 +93,33 @@ The source icon (`app-icon.png`, 1024×1024) is generated programmatically by
 real logo, drop your own 1024×1024 PNG over `app-icon.png` and re-run
 `npx tauri icon app-icon.png`.
 
+## How Claude Desktop gets Kiba
+
+1. Detection looks for Claude Desktop's data folders (see the table below) and
+   reads `extensions-installations.json` there. Kiba counts as installed if an
+   extension named `kiba` is registered, and as up to date if its version is
+   the one bundled in this installer and there is no old `npx` entry left.
+2. On install, the installer removes an old `kiba` entry from
+   `claude_desktop_config.json` (with a `.json.bak` copy), then opens
+   `kiba.mcpb`:
+   - Windows, Microsoft Store version: `claude-desktop.exe <file>` (the
+     package's execution alias in `%LOCALAPPDATA%\Microsoft\WindowsApps`).
+     Tested on Claude Desktop 6.28899.6.0.
+   - Windows, classic version (`%LOCALAPPDATA%\AnthropicClaude`): opens the
+     file with the app associated to `.mcpb`. Not tested yet.
+   - macOS: `open -a Claude <file>`. Not tested yet.
+   - Linux: there is no Claude Desktop for Linux.
+3. The result says that one step is left: clicking **Install** in Claude
+   Desktop.
+
+Uninstall removes an old `npx` entry if there is one. Claude Desktop keeps its
+extensions in its own registry, which the installer does not edit while the
+app may be running: the result tells the user to remove Kiba in **Settings →
+Extensions**.
+
 ## How the JSON injection works
 
-For each client config it touches, the installer:
+For Cursor and Claude Code, the installer:
 
 1. Reads the existing JSON (or creates `{}` if missing).
 2. Copies the file to `<path>.bak`.
@@ -94,7 +129,6 @@ For each client config it touches, the installer:
    |---|---|
    | Claude Code | `{ "type": "http", "url": "https://api.kiba.tools/mcp" }` |
    | Cursor | `{ "url": "https://api.kiba.tools/mcp" }` |
-   | Claude Desktop | `{ "command": "npx", "args": ["-y", "kiba-mcp"], "env": { "KIBA_URL": "https://api.kiba.tools" } }` (on Windows, `"command": "cmd"` with `["/c", "npx", "-y", "kiba-mcp"]`) |
 
    An older `npx` entry in Claude Code or Cursor is replaced by the remote one
    when you install again.
@@ -103,10 +137,10 @@ For each client config it touches, the installer:
 It does NOT touch any other key in the file. If `mcpServers` already exists,
 only the `kiba` entry inside it is overwritten.
 
-## Config paths inspected
+## Paths inspected
 
 | Client | Windows | macOS | Linux |
 |---|---|---|---|
-| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json` | `~/Library/Application Support/Claude/claude_desktop_config.json` | `~/.config/Claude/claude_desktop_config.json` |
+| Claude Desktop (data folders) | `%APPDATA%\Claude`, `%LOCALAPPDATA%\Claude-Data\claude_*` (Microsoft Store), `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude` | `~/Library/Application Support/Claude` | — |
 | Cursor | `%USERPROFILE%\.cursor\mcp.json` | `~/.cursor/mcp.json` | `~/.cursor/mcp.json` |
 | Claude Code (CLI) | `%USERPROFILE%\.claude.json` | `~/.claude.json` | `~/.claude.json` |

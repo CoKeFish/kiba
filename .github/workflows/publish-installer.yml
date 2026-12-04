@@ -33,6 +33,11 @@ jobs:
         with:
           workspaces: packages/installer/src-tauri
 
+      # `npm run build` arma antes la extensión de Claude Desktop (kiba.mcpb) desde
+      # packages/mcp-server, que necesita sus dependencias del workspace.
+      - name: Install connector deps (Claude Desktop extension)
+        run: npm ci --workspace=kiba-mcp --no-audit --no-fund
+
       - name: Install Tauri CLI
         working-directory: packages/installer
         run: npm install --no-audit --no-fund
@@ -49,6 +54,7 @@ jobs:
           mkdir -p dist
           cp "$(ls "$base"/nsis/*-setup.exe | head -1)" "dist/Kiba-Installer-x64-setup.exe"
           cp "$(ls "$base"/msi/*.msi | head -1)" "dist/Kiba-Installer-x64.msi"
+          cp packages/installer/src-tauri/resources/kiba.mcpb dist/kiba.mcpb
           ls -la dist
 
       - name: Upload build artifacts
@@ -64,11 +70,15 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: Kiba Installer ${{ github.ref_name }}
           body: |
-            One-click MCP installer for Kiba. Installs the kiba MCP server in
-            Claude Desktop, Cursor and Claude Code. Per-user, no admin required.
+            One-click installer for Kiba. Connects Claude Code and Cursor to
+            Kiba's remote connector and opens the Kiba extension in Claude
+            Desktop. Per-user, no admin rights and no Node.js required.
             Apunta al gateway de producción vivo.
 
             Descarga: **Kiba-Installer-x64-setup.exe** (o el .msi).
+            **kiba.mcpb**: la extensión de Claude Desktop sola, para instalarla
+            a mano (Ajustes → Extensiones).
           files: |
             dist/Kiba-Installer-x64-setup.exe
             dist/Kiba-Installer-x64.msi
+            dist/kiba.mcpb

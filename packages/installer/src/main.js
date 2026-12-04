@@ -4,10 +4,8 @@ const { invoke } = window.__TAURI__.core;
 const { openUrl } = window.__TAURI__.opener;
 
 const DASHBOARD_URL = "https://app.kiba.tools";
-const NODEJS_URL = "https://nodejs.org/en/download";
 
 let detectedClients = [];
-let hasNode = true;
 let selectedIds = new Set();
 let mode = "install"; // "install" | "uninstall"
 
@@ -21,25 +19,19 @@ function showScreen(name) {
 function renderClients() {
   const list = $("client-list");
   list.innerHTML = "";
-  let blockedByNode = false;
   for (const c of detectedClients) {
     // Una instalación vieja (otra entrada `kiba`) se puede actualizar.
     const outdated = c.already_installed && !c.up_to_date;
-    // Solo los clientes que lanzan un programa local (Claude Desktop) necesitan Node.
-    const missingNode = mode === "install" && c.needs_node && !hasNode && !c.up_to_date;
-    if (missingNode) blockedByNode = true;
     // En install: seleccionable si falta o está desactualizado. En uninstall: solo si está.
     const selectable =
-      mode === "install" ? (!c.already_installed || outdated) && !missingNode : c.already_installed;
+      mode === "install" ? !c.already_installed || outdated : c.already_installed;
     const li = document.createElement("li");
     li.className = "client";
     if (!selectable) li.classList.add("disabled");
 
     let tagHtml;
     if (mode === "install") {
-      tagHtml = missingNode
-        ? '<span class="tag notfound">Needs Node.js</span>'
-        : outdated
+      tagHtml = outdated
         ? '<span class="tag detected">Update available</span>'
         : c.already_installed
         ? '<span class="tag installed">Already installed</span>'
@@ -56,7 +48,7 @@ function renderClients() {
       <input type="checkbox" ${selectable ? "" : "disabled"} />
       <div class="client-meta">
         <div class="client-name">${escapeHtml(c.name)}</div>
-        <div class="client-status">${escapeHtml(c.config_path)}</div>
+        <div class="client-status">${escapeHtml(clientDetail(c))}</div>
       </div>
       ${tagHtml}
     `;
@@ -75,8 +67,12 @@ function renderClients() {
 
     list.appendChild(li);
   }
-  $("node-hint").hidden = !blockedByNode;
   updateInstallButton();
+}
+
+// Claude Desktop recibe Kiba como extensión; los demás, como entrada en su archivo.
+function clientDetail(c) {
+  return c.method === "extension" ? "Desktop extension (kiba.mcpb)" : c.config_path;
 }
 
 function toggleSelection(id, checked, li) {
@@ -124,7 +120,6 @@ function escapeHtml(s) {
 
 async function init() {
   showScreen("loading");
-  hasNode = await invoke("check_node");
   detectedClients = await invoke("detect_clients");
   renderClients();
   showScreen("pick");
@@ -153,9 +148,11 @@ function renderResults(results) {
     const c = detectedClients.find((c) => c.id === r.client_id);
     const name = c?.name ?? r.client_id;
     const li = document.createElement("li");
-    li.className = "result " + (r.ok ? "ok" : "fail");
+    // needs_user: el instalador hizo su parte y falta un paso en el cliente.
+    const state = !r.ok ? "fail" : r.needs_user ? "pending" : "ok";
+    li.className = "result " + state;
     li.innerHTML = `
-      <span class="result-icon">${r.ok ? "✓" : "✗"}</span>
+      <span class="result-icon">${{ ok: "✓", fail: "✗", pending: "→" }[state]}</span>
       <span><strong>${escapeHtml(name)}</strong> — ${escapeHtml(r.message)}</span>
     `;
     list.appendChild(li);
@@ -168,9 +165,5 @@ document.addEventListener("DOMContentLoaded", () => {
   $("mode-uninstall").addEventListener("click", () => setMode("uninstall"));
   $("btn-dashboard").addEventListener("click", () => openUrl(DASHBOARD_URL));
   $("btn-close").addEventListener("click", () => window.close());
-  $("open-nodejs").addEventListener("click", (e) => {
-    e.preventDefault();
-    openUrl(NODEJS_URL);
-  });
   init();
 });
