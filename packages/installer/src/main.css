@@ -407,6 +407,17 @@ button.secondary:hover {
   font-weight: 700;
 }
 
+.check--pending { color: var(--color-primary); }
+.check--partial,
+.check--fail { color: var(--color-danger); }
+
+/* Lista sin nada que marcar: lo dice en vez de dejar el botón apagado sin más. */
+.empty-hint {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--color-fg-muted);
+}
+
 .done-mascot {
   position: absolute;
   right: 8px;

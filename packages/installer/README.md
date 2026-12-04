@@ -9,14 +9,23 @@ right path on their OS.
 
 ## What it does
 
-1. Detects which MCP clients you have installed (Claude Desktop, Cursor,
-   Claude Code) by looking for their config files in the standard locations.
-2. Lets you pick which to install in (clients already having Kiba
-   are shown as "Already installed" and disabled).
+1. Detects which MCP clients are installed: Claude Desktop (by its app and
+   data folders), Cursor (`~/.cursor`) and Claude Code (`~/.claude.json`,
+   `~/.claude` or the `claude` command). A client that isn't installed is shown
+   as "Not installed" and can't be selected: the installer never creates config
+   files for apps that aren't there.
+2. Lets you pick which to install in. Clients with the current Kiba are shown
+   as "Already installed"; an older Kiba is shown as "Update available".
 3. Backs up your existing config (`*.json.bak`) before touching anything.
 4. Surgically inserts the `mcpServers.kiba` block, preserving every
-   other setting you had.
-5. Closes with a "Open Dashboard" button so the user lands at signup.
+   other setting you had (Claude Desktop gets an extension instead, see below).
+5. Shows what happened for each client, and the title says so too: done, one
+   more step (marked with →), done with errors, or nothing installed. It
+   closes with an "Open dashboard" button so the user lands at signup.
+6. Uninstall removes Kiba from the selected clients. When no client is left
+   that runs the local connector (the Claude Desktop extension or an old `npx`
+   entry), it also deletes the saved sign-in at `~/.config/kiba/token.json`.
+   The connection can still be revoked in the dashboard, under Credentials.
 
 None of the clients needs Node.js on the computer:
 

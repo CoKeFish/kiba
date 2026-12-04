@@ -64,15 +64,29 @@ fn kiba_entry(path: &Path) -> Option<Value> {
         .and_then(|v| v.get("mcpServers").and_then(|m| m.get("kiba")).cloned())
 }
 
+/// ¿Está instalado el cliente? Cursor crea `~/.cursor` al abrirse por primera vez.
+/// El archivo de Claude Code está en la carpeta del usuario, que siempre existe:
+/// cuenta si ya existe ese archivo, su carpeta `~/.claude` o el comando `claude`.
+fn client_installed(id: &str, config: &Path) -> bool {
+    match id {
+        "claude-code" => {
+            config.exists()
+                || config.parent().map(|h| h.join(".claude").is_dir()).unwrap_or(false)
+                || which::which("claude").is_ok()
+        }
+        _ => config.parent().map(|p| p.is_dir()).unwrap_or(false),
+    }
+}
+
 fn detect_config_client(id: &str, name: &str, path: PathBuf) -> McpClient {
-    let parent_exists = path.parent().map(|p| p.exists()).unwrap_or(false);
+    let installed = client_installed(id, &path);
     let current = kiba_entry(&path);
     McpClient {
         id: id.to_string(),
         name: name.to_string(),
         config_path: path.to_string_lossy().to_string(),
         method: "config".to_string(),
-        exists: parent_exists,
+        exists: installed,
         already_installed: current.is_some(),
         up_to_date: current.as_ref() == Some(&mcp_block_for(id)),
     }
@@ -345,13 +359,8 @@ fn remove_entry_at(path: &Path) -> Result<(bool, Option<String>), String> {
 fn install_config_client(client: &McpClient) -> InstallResult {
     let id = client.id.as_str();
     let path = PathBuf::from(&client.config_path);
-
-    if let Some(parent) = path.parent() {
-        if !parent.exists() {
-            if let Err(e) = fs::create_dir_all(parent) {
-                return InstallResult::fail(id, format!("Could not create directory: {}", e), None);
-            }
-        }
+    if !client.exists {
+        return InstallResult::fail(id, format!("{} is not installed on this computer", client.name), None);
     }
 
     let mut config = match read_config(&path) {
@@ -424,6 +433,9 @@ fn install(app: AppHandle, client_ids: Vec<String>) -> Vec<InstallResult> {
     client_ids
         .into_iter()
         .map(|id| match detected.iter().find(|c| c.id == id) {
+            Some(c) if !c.exists => {
+                InstallResult::fail(&c.id, format!("{} is not installed on this computer", c.name), None)
+            }
             Some(c) if c.method == "extension" => install_claude_desktop(c, bundled_extension_path(&app)),
             Some(c) => install_config_client(c),
             None => InstallResult::fail(&id, "Client not found in detection".to_string(), None),
@@ -466,17 +478,63 @@ fn uninstall_claude_desktop(client: &McpClient) -> InstallResult {
     }
 }
 
+/// Credencial que guarda el conector local (`kiba-mcp`, la extensión de Claude
+/// Desktop y las entradas viejas de `npx`) al iniciar sesión. Cursor y Claude
+/// Code, conectados por dirección, guardan la suya dentro del propio cliente.
+fn saved_credential_path() -> Option<PathBuf> {
+    home().map(|h| h.join(".config").join("kiba").join("token.json"))
+}
+
+/// ¿Alguna entrada `kiba` lanza el conector local (y por tanto usa la credencial)?
+fn uses_local_connector(entry: &Value) -> bool {
+    entry.get("command").is_some()
+}
+
+/// La credencial se borra cuando ya nada la va a usar: no queda ninguna entrada
+/// que lance el conector local y Claude Desktop o no tiene la extensión o el
+/// usuario la está quitando ahora (el resultado le pide quitarla de sus ajustes).
+fn credential_still_needed(desktop_removed: bool) -> bool {
+    let desktop_dirs = claude_desktop_data_dirs();
+    let config_files = [cursor_config_path(), claude_code_config_path()]
+        .into_iter()
+        .flatten()
+        .chain(desktop_dirs.iter().map(|d| desktop_config_file(d)));
+    let local_entry = config_files.filter_map(|p| kiba_entry(&p)).any(|e| uses_local_connector(&e));
+    let extension = desktop_dirs.iter().any(|d| installed_extension_version(d).is_some());
+    local_entry || (extension && !desktop_removed)
+}
+
+/// Borra la credencial guardada. `Ok(true)` si había una.
+fn forget_credential(path: &Path) -> Result<bool, String> {
+    if !path.exists() {
+        return Ok(false);
+    }
+    fs::remove_file(path).map_err(|e| format!("Could not delete the saved Kiba sign-in: {}", e))?;
+    Ok(true)
+}
+
 #[tauri::command]
 fn uninstall(client_ids: Vec<String>) -> Vec<InstallResult> {
     let detected = detect_clients();
-    client_ids
+    let desktop_removed = client_ids.iter().any(|id| id == "claude-desktop");
+    let mut results: Vec<InstallResult> = client_ids
         .into_iter()
         .map(|id| match detected.iter().find(|c| c.id == id) {
             Some(c) if c.method == "extension" => uninstall_claude_desktop(c),
             Some(c) => uninstall_config_client(c),
             None => InstallResult::fail(&id, "Client not found in detection".to_string(), None),
         })
-        .collect()
+        .collect();
+    if !credential_still_needed(desktop_removed) {
+        if let Some(path) = saved_credential_path() {
+            match forget_credential(&path) {
+                Ok(true) => results.push(InstallResult::ok("credential", "Deleted the saved Kiba sign-in", None)),
+                Ok(false) => {}
+                Err(e) => results.push(InstallResult::fail("credential", e, None)),
+            }
+        }
+    }
+    results
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -600,6 +658,50 @@ mod tests {
         // uninstall idempotente
         assert!(uninstall_config_client(&client).ok);
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn absent_client_is_not_installed_into() {
+        let dir = temp_dir("absent");
+        let path = dir.join("no-such-client").join("mcp.json");
+        let c = config_client("cursor", &path);
+        assert!(!c.exists, "sin la carpeta de Cursor, Cursor no está instalado");
+        let r = install_config_client(&c);
+        assert!(!r.ok);
+        assert!(!path.parent().unwrap().exists(), "no se crea la carpeta de un cliente ausente");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn claude_code_counts_as_installed_with_its_config_file() {
+        let dir = temp_dir("cc");
+        let path = dir.join(".claude.json");
+        // Sin archivo ni carpeta `.claude`, solo cuenta si el comando `claude` existe.
+        assert_eq!(client_installed("claude-code", &path), which::which("claude").is_ok());
+        fs::write(&path, "{}").unwrap();
+        assert!(client_installed("claude-code", &path));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn only_entries_that_launch_the_local_connector_use_the_credential() {
+        assert!(uses_local_connector(&json!({ "command": "npx", "args": ["-y", "kiba-mcp"] })));
+        assert!(!uses_local_connector(&mcp_block_for("cursor")));
+        assert!(!uses_local_connector(&mcp_block_for("claude-code")));
+    }
+
+    #[test]
+    fn forgetting_the_credential_deletes_only_that_file() {
+        let dir = temp_dir("cred");
+        let token = dir.join("token.json");
+        let other = dir.join("other.json");
+        fs::write(&token, "{}").unwrap();
+        fs::write(&other, "{}").unwrap();
+        assert!(forget_credential(&token).unwrap());
+        assert!(!token.exists());
+        assert!(other.exists());
+        assert!(!forget_credential(&token).unwrap(), "sin credencial no hay nada que borrar");
         let _ = fs::remove_dir_all(&dir);
     }
 

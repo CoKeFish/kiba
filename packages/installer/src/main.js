@@ -22,9 +22,10 @@ function renderClients() {
   for (const c of detectedClients) {
     // Una instalación vieja (otra entrada `kiba`) se puede actualizar.
     const outdated = c.already_installed && !c.up_to_date;
-    // En install: seleccionable si falta o está desactualizado. En uninstall: solo si está.
+    // En install: seleccionable si el cliente está instalado y Kiba falta o está
+    // desactualizado. En uninstall: solo si tiene Kiba.
     const selectable =
-      mode === "install" ? !c.already_installed || outdated : c.already_installed;
+      mode === "install" ? c.exists && (!c.already_installed || outdated) : c.already_installed;
     const li = document.createElement("li");
     li.className = "client";
     if (!selectable) li.classList.add("disabled");
@@ -37,7 +38,7 @@ function renderClients() {
         ? '<span class="tag installed">Already installed</span>'
         : c.exists
         ? '<span class="tag detected">Detected</span>'
-        : '<span class="tag notfound">Not found</span>';
+        : '<span class="tag notfound">Not installed</span>';
     } else {
       tagHtml = c.already_installed
         ? '<span class="tag installed">Installed</span>'
@@ -67,7 +68,26 @@ function renderClients() {
 
     list.appendChild(li);
   }
+  updateEmptyHint();
   updateInstallButton();
+}
+
+// Si no hay ningún cliente que marcar, decirlo en vez de dejar el botón apagado sin más.
+function updateEmptyHint() {
+  const anySelectable =
+    mode === "install"
+      ? detectedClients.some((c) => c.exists && !(c.already_installed && c.up_to_date))
+      : detectedClients.some((c) => c.already_installed);
+  const noClient = !detectedClients.some((c) => c.exists);
+  const hint = $("empty-hint");
+  hint.textContent = anySelectable
+    ? ""
+    : mode === "uninstall"
+    ? "Kiba isn't installed in any of these clients."
+    : noClient
+    ? "None of these clients is installed. Install Claude Desktop, Cursor or Claude Code first, then reopen this installer."
+    : "Kiba is already installed and up to date in every client.";
+  hint.hidden = anySelectable;
 }
 
 // Claude Desktop recibe Kiba como extensión; los demás, como entrada en su archivo.
@@ -132,13 +152,41 @@ async function runAction() {
   const ids = Array.from(selectedIds);
   const results = await invoke(isInstall ? "install" : "uninstall", { clientIds: ids });
   renderResults(results);
-  $("done-title").textContent = isInstall ? "Done" : "Removed";
-  $("done-note").innerHTML = isInstall
-    ? `Restart your client and you'll see four new tools: <code>list_agents</code>, <code>call_agent</code>, <code>get_balance</code>, <code>get_transactions</code>.`
-    : `Kiba was removed from the selected clients. Restart them to drop the tools.`;
-  // "Open dashboard" no aplica al desinstalar.
-  $("btn-dashboard").style.display = isInstall ? "" : "none";
+  renderSummary(isInstall, results.filter((r) => r.client_id !== "credential"));
   showScreen("done");
+}
+
+// El título y la nota dicen lo que de verdad pasó: todo bien, pasos pendientes o errores.
+function renderSummary(isInstall, results) {
+  const failed = results.filter((r) => !r.ok).length;
+  const pending = results.filter((r) => r.ok && r.needs_user).length;
+  const succeeded = results.length - failed;
+  const state = succeeded === 0 ? "fail" : failed > 0 ? "partial" : pending > 0 ? "pending" : "ok";
+  const title = {
+    fail: isInstall ? "Nothing was installed" : "Nothing was removed",
+    partial: isInstall ? "Installed, with errors" : "Removed, with errors",
+    pending: "One more step",
+    ok: isInstall ? "Done" : "Removed",
+  }[state];
+
+  const notes = [];
+  if (failed > 0) notes.push(succeeded === 0 ? "See the error for each client above." : "Some clients failed: see the error above.");
+  if (pending > 0) notes.push("Finish the steps marked with → in each client.");
+  if (succeeded > 0) {
+    notes.push(
+      isInstall
+        ? "Restart your client to load Kiba's tools. The first time you use one, your browser opens to sign in to Kiba."
+        : "Restart the clients to drop Kiba's tools."
+    );
+  }
+
+  const icon = $("done-icon");
+  icon.textContent = { ok: "✓", pending: "→", partial: "!", fail: "✗" }[state];
+  icon.className = "check check--" + state;
+  $("done-title").textContent = title;
+  $("done-note").textContent = notes.join(" ");
+  // "Open dashboard" solo si algo quedó instalado.
+  $("btn-dashboard").style.display = isInstall && succeeded > 0 ? "" : "none";
 }
 
 function renderResults(results) {
@@ -146,7 +194,7 @@ function renderResults(results) {
   list.innerHTML = "";
   for (const r of results) {
     const c = detectedClients.find((c) => c.id === r.client_id);
-    const name = c?.name ?? r.client_id;
+    const name = c?.name ?? (r.client_id === "credential" ? "Kiba sign-in" : r.client_id);
     const li = document.createElement("li");
     // needs_user: el instalador hizo su parte y falta un paso en el cliente.
     const state = !r.ok ? "fail" : r.needs_user ? "pending" : "ok";

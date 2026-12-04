@@ -39,6 +39,7 @@
             Existing settings are backed up automatically.
           </p>
           <ul id="client-list" class="client-list"></ul>
+          <p id="empty-hint" class="empty-hint" hidden></p>
           <div class="actions">
             <button id="btn-install" class="primary" disabled>Install</button>
           </div>
@@ -54,13 +55,9 @@
       <section id="screen-done" class="screen">
         <div class="screen-card screen-card--done">
           <img src="estrella.png" alt="" aria-hidden class="done-mascot" />
-          <h2><span class="check">✓</span> <span id="done-title">Done</span></h2>
+          <h2><span id="done-icon" class="check">✓</span> <span id="done-title">Done</span></h2>
           <ul id="result-list" class="result-list"></ul>
-          <p class="dim" id="done-note">
-            Restart your client and you'll see four new tools:
-            <code>list_agents</code>, <code>call_agent</code>,
-            <code>get_balance</code>, <code>get_transactions</code>.
-          </p>
+          <p class="dim" id="done-note"></p>
           <div class="actions">
             <button id="btn-dashboard" class="primary">Open dashboard</button>
             <button id="btn-close" class="secondary">Close</button>
