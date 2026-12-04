@@ -46,6 +46,12 @@ jobs:
         working-directory: packages/installer
         run: npm run build
 
+      # Después del build: el build.rs de Tauri exige que exista resources/kiba.mcpb,
+      # que arma `npm run build`. Si una prueba falla, no se publica el release.
+      - name: Run installer tests
+        working-directory: packages/installer/src-tauri
+        run: cargo test --release
+
       - name: Collect + rename bundles (stable names)
         shell: bash
         run: |
