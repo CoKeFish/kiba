@@ -1,6 +1,6 @@
 // Textos del instalador en inglés, español y portugués (los mismos idiomas que el
 // panel y la landing). El idioma sale de la elección guardada o, si no hay, del
-// idioma de Windows; si no es ninguno de los tres, inglés.
+// idioma del sistema; si no es ninguno de los tres, inglés.
 //
 // Los resultados que devuelve Rust traen un `code` estable (installed,
 // desktop_confirm, invalid_json…): aquí se convierte en la frase de cada idioma.

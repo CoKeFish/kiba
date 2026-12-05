@@ -1,10 +1,12 @@
 name: publish-kiba-installer
 
-# Buildea el instalador Tauri para Windows (NSIS .exe + .msi) y Linux (.AppImage,
-# .deb y .rpm) y publica un GitHub release al pushear un tag `installer-v*`. Sin
-# firma de código (Windows SmartScreen mostrará aviso; "More info -> Run anyway").
+# Buildea el instalador Tauri para Windows (NSIS .exe + .msi), Linux (.AppImage,
+# .deb y .rpm) y macOS (.dmg universal) y publica un GitHub release al pushear un
+# tag `installer-v*`. Windows va sin firma de código (SmartScreen mostrará aviso;
+# "More info -> Run anyway"). macOS se firma y notariza si están los secretos de
+# Apple (ver el paso "macOS signing setup"); si no, lleva firma ad-hoc.
 # Los assets se renombran a un nombre ESTABLE sin versión para que
-# `releases/latest/download/Kiba-Installer-x64-setup.exe` (y los de Linux) no se
+# `releases/latest/download/Kiba-Installer-x64-setup.exe` (y los demás) no se
 # rompan entre versiones (los botones Download apuntan a ese nombre fijo).
 #
 # Para liberar una versión del instalador:
@@ -32,6 +34,10 @@ jobs:
           # 22.04: lo que se compila acá corre en Ubuntu 22.04+ y Debian 12+ (glibc).
           - os: ubuntu-22.04
             bundles: deb,rpm,appimage
+          # Un solo .dmg universal (Apple Silicon + Intel).
+          - os: macos-latest
+            bundles: dmg
+            target: universal-apple-darwin
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -46,6 +52,8 @@ jobs:
         with:
           node-version: 20
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: packages/installer/src-tauri
@@ -59,9 +67,39 @@ jobs:
         working-directory: packages/installer
         run: npm install --no-audit --no-fund
 
+      # macOS: con los secretos de Apple, firma con Developer ID y Tauri notariza
+      # solo; sin ellos, firma ad-hoc (Apple Silicon no abre apps sin firma) y
+      # macOS pide permitirla en Privacidad y seguridad la primera vez.
+      - name: macOS signing setup
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$APPLE_CERTIFICATE" ]; then
+            echo "Firma con Developer ID"
+            for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY; do
+              echo "$v=${!v}" >> "$GITHUB_ENV"
+            done
+            if [ -n "$APPLE_ID" ]; then
+              echo "Notarización activada"
+              for v in APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+                echo "$v=${!v}" >> "$GITHUB_ENV"
+              done
+            fi
+          else
+            echo "Sin certificado de Apple: firma ad-hoc"
+            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+          fi
+
       - name: Build installer (${{ matrix.bundles }})
         working-directory: packages/installer
-        run: npm run build -- --bundles ${{ matrix.bundles }}
+        run: npm run build -- --bundles ${{ matrix.bundles }} ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
 
       # Después del build: el build.rs de Tauri exige que exista resources/kiba.mcpb,
       # que arma `npm run build`. Si una prueba falla, no se publica el release.
@@ -73,9 +111,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base="packages/installer/src-tauri/target/release/bundle"
+          base="packages/installer/src-tauri/target/${{ matrix.target && format('{0}/', matrix.target) || '' }}release/bundle"
           mkdir -p dist
-          if [ "$RUNNER_OS" = "Windows" ]; then
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            cp "$(ls "$base"/dmg/*.dmg | head -1)" "dist/Kiba-Installer-universal.dmg"
+          elif [ "$RUNNER_OS" = "Windows" ]; then
             cp "$(ls "$base"/nsis/*-setup.exe | head -1)" "dist/Kiba-Installer-x64-setup.exe"
             cp "$(ls "$base"/msi/*.msi | head -1)" "dist/Kiba-Installer-x64.msi"
             # La extensión es la misma en todos los sistemas: se publica una vez.
@@ -122,6 +162,7 @@ jobs:
             - **Linux (x86_64):** Kiba-Installer-x86_64.AppImage (cualquier
               distribución), Kiba-Installer-amd64.deb (Ubuntu, Debian) o
               Kiba-Installer-x86_64.rpm (Fedora y derivadas).
+            - **macOS (Apple Silicon e Intel):** Kiba-Installer-universal.dmg.
             **kiba.mcpb**: la extensión de Claude Desktop sola, para instalarla
             a mano (Ajustes → Extensiones).
           files: |
@@ -130,5 +171,6 @@ jobs:
             dist/Kiba-Installer-x86_64.AppImage
             dist/Kiba-Installer-amd64.deb
             dist/Kiba-Installer-x86_64.rpm
+            dist/Kiba-Installer-universal.dmg
             dist/kiba.mcpb
           fail_on_unmatched_files: true

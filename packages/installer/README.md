@@ -2,8 +2,8 @@
 
 A double-clickable app that installs the Kiba MCP server into Claude
 Desktop, Cursor, and/or Claude Code — without the user ever opening a terminal.
-It ships for Windows (`.exe`, `.msi`) and Linux x86_64 (`.AppImage`, `.deb`,
-`.rpm`).
+It ships for Windows (`.exe`, `.msi`), macOS (one universal `.dmg` for Apple
+Silicon and Intel) and Linux x86_64 (`.AppImage`, `.deb`, `.rpm`).
 
 Solves the friction that today blocks non-technical users from giving their
 LLM real capabilities: copying API keys, editing JSON configs, finding the
@@ -41,8 +41,8 @@ None of the clients needs Node.js on the computer:
 
 ## Stack
 
-- **Tauri 2** (Rust + WebView2 on Windows, WebKitGTK on Linux). Final binary
-  ~3-5 MB.
+- **Tauri 2** (Rust + WebView2 on Windows, WKWebView on macOS, WebKitGTK on
+  Linux). Final binary ~3-5 MB.
 - **Frontend**: vanilla HTML/CSS/JS, dark Solana palette, ~3 KB total.
 - **Backend**: Rust commands (`detect_clients`, `install`, `uninstall`)
   invoked from JS via `@tauri-apps/api`.
@@ -56,7 +56,7 @@ None of the clients needs Node.js on the computer:
 The installer speaks English, Spanish and Portuguese, like the dashboard and
 the landing:
 
-- **The app** (`src/i18n.js`): it opens in the Windows display language (or
+- **The app** (`src/i18n.js`): it opens in the system language (or
   English if it's none of the three), and the selector at the top right
   changes it; the choice is remembered. Static texts carry `data-i18n` keys.
 - **Results** come from Rust as a stable `code` (`installed`, `desktop_confirm`,
@@ -77,6 +77,9 @@ the landing:
    libayatana-appindicator3-dev librsvg2-dev patchelf` (plus `rpm` to build the
    `.rpm`). Build on Ubuntu 22.04, as CI does, so the result runs on 22.04 and
    later.
+   On macOS instead: the Xcode Command Line Tools (`xcode-select --install`)
+   and, for the universal `.dmg`, both Rust targets:
+   `rustup target add aarch64-apple-darwin x86_64-apple-darwin`.
 3. **Node.js** ≥ 18 (for the Tauri CLI npm wrapper and to build the extension).
 4. The connector's dependencies, from the repository root:
    `npm ci --workspace=kiba-mcp`.
@@ -106,6 +109,7 @@ npm run dev
 # 4. Production bundle (in src-tauri/target/release/bundle/)
 npm run build -- --bundles nsis,msi            # Windows: .exe + .msi
 npm run build -- --bundles deb,rpm,appimage    # Linux: .deb + .rpm + .AppImage
+npm run build -- --bundles dmg --target universal-apple-darwin   # macOS: .dmg
 
 # Rust tests (need the extension in src-tauri/resources/: run `npm run mcpb` once).
 # CI runs them after the build, and a failing test stops the release.
@@ -120,11 +124,23 @@ src-tauri/target/release/bundle/msi/Kiba Installer_<version>_x64_en-US.msi
 src-tauri/target/release/bundle/appimage/Kiba Installer_<version>_amd64.AppImage
 src-tauri/target/release/bundle/deb/Kiba Installer_<version>_amd64.deb
 src-tauri/target/release/bundle/rpm/Kiba Installer-<version>-1.x86_64.rpm
+src-tauri/target/universal-apple-darwin/release/bundle/dmg/Kiba Installer_<version>_universal.dmg
 ```
 
 CI publishes them with fixed names (`Kiba-Installer-x64-setup.exe`,
-`Kiba-Installer-x86_64.AppImage`, `Kiba-Installer-amd64.deb`…) so that
-`releases/latest/download/<name>` always points to the latest one.
+`Kiba-Installer-x86_64.AppImage`, `Kiba-Installer-amd64.deb`,
+`Kiba-Installer-universal.dmg`…) so that `releases/latest/download/<name>`
+always points to the latest one.
+
+### macOS signing
+
+CI signs the `.dmg` with a Developer ID and notarizes it when these repository
+secrets exist: `APPLE_CERTIFICATE` (the `.p12`, base64), `APPLE_CERTIFICATE_PASSWORD`,
+`APPLE_SIGNING_IDENTITY` and, for notarization, `APPLE_ID`, `APPLE_PASSWORD`
+(an app-specific password) and `APPLE_TEAM_ID`. Without them it signs ad-hoc
+(`APPLE_SIGNING_IDENTITY=-`): Apple Silicon refuses apps with no signature at
+all, and macOS asks the user to allow the app once in **System Settings →
+Privacy & Security → Open Anyway**.
 
 ## Regenerating the source icon
 
@@ -147,7 +163,8 @@ real logo, drop your own 1024×1024 PNG over `app-icon.png` and re-run
      Tested on Claude Desktop 6.28899.6.0.
    - Windows, classic version (`%LOCALAPPDATA%\AnthropicClaude`): opens the
      file with the app associated to `.mcpb`. Not tested yet.
-   - macOS: `open -a Claude <file>`. Not tested yet.
+   - macOS: `open -a <Claude.app> <file>`, with `Claude.app` found in
+     `/Applications` or `~/Applications`. Not tested yet.
    - Linux: Claude Desktop's beta (Ubuntu 22.04+, Debian 12+, from Anthropic's
      apt repository) installs the `claude-desktop` command and registers it for
      `application/vnd.anthropic.mcpb`; the installer runs
