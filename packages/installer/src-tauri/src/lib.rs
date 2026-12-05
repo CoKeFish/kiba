@@ -205,15 +205,31 @@ fn claude_desktop_launcher() -> Option<DesktopLauncher> {
 }
 
 /// Versión de la extensión de Kiba registrada en una carpeta de datos de Claude Desktop.
+///
+/// El registro no tiene siempre la misma forma: Claude Desktop 6 (Microsoft Store)
+/// copia el manifest y la versión en cada entrada; la beta de Linux (18.x) guarda
+/// solo el id, y el manifest queda en `Claude Extensions/<id>/manifest.json`.
 fn installed_extension_version(data_dir: &Path) -> Option<String> {
     let content = fs::read_to_string(data_dir.join("extensions-installations.json")).ok()?;
     let registry: Value = serde_json::from_str(&content).ok()?;
-    registry
-        .get("extensions")?
-        .as_object()?
-        .values()
-        .find(|ext| ext.pointer("/manifest/name").and_then(|n| n.as_str()) == Some(EXTENSION_NAME))
-        .and_then(|ext| ext.get("version").and_then(|v| v.as_str()).map(str::to_string))
+    registry.get("extensions")?.as_object()?.iter().find_map(|(key, ext)| {
+        let manifest = ext.get("manifest").cloned().or_else(|| {
+            let id = ext.get("id").and_then(|v| v.as_str()).unwrap_or(key);
+            // El id viene del registro de Claude, pero se usa como nombre de carpeta.
+            if id.is_empty() || id.contains(['/', '\\']) || id.contains("..") {
+                return None;
+            }
+            let path = data_dir.join("Claude Extensions").join(id).join("manifest.json");
+            serde_json::from_str::<Value>(&fs::read_to_string(path).ok()?).ok()
+        })?;
+        if manifest.get("name").and_then(|n| n.as_str()) != Some(EXTENSION_NAME) {
+            return None;
+        }
+        ext.get("version")
+            .or_else(|| manifest.get("version"))
+            .and_then(|v| v.as_str())
+            .map(str::to_string)
+    })
 }
 
 fn desktop_config_file(data_dir: &Path) -> PathBuf {
@@ -793,6 +809,35 @@ mod tests {
         assert!(c.already_installed);
         assert!(!c.up_to_date);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Registro como el de la beta de Linux (Claude Desktop 18.x): solo el id; el
+    /// manifest está en la carpeta de la extensión.
+    fn write_linux_registry(dir: &Path, name: &str, version: &str) {
+        let id = format!("local.mcpb.{0}.{0}", name);
+        let registry = json!({ "extensions": { &id: {
+            "hash": "abc", "signatureInfo": { "status": "unsigned" }, "source": "local",
+            "id": &id, "installedAt": "2026-12-05T01:20:42.672Z"
+        } } });
+        fs::write(dir.join("extensions-installations.json"), registry.to_string()).unwrap();
+        let ext_dir = dir.join("Claude Extensions").join(&id);
+        fs::create_dir_all(&ext_dir).unwrap();
+        fs::write(ext_dir.join("manifest.json"), json!({ "name": name, "version": version }).to_string()).unwrap();
+    }
+
+    #[test]
+    fn linux_registry_reads_the_version_from_the_extension_folder() {
+        let dir = temp_dir("cd-linux");
+        write_linux_registry(&dir, EXTENSION_NAME, "0.1.9");
+        assert_eq!(installed_extension_version(&dir).as_deref(), Some("0.1.9"));
+        assert!(detect_claude_desktop_in(&[dir.clone()], true, "0.1.9").up_to_date);
+        assert!(!detect_claude_desktop_in(&[dir.clone()], true, "0.2.0").up_to_date);
+        let _ = fs::remove_dir_all(&dir);
+
+        let other = temp_dir("cd-linux-other");
+        write_linux_registry(&other, "other-extension", "1.0.0");
+        assert_eq!(installed_extension_version(&other), None);
+        let _ = fs::remove_dir_all(&other);
     }
 
     #[test]

@@ -149,8 +149,13 @@ real logo, drop your own 1024×1024 PNG over `app-icon.png` and re-run
      file with the app associated to `.mcpb`. Not tested yet.
    - macOS: `open -a Claude <file>`. Not tested yet.
    - Linux: Claude Desktop's beta (Ubuntu 22.04+, Debian 12+, from Anthropic's
-     apt repository) installs the `claude-desktop` command; the installer runs
-     `claude-desktop <file>`, as with the Microsoft Store alias. Not tested yet.
+     apt repository) installs the `claude-desktop` command and registers it for
+     `application/vnd.anthropic.mcpb`; the installer runs
+     `claude-desktop <file>`, as with the Microsoft Store alias. Tested on
+     Claude Desktop 18.35363.2 (Ubuntu on WSL): the extension installs and
+     runs with the built-in Node.js. Its `extensions-installations.json` keeps
+     only the extension id; name and version are read from
+     `Claude Extensions/<id>/manifest.json`.
 3. The result says that one step is left: clicking **Install** in Claude
    Desktop.
 
