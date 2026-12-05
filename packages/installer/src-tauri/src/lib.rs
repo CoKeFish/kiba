@@ -434,8 +434,23 @@ fn install_config_client(client: &McpClient) -> InstallResult {
     InstallResult::ok(id, "installed", backup_path)
 }
 
+/// Quita el prefijo `\\?\` que Windows agrega a las rutas de recursos. Claude Desktop toma
+/// una ruta con ese prefijo por una ruta de red y la ignora («Ignoring UNC path argument»),
+/// así que no abría la ventana de instalación de la extensión.
+fn without_verbatim_prefix(path: &Path) -> PathBuf {
+    let s = path.to_string_lossy();
+    if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+    match s.strip_prefix(r"\\?\") {
+        Some(rest) => PathBuf::from(rest),
+        None => path.to_path_buf(),
+    }
+}
+
 /// Abre la extensión con Claude Desktop, que muestra su ventana de instalación.
 fn open_in_claude_desktop(extension: &Path) -> Result<(), Failure> {
+    let extension = &without_verbatim_prefix(extension);
     let launcher = claude_desktop_launcher().ok_or_else(|| failure_code("not_installed"))?;
     let result = match launcher {
         DesktopLauncher::Exe(exe) => std::process::Command::new(exe).arg(extension).spawn().map(|_| ()),
@@ -739,6 +754,22 @@ mod tests {
         fs::write(&path, "{}").unwrap();
         assert!(client_installed("claude-code", &path));
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_extension_path_reaches_claude_desktop_without_the_verbatim_prefix() {
+        assert_eq!(
+            without_verbatim_prefix(Path::new(r"\\?\C:\Users\ana\AppData\Local\Kiba Installer\kiba.mcpb")),
+            PathBuf::from(r"C:\Users\ana\AppData\Local\Kiba Installer\kiba.mcpb")
+        );
+        assert_eq!(
+            without_verbatim_prefix(Path::new(r"\\?\UNC\server\share\kiba.mcpb")),
+            PathBuf::from(r"\\server\share\kiba.mcpb")
+        );
+        assert_eq!(
+            without_verbatim_prefix(Path::new("/usr/lib/kiba-installer/kiba.mcpb")),
+            PathBuf::from("/usr/lib/kiba-installer/kiba.mcpb")
+        );
     }
 
     #[test]
