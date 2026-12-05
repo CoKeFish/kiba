@@ -1,62 +1,82 @@
 ---
 title: "Windows installer"
-description: "Connect Kiba to Claude Desktop, Cursor and Claude Code with one click, without opening a terminal and without Node.js."
+description: "Step-by-step guide: install Kiba in Claude Desktop, Cursor or Claude Code on Windows and make your first call, with no terminal and no Node.js."
 ---
 
 # 🪟 Windows installer
 
-A double-clickable `.exe` that connects Kiba to **Claude Desktop, Cursor and Claude Code** without opening a terminal or editing JSON files.
+This guide takes you from the download to your first paid call. You don't need to open a terminal, edit files or install Node.js.
 
 <div className="kiba-download">
   <a className="button button--primary button--lg" href="https://github.com/CoKeFish/kiba/releases/latest/download/Kiba-Installer-x64-setup.exe">Download for Windows (.exe)</a>
   <a className="button button--secondary button--lg" href="https://github.com/CoKeFish/kiba/releases/latest/download/Kiba-Installer-x64.msi">Download .msi</a>
 </div>
 
-Windows x64 · ~4 MB · latest version on [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest).
+Windows 10 or 11, 64-bit · ~4 MB · latest version on [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest).
 
-## Requirements
+**Before you start**, have at least one of these assistants installed: **Claude Desktop** (the Microsoft Store version works too), **Cursor** or **Claude Code**.
 
-- **Windows 10 or 11**, 64-bit.
-- At least one of these clients installed: Claude Desktop (the Microsoft Store version too), Cursor or Claude Code.
+## 1. Download and open the installer {/* #descarga */}
 
-You don't need Node.js. Claude Code and Cursor connect to Kiba's remote connector, and Claude Desktop gets Kiba as an extension and runs it with its built-in Node.js.
+Download `Kiba-Installer-x64-setup.exe` and double-click it.
 
-## Steps
-
-1. Download and open `Kiba-Installer-x64-setup.exe`.
-2. The installer opens in your Windows language (English, Spanish or Portuguese); you can change it at the top right. It shows the three clients with their status:
-   - **Detected**: it's installed and doesn't have Kiba. You can select it.
-   - **Already installed**: it already has Kiba up to date. You can't select it.
-   - **Update available**: it has an older version of Kiba. You can select it to update it.
-   - **Not installed**: it isn't on this computer. You can't select it.
-3. Select the clients and click **Install**.
-4. If you selected Claude Desktop, its window opens to install the Kiba extension. Click **Install** there. The installer points this out with an arrow (→) and the title "One more step".
-5. **Restart** Cursor and Claude Code if they were open.
-6. Click **Open dashboard** to create your account at [app.kiba.tools](https://app.kiba.tools), if you don't have one yet. New accounts come with 5 USD in credit (testnet).
-
-The final screen says what happened in each client. If one failed, the title says so ("Installed, with errors" or "Nothing was installed") and each client shows the reason.
-
-## The first time {/* #la-primera-vez */}
-
-Each client asks you to sign in to Kiba only once. The browser opens: sign in or create your account and click **Authorize**.
-
-- **Claude Code:** type `/mcp`, pick `kiba` and follow the steps to authenticate.
-- **Cursor:** in Cursor's MCP settings, click **Authenticate** next to `kiba`.
-- **Claude Desktop:** the browser opens the first time the assistant uses a Kiba tool.
-
-After that you can ask things like:
-
-> *"Find a service on Kiba that tells me the time in Tokyo and in Bogotá."*
-
-:::warning[Windows SmartScreen]
-Windows may warn that the file isn't commonly downloaded because the installer isn't signed yet. Click **More info → Run anyway**. It's built and published from the [public repository](https://github.com/CoKeFish/kiba/tree/main/packages/installer).
+:::warning["Windows protected your PC"]
+Windows may show this warning because the installer isn't signed yet. Click **More info → Run anyway**. The installer is built and published from the [public repository](https://github.com/CoKeFish/kiba/tree/main/packages/installer).
 :::
 
-## What changes on your machine
+## 2. Choose where to install Kiba {/* #elige */}
 
-The installer doesn't install extra programs or touch anything outside each client's configuration:
+The installer opens in your Windows language (English, Spanish or Portuguese); you can change it at the top right. It lists your assistants with their status:
 
-- It backs up every configuration file it's about to modify (`*.json.bak`).
+![The installer with Claude Desktop and Cursor selected and Claude Code not installed](/img/instalador/windows-en-elegir.png)
+
+- **Detected**: installed and without Kiba. You can select it.
+- **Already installed**: already has Kiba, up to date. You can't select it.
+- **Update available**: has an older version of Kiba. You can select it to update.
+- **Not installed**: not on this computer. You can't select it.
+
+Select the assistants where you want Kiba and click **Install**.
+
+## 3. Finish in each assistant {/* #termina */}
+
+The final screen tells you what happened in each one. Those with an arrow (→) need one more step from you:
+
+![Final screen: Claude Desktop still needs a confirmation and Cursor is installed](/img/instalador/windows-en-listo.png)
+
+- **Claude Desktop** opens its window with the Kiba extension. Click **Install**, and confirm if it asks again.
+- **Cursor** and **Claude Code**: if they were open, close them and open them again so they load Kiba.
+
+If something failed, the title says so ("Installed, with errors" or "Nothing was installed") and each assistant shows the reason. See [Common issues](#problemas).
+
+## 4. Create your account and sign in {/* #la-primera-vez */}
+
+Click **Open dashboard** to create your account at [app.kiba.tools](https://app.kiba.tools), if you don't have one yet. New accounts come with **5 USD of test credit** (testnet).
+
+Then each assistant asks you to sign in to Kiba once. Your browser opens: sign in with your account and click **Authorize**.
+
+- **Claude Desktop:** the browser opens by itself the first time the assistant uses Kiba (in step 5).
+- **Cursor:** in Cursor's settings, **MCP** section, click **Authenticate** next to `kiba`.
+- **Claude Code:** type `/mcp`, choose `kiba` and follow the steps.
+
+## 5. Make your first call {/* #primera-llamada */}
+
+Open a new chat and ask for something that uses Kiba, for example:
+
+> *"Find a service in Kiba that tells me the time in Tokyo and in Bogotá, and use it."*
+
+The assistant:
+
+1. searches Kiba's catalog and tells you which service it will use and what it costs;
+2. asks for permission to use Kiba's tools, if your assistant does that: accept;
+3. calls the service and gives you the result, with the cost and your remaining balance.
+
+You can see the charge in the dashboard, under **Transactions**. To check your balance, ask: *"How much balance do I have in Kiba?"*.
+
+## What changes on your machine {/* #que-cambia */}
+
+The installer doesn't install extra programs or touch anything outside each assistant's configuration:
+
+- It backs up every configuration file it's going to modify (`*.json.bak`).
 - In **Claude Code** (`%USERPROFILE%\.claude.json`) and **Cursor** (`%USERPROFILE%\.cursor\mcp.json`) it inserts only the `mcpServers.kiba` block and keeps the rest of your configuration:
 
 ```json
@@ -70,48 +90,50 @@ The installer doesn't install extra programs or touch anything outside each clie
 }
 ```
 
-In Cursor the block is the same, without the `"type"` line. If you already had the older entry with `npx`, it replaces it.
+In Cursor the block is the same, without the `"type"` line. If you had the older `npx` entry, it replaces it.
 
-- In **Claude Desktop** it opens the `kiba.mcpb` extension, which comes inside the installer. Claude Desktop stores it in its own list of extensions. If there was an older Kiba entry in `claude_desktop_config.json`, it removes it so Kiba doesn't load twice.
+- In **Claude Desktop** it opens the `kiba.mcpb` extension, which ships inside the installer. Claude Desktop stores it in its own list of extensions. If there was an older Kiba entry in `claude_desktop_config.json`, it removes it so Kiba doesn't load twice.
 
 ## Remove Kiba {/* #quitar-kiba */}
 
-Open the installer, switch to **Uninstall**, select the clients and click **Remove**.
+Open the installer, switch to **Uninstall**, select the assistants and click **Remove**.
 
 - In Claude Code and Cursor, it deletes the `mcpServers.kiba` block.
 - In Claude Desktop, the installer tells you to remove the extension in **Settings → Extensions → Kiba → Uninstall**.
-- If no client that uses the local connector is left, it also deletes the saved sign-in at `%USERPROFILE%\.config\kiba\token.json`.
+- If no assistant uses the local connector anymore, it also deletes the saved sign-in at `%USERPROFILE%\.config\kiba\token.json`.
 
 Claude Code and Cursor keep their own sign-in. To revoke it, go to [app.kiba.tools](https://app.kiba.tools), under **Credentials**.
 
+## Common issues {/* #problemas */}
+
+| Problem | Solution |
+|---|---|
+| **Windows won't let me open the installer** | In the SmartScreen warning, click **More info → Run anyway**. |
+| **My assistant shows "Not installed"** | The installer looks for each assistant in its standard folder. Open the assistant at least once and reopen the installer, or use the [manual setup](/conecta-tu-asistente/ides-y-clientes-locales#opción-b--configuración-manual). |
+| **Claude Desktop didn't open the extension window** | Download `kiba.mcpb` from [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest) and open it with Claude Desktop, or add it in **Settings → Extensions**. |
+| **Kiba's tools don't show up** | Quit the assistant completely (also from the system tray) and open it again. In Claude Code and Cursor, check that you signed in (step 4). |
+| **"Insufficient balance"** | Top up at [app.kiba.tools](https://app.kiba.tools), under **Billing**. |
+| **The browser doesn't open when I use it** | See [Connection troubleshooting](/recursos/faq#conexión). |
+
 ## `.exe` or `.msi`
 
-Both install the same thing and open with a double click. Use the **`.exe`** if you're installing it yourself; the **`.msi`** is handy if your IT team distributes software with Windows deployment tools.
+Both install the same thing and open with a double-click. Use the **`.exe`** if you're installing it yourself; the **`.msi`** is useful if your IT team distributes software with Windows deployment tools.
 
 The Claude Desktop extension is also published on its own, as `kiba.mcpb`, on [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest). To install it by hand, open it with Claude Desktop or add it in **Settings → Extensions**.
 
 ## Not on Windows?
 
-There's an installer for [macOS](/conecta-tu-asistente/instalador-macos) and for [Linux](/conecta-tu-asistente/instalador-linux). For clients the installer doesn't detect (Codex CLI, for example), follow the [manual setup](/conecta-tu-asistente/ides-y-clientes-locales#opción-b--configuración-manual). For Claude.ai or ChatGPT there's nothing to install: use the [remote connector](/conecta-tu-asistente).
+There's an installer for [macOS](/conecta-tu-asistente/instalador-macos) and for [Linux](/conecta-tu-asistente/instalador-linux). For assistants the installer doesn't detect (for example Codex CLI), follow the [manual setup](/conecta-tu-asistente/ides-y-clientes-locales#opción-b--configuración-manual). For Claude.ai or ChatGPT you don't need to install anything: use the [remote connector](/conecta-tu-asistente).
 
 ## Build from source
 
-The installer is built with **Tauri 2** (Rust + WebView2). To build it yourself you need stable Rust, the MSVC Build Tools and Node.js 18+ (only for building):
+The installer is built with **Tauri 2** (Rust + WebView2). To build it yourself you need stable Rust, the MSVC Build Tools and Node.js 18+ (only to build):
 
 ```bash
-npm ci --workspace=kiba-mcp   # from the repo root: the extension's dependencies
+npm ci --workspace=kiba-mcp   # from the root: the extension's dependencies
 cd packages/installer
 npm install
 npm run build                 # builds kiba.mcpb and produces the .exe (NSIS) and the .msi
 ```
 
 The files end up in `src-tauri/target/release/bundle/nsis/` and `src-tauri/target/release/bundle/msi/`.
-
-## Common issues
-
-| Problem | Fix |
-|---|---|
-| **My client shows "Not installed"** | The installer looks for each client in its standard folder. Open the client at least once and reopen the installer, or use the [manual setup](/conecta-tu-asistente/ides-y-clientes-locales#opción-b--configuración-manual). |
-| **Claude Desktop didn't open the extension window** | Install `kiba.mcpb` by hand from [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest): open it with Claude Desktop or add it in **Settings → Extensions**. |
-| **Kiba's tools don't appear** | Fully restart the client (quit it from the system tray too). In Claude Code and Cursor, check that you've signed in (see "The first time"). |
-| **The browser doesn't open when using it** | See [Connection troubleshooting](/recursos/faq#conexión). |
