@@ -1,0 +1,65 @@
+---
+title: "Linux installer"
+description: "Connect Kiba to Claude Desktop, Cursor and Claude Code on Linux without editing configuration files and without Node.js."
+---
+
+# 🐧 Linux installer
+
+An app that connects Kiba to **Claude Desktop, Cursor and Claude Code** on Linux without editing JSON files. It does the same as the [Windows installer](/conecta-tu-asistente/instalador-windows).
+
+<div className="kiba-download">
+  <a className="button button--primary button--lg" href="https://github.com/CoKeFish/kiba/releases/latest/download/Kiba-Installer-amd64.deb">Download .deb (Ubuntu, Debian)</a>
+  <a className="button button--secondary button--lg" href="https://github.com/CoKeFish/kiba/releases/latest/download/Kiba-Installer-x86_64.AppImage">Download .AppImage</a>
+  <a className="button button--secondary button--lg" href="https://github.com/CoKeFish/kiba/releases/latest/download/Kiba-Installer-x86_64.rpm">Download .rpm (Fedora)</a>
+</div>
+
+Linux x86_64 · latest version on [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest).
+
+## Requirements
+
+- **64-bit Linux (x86_64)** with a desktop: Ubuntu 22.04 or later, Debian 12 or later, Fedora or another recent distribution.
+- At least one of these clients installed: Claude Desktop (beta for Linux), Cursor or Claude Code.
+
+You don't need Node.js. Claude Code and Cursor connect to Kiba's remote connector, and Claude Desktop gets Kiba as an extension and runs it with its built-in Node.js.
+
+## Which one do I download?
+
+| File | For | How to open it |
+|---|---|---|
+| **`.deb`** | Ubuntu, Debian, Linux Mint, Pop!_OS | Open it with your system's software installer, or in a terminal: `sudo apt install ./Kiba-Installer-amd64.deb`. Then look for **Kiba Installer** in the applications menu. |
+| **`.rpm`** | Fedora, openSUSE and derivatives | Open it with the software installer, or `sudo dnf install ./Kiba-Installer-x86_64.rpm`. |
+| **`.AppImage`** | Any distribution, without installing anything | Make it executable (in the file manager: Properties → Allow executing file as program, or `chmod +x Kiba-Installer-x86_64.AppImage`) and open it with a double click. |
+
+## Steps
+
+1. Open **Kiba Installer**.
+2. The installer opens in your system language (English, Spanish or Portuguese); you can change it at the top right. It shows the three clients with their status:
+   - **Detected**: it's installed and doesn't have Kiba. You can select it.
+   - **Already installed**: it already has Kiba up to date. You can't select it.
+   - **Update available**: it has an older version of Kiba. You can select it to update it.
+   - **Not installed**: it isn't on this computer. You can't select it.
+3. Select the clients and click **Install**.
+4. If you selected Claude Desktop, its window opens to install the Kiba extension. Click **Install** there. The installer points this out with an arrow (→) and the title "One more step".
+5. **Restart** Cursor and Claude Code if they were open.
+6. Click **Open dashboard** to create your account at [app.kiba.tools](https://app.kiba.tools), if you don't have one yet. New accounts come with 5 USD in credit (testnet).
+
+The first time, each client asks you to sign in to Kiba: see [The first time](/conecta-tu-asistente/instalador-windows#la-primera-vez), which works the same on Linux.
+
+## What changes on your machine
+
+The same as on Windows: a backup (`*.json.bak`) of every file it modifies, and only the `mcpServers.kiba` block.
+
+- **Claude Code:** `~/.claude.json`
+- **Cursor:** `~/.cursor/mcp.json`
+- **Claude Desktop:** it opens the `kiba.mcpb` extension with the `claude-desktop` command. If there was an older Kiba entry in `~/.config/Claude/claude_desktop_config.json`, it removes it so Kiba doesn't load twice.
+
+To remove Kiba, open the installer, switch to **Uninstall**, select the clients and click **Remove** (details in [Remove Kiba](/conecta-tu-asistente/instalador-windows#quitar-kiba)). The local connector's saved sign-in is at `~/.config/kiba/token.json`.
+
+## Common issues
+
+| Problem | Fix |
+|---|---|
+| **The `.AppImage` doesn't open** | Ubuntu 22.04 and later lack FUSE 2: install `libfuse2` (on Ubuntu 24.04, `libfuse2t64`), or use the `.deb`. |
+| **My client shows "Not installed"** | The installer looks for Cursor in `~/.cursor`, Claude Code in `~/.claude.json` or `~/.claude`, and Claude Desktop by its `claude-desktop` command. Open the client at least once and reopen the installer, or use the [manual setup](/conecta-tu-asistente/ides-y-clientes-locales#opción-b--configuración-manual). |
+| **Claude Desktop didn't open the extension window** | Download `kiba.mcpb` from [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest) and add it in **Settings → Extensions**. |
+| **Kiba's tools don't appear** | Fully restart the client. In Claude Code and Cursor, check that you've signed in. |

@@ -464,7 +464,7 @@
     "message": "IDEs e clientes locais"
   },
   "kiba.home.start.ide.body": {
-    "message": "Claude Code, Cursor, Claude Desktop e Codex: kiba-mcp ou o instalador do Windows."
+    "message": "Claude Code, Cursor, Claude Desktop e Codex: kiba-mcp ou o instalador para Windows e Linux."
   },
   "kiba.home.start.ide.link": {
     "message": "Configuração local"

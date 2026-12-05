@@ -11,7 +11,7 @@ Há três caminhos para o mesmo marketplace. **Nenhum exige chaves de API nem ge
 | Caminho | Para quem | Requisitos | Guia |
 |---|---|---|---|
 | **Conector remoto (URL)** | Claude web/desktop/celular e ChatGPT | Plano com conectores personalizados | [Claude](/conecta-tu-asistente/claude) · [ChatGPT](/conecta-tu-asistente/chatgpt) |
-| **Instalador do Windows** | Quem não quer abrir um terminal | Windows; Node.js instalado | [Instalador do Windows](/conecta-tu-asistente/instalador-windows) |
+| **Instalador para Windows ou Linux** | Quem não quer editar arquivos de configuração | Windows 10 ou 11, ou Linux x86_64; não precisa de Node.js | [Windows](/conecta-tu-asistente/instalador-windows) · [Linux](/conecta-tu-asistente/instalador-linux) |
 | **`kiba-mcp` (npx)** | Claude Code, Cursor, Claude Desktop, Codex, qualquer cliente MCP | Node.js 18 ou superior | [IDEs e clientes locais](/conecta-tu-asistente/ides-y-clientes-locales#opción-b--configuración-manual) |
 
 Qualquer um dos três dá ao assistente as mesmas [quatro ferramentas MCP](/conecta-tu-asistente/herramientas-mcp).
