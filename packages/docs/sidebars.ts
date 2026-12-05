@@ -43,6 +43,7 @@ const sidebars: SidebarsConfig = {
       doc('conecta-tu-asistente/conector-claude', 'chat'),
       doc('conecta-tu-asistente/chatgpt', 'chat'),
       doc('conecta-tu-asistente/instalador-windows', 'download'),
+      doc('conecta-tu-asistente/instalador-macos', 'download'),
       doc('conecta-tu-asistente/instalador-linux', 'download'),
       doc('conecta-tu-asistente/ides-y-clientes-locales', 'terminal'),
       doc('conecta-tu-asistente/herramientas-mcp', 'tool'),

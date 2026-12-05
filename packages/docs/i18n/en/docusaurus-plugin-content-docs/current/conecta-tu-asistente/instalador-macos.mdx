@@ -1,0 +1,66 @@
+---
+title: "macOS installer"
+description: "Connect Kiba to Claude Desktop, Cursor and Claude Code on macOS without editing configuration files and without Node.js."
+---
+
+# 🍎 macOS installer
+
+An app that connects Kiba to **Claude Desktop, Cursor and Claude Code** on macOS without editing JSON files. It does the same as the [Windows installer](/conecta-tu-asistente/instalador-windows).
+
+<div className="kiba-download">
+  <a className="button button--primary button--lg" href="https://github.com/CoKeFish/kiba/releases/latest/download/Kiba-Installer-universal.dmg">Download for macOS (.dmg)</a>
+</div>
+
+macOS 10.15 or later · Apple Silicon and Intel · latest version on [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest).
+
+## Requirements
+
+- **macOS 10.15 (Catalina) or later**, on a Mac with Apple Silicon or Intel: the same `.dmg` works for both.
+- At least one of these clients installed: Claude Desktop, Cursor or Claude Code.
+
+You don't need Node.js. Claude Code and Cursor connect to Kiba's remote connector, and Claude Desktop gets Kiba as an extension and runs it with its built-in Node.js.
+
+## Steps
+
+1. Download and open `Kiba-Installer-universal.dmg`.
+2. Drag **Kiba Installer** to the **Applications** folder and open it from there.
+3. The installer opens in your Mac's language (English, Spanish or Portuguese); you can change it at the top right. It shows the three clients with their status:
+   - **Detected**: it's installed and doesn't have Kiba. You can select it.
+   - **Already installed**: it already has Kiba up to date. You can't select it.
+   - **Update available**: it has an older version of Kiba. You can select it to update it.
+   - **Not installed**: it isn't on this computer. You can't select it.
+4. Select the clients and click **Install**.
+5. If you selected Claude Desktop, its window opens to install the Kiba extension. Click **Install** there. The installer points this out with an arrow (→) and the title "One more step".
+6. **Restart** Cursor and Claude Code if they were open.
+7. Click **Open dashboard** to create your account at [app.kiba.tools](https://app.kiba.tools), if you don't have one yet. New accounts come with 5 USD in credit (testnet).
+
+The first time, each client asks you to sign in to Kiba: see [The first time](/conecta-tu-asistente/instalador-windows#la-primera-vez), which works the same on macOS.
+
+:::warning["Can't be opened" the first time]
+Until the installer is signed by Apple, macOS blocks it the first time you open it. To allow it, just once:
+
+1. Open **Kiba Installer** and close the warning.
+2. Go to **System Settings → Privacy & Security**, scroll down to **Security** and click **Open Anyway** next to "Kiba Installer".
+3. Confirm with your password or Touch ID.
+
+More details in [Apple's help](https://support.apple.com/en-us/guide/mac-help/mh40616/mac). The installer is built and published from the [public repository](https://github.com/CoKeFish/kiba/tree/main/packages/installer).
+:::
+
+## What changes on your machine
+
+The same as on Windows: a backup (`*.json.bak`) of every file it modifies, and only the `mcpServers.kiba` block.
+
+- **Claude Code:** `~/.claude.json`
+- **Cursor:** `~/.cursor/mcp.json`
+- **Claude Desktop:** it opens the `kiba.mcpb` extension with Claude. If there was an older Kiba entry in `~/Library/Application Support/Claude/claude_desktop_config.json`, it removes it so Kiba doesn't load twice.
+
+To remove Kiba, open the installer, switch to **Uninstall**, select the clients and click **Remove** (details in [Remove Kiba](/conecta-tu-asistente/instalador-windows#quitar-kiba)). The local connector's saved sign-in is at `~/.config/kiba/token.json`.
+
+## Common issues
+
+| Problem | Fix |
+|---|---|
+| **macOS says it can't open Kiba Installer** | Allow it once in **System Settings → Privacy & Security → Open Anyway** (see the warning above). |
+| **My client shows "Not installed"** | The installer looks for Claude Desktop in `/Applications` or `~/Applications`, Cursor in `~/.cursor` and Claude Code in `~/.claude.json` or `~/.claude`. Open the client at least once and reopen the installer, or use the [manual setup](/conecta-tu-asistente/ides-y-clientes-locales#opción-b--configuración-manual). |
+| **Claude Desktop didn't open the extension window** | Download `kiba.mcpb` from [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest) and open it with a double click, or add it in **Settings → Extensions**. |
+| **Kiba's tools don't appear** | Quit the client completely (⌘Q) and open it again. In Claude Code and Cursor, check that you've signed in. |
