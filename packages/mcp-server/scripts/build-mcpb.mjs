@@ -60,7 +60,7 @@ const manifest = {
   tools_generated: true,
   license: 'MIT',
   compatibility: {
-    platforms: ['darwin', 'win32'],
+    platforms: ['darwin', 'win32', 'linux'],
     runtimes: { node: '>=18.0.0' },
   },
 };

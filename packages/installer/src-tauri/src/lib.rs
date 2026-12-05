@@ -143,6 +143,14 @@ fn claude_desktop_data_dirs() -> Vec<PathBuf> {
             candidates.push(h.join("Library").join("Application Support").join("Claude"));
         }
     }
+    #[cfg(target_os = "linux")]
+    {
+        // `$XDG_CONFIG_HOME/Claude`, por defecto `~/.config/Claude` (la ruta de
+        // `claude_desktop_config.json` en Linux según la documentación de MCP).
+        if let Some(config) = dirs::config_dir() {
+            candidates.push(config.join("Claude"));
+        }
+    }
     candidates.into_iter().filter(|p| p.is_dir()).collect()
 }
 
@@ -178,11 +186,20 @@ fn claude_desktop_launcher() -> Option<DesktopLauncher> {
         }
         apps.into_iter().find(|a| a.exists()).map(DesktopLauncher::MacApp)
     }
-    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    #[cfg(target_os = "linux")]
     {
-        // Claude Desktop tiene versión beta para Ubuntu y Debian (comando `claude-desktop`),
-        // pero su documentación no dice dónde guarda los datos ni si abre extensiones
-        // `.mcpb`. Hasta probarlo en un Linux, el instalador no lo ofrece.
+        // Claude Desktop para Linux (beta, Ubuntu 22.04+ y Debian 12+) se instala
+        // desde el repositorio apt de Anthropic y se abre con el comando
+        // `claude-desktop`. Como en Windows, recibe la ruta del `.mcpb` como argumento.
+        // Una app abierta desde el menú puede no tener todo el PATH: se mira también
+        // la ruta de los paquetes del sistema.
+        which::which("claude-desktop")
+            .ok()
+            .or_else(|| Some(PathBuf::from("/usr/bin/claude-desktop")).filter(|p| p.exists()))
+            .map(DesktopLauncher::Exe)
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    {
         None
     }
 }

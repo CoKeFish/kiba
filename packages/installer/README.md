@@ -1,7 +1,9 @@
 # Kiba Installer
 
-A double-clickable `.exe` that installs the Kiba MCP server into Claude
+A double-clickable app that installs the Kiba MCP server into Claude
 Desktop, Cursor, and/or Claude Code — without the user ever opening a terminal.
+It ships for Windows (`.exe`, `.msi`) and Linux x86_64 (`.AppImage`, `.deb`,
+`.rpm`).
 
 Solves the friction that today blocks non-technical users from giving their
 LLM real capabilities: copying API keys, editing JSON configs, finding the
@@ -39,7 +41,8 @@ None of the clients needs Node.js on the computer:
 
 ## Stack
 
-- **Tauri 2** (Rust + WebView2 on Windows). Final binary ~3-5 MB.
+- **Tauri 2** (Rust + WebView2 on Windows, WebKitGTK on Linux). Final binary
+  ~3-5 MB.
 - **Frontend**: vanilla HTML/CSS/JS, dark Solana palette, ~3 KB total.
 - **Backend**: Rust commands (`detect_clients`, `install`, `uninstall`)
   invoked from JS via `@tauri-apps/api`.
@@ -69,6 +72,11 @@ the landing:
 1. **Rust** (any recent stable). Install via `winget install Rustlang.Rustup`
    on Windows.
 2. **MSVC Build Tools** (Windows only): `winget install Microsoft.VisualStudio.2022.BuildTools --silent --override "--wait --quiet --add Microsoft.VisualStudio.Workload.VCTools"`
+   On Linux (Debian/Ubuntu) instead: `sudo apt install libwebkit2gtk-4.1-dev
+   build-essential curl wget file libxdo-dev libssl-dev
+   libayatana-appindicator3-dev librsvg2-dev patchelf` (plus `rpm` to build the
+   `.rpm`). Build on Ubuntu 22.04, as CI does, so the result runs on 22.04 and
+   later.
 3. **Node.js** ≥ 18 (for the Tauri CLI npm wrapper and to build the extension).
 4. The connector's dependencies, from the repository root:
    `npm ci --workspace=kiba-mcp`.
@@ -95,22 +103,28 @@ npx tauri icon app-icon.png
 # 3. Dev mode (live-reload while iterating). Builds the extension first.
 npm run dev
 
-# 4. Production bundle (produces .exe + .msi installer in src-tauri/target/release/bundle/)
-npm run build
+# 4. Production bundle (in src-tauri/target/release/bundle/)
+npm run build -- --bundles nsis,msi            # Windows: .exe + .msi
+npm run build -- --bundles deb,rpm,appimage    # Linux: .deb + .rpm + .AppImage
 
 # Rust tests (need the extension in src-tauri/resources/: run `npm run mcpb` once).
 # CI runs them after the build, and a failing test stops the release.
 cd src-tauri && cargo test
 ```
 
-The Windows bundle lives at:
+The bundles live at (`<version>` is the one in `tauri.conf.json`):
 
 ```
-src-tauri/target/release/bundle/nsis/Kiba Installer_0.1.0_x64-setup.exe
-src-tauri/target/release/bundle/msi/Kiba Installer_0.1.0_x64_en-US.msi
+src-tauri/target/release/bundle/nsis/Kiba Installer_<version>_x64-setup.exe
+src-tauri/target/release/bundle/msi/Kiba Installer_<version>_x64_en-US.msi
+src-tauri/target/release/bundle/appimage/Kiba Installer_<version>_amd64.AppImage
+src-tauri/target/release/bundle/deb/Kiba Installer_<version>_amd64.deb
+src-tauri/target/release/bundle/rpm/Kiba Installer-<version>-1.x86_64.rpm
 ```
 
-Either is double-clickable.
+CI publishes them with fixed names (`Kiba-Installer-x64-setup.exe`,
+`Kiba-Installer-x86_64.AppImage`, `Kiba-Installer-amd64.deb`…) so that
+`releases/latest/download/<name>` always points to the latest one.
 
 ## Regenerating the source icon
 
@@ -134,8 +148,9 @@ real logo, drop your own 1024×1024 PNG over `app-icon.png` and re-run
    - Windows, classic version (`%LOCALAPPDATA%\AnthropicClaude`): opens the
      file with the app associated to `.mcpb`. Not tested yet.
    - macOS: `open -a Claude <file>`. Not tested yet.
-   - Linux: Claude Desktop has a beta for Linux, but the installer doesn't
-     support it yet (where it keeps its data hasn't been checked).
+   - Linux: Claude Desktop's beta (Ubuntu 22.04+, Debian 12+, from Anthropic's
+     apt repository) installs the `claude-desktop` command; the installer runs
+     `claude-desktop <file>`, as with the Microsoft Store alias. Not tested yet.
 3. The result says that one step is left: clicking **Install** in Claude
    Desktop.
 
@@ -168,6 +183,6 @@ only the `kiba` entry inside it is overwritten.
 
 | Client | Windows | macOS | Linux |
 |---|---|---|---|
-| Claude Desktop (data folders) | `%APPDATA%\Claude`, `%LOCALAPPDATA%\Claude-Data\claude_*` (Microsoft Store), `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude` | `~/Library/Application Support/Claude` | — |
+| Claude Desktop (data folders) | `%APPDATA%\Claude`, `%LOCALAPPDATA%\Claude-Data\claude_*` (Microsoft Store), `%LOCALAPPDATA%\Packages\Claude_*\LocalCache\Roaming\Claude` | `~/Library/Application Support/Claude` | `$XDG_CONFIG_HOME/Claude` (default `~/.config/Claude`) |
 | Cursor | `%USERPROFILE%\.cursor\mcp.json` | `~/.cursor/mcp.json` | `~/.cursor/mcp.json` |
 | Claude Code (CLI) | `%USERPROFILE%\.claude.json` | `~/.claude.json` | `~/.claude.json` |
