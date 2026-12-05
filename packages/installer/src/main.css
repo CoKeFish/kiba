@@ -79,6 +79,25 @@ header {
   object-fit: contain;
 }
 
+/* Selector de idioma: solo lo necesario para que funcione. */
+.header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lang-select {
+  font: inherit;
+  font-size: 12px;
+  color: var(--color-fg-muted);
+  background: #fff;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+
 .tagline {
   margin: 8px 0 0;
   color: var(--color-fg-subtle);
@@ -407,6 +426,17 @@ button.secondary:hover {
   font-weight: 700;
 }
 
+.check--pending { color: var(--color-primary); }
+.check--partial,
+.check--fail { color: var(--color-danger); }
+
+/* Lista sin nada que marcar: lo dice en vez de dejar el botón apagado sin más. */
+.empty-hint {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--color-fg-muted);
+}
+
 .done-mascot {
   position: absolute;
   right: 8px;
@@ -447,12 +477,31 @@ button.secondary:hover {
   background: color-mix(in srgb, var(--color-danger) 6%, transparent);
 }
 
+/* Detalle técnico de un error (archivo y mensaje del sistema), aparte de la frase. */
+.result-detail {
+  display: block;
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--color-fg-subtle);
+  word-break: break-all;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
 .result-icon {
   font-weight: 700;
   font-family: var(--font-display);
   font-size: 16px;
 }
 
+/* Falta un paso del usuario en el cliente (p. ej. confirmar la extensión en Claude Desktop). */
+.result.pending {
+  border-color: color-mix(in srgb, var(--color-primary) 40%, transparent);
+  background: color-mix(in srgb, var(--color-primary) 7%, transparent);
+}
+
+.result.pending .result-icon { color: var(--color-primary); }
 .result.ok .result-icon { color: var(--color-success); }
 .result.fail .result-icon { color: var(--color-danger); }
 

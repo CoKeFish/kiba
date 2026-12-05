@@ -1,10 +1,13 @@
 name: publish-kiba-installer
 
-# Buildea el instalador Tauri (NSIS .exe + .msi) y publica un GitHub release al
-# pushear un tag `installer-v*`. Sin firma de código (Windows SmartScreen mostrará
-# aviso; "More info -> Run anyway"). Los assets se renombran a un nombre ESTABLE sin
-# versión para que `releases/latest/download/Kiba-Installer-x64-setup.exe` no se
-# rompa entre versiones (los botones Download apuntan a ese nombre fijo).
+# Buildea el instalador Tauri para Windows (NSIS .exe + .msi), Linux (.AppImage,
+# .deb y .rpm) y macOS (.dmg universal) y publica un GitHub release al pushear un
+# tag `installer-v*`. Windows va sin firma de código (SmartScreen mostrará aviso;
+# "More info -> Run anyway"). macOS se firma y notariza si están los secretos de
+# Apple (ver el paso "macOS signing setup"); si no, lleva firma ad-hoc.
+# Los assets se renombran a un nombre ESTABLE sin versión para que
+# `releases/latest/download/Kiba-Installer-x64-setup.exe` (y los demás) no se
+# rompan entre versiones (los botones Download apuntan a ese nombre fijo).
 #
 # Para liberar una versión del instalador:
 #   1) sube `version` en packages/installer/src-tauri/tauri.conf.json
@@ -21,54 +24,153 @@ permissions:
   contents: write # crear el release + subir assets
 
 jobs:
-  build-release:
-    runs-on: windows-latest
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            bundles: nsis,msi
+          # 22.04: lo que se compila acá corre en Ubuntu 22.04+ y Debian 12+ (glibc).
+          - os: ubuntu-22.04
+            bundles: deb,rpm,appimage
+          # Un solo .dmg universal (Apple Silicon + Intel).
+          - os: macos-latest
+            bundles: dmg
+            target: universal-apple-darwin
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf xdg-utils file rpm
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: packages/installer/src-tauri
+
+      # `npm run build` arma antes la extensión de Claude Desktop (kiba.mcpb) desde
+      # packages/mcp-server, que necesita sus dependencias del workspace.
+      - name: Install connector deps (Claude Desktop extension)
+        run: npm ci --workspace=kiba-mcp --no-audit --no-fund
 
       - name: Install Tauri CLI
         working-directory: packages/installer
         run: npm install --no-audit --no-fund
 
-      - name: Build installer (nsis + msi)
+      # macOS: con los secretos de Apple, firma con Developer ID y Tauri notariza
+      # solo; sin ellos, firma ad-hoc (Apple Silicon no abre apps sin firma) y
+      # macOS pide permitirla en Privacidad y seguridad la primera vez.
+      - name: macOS signing setup
+        if: runner.os == 'macOS'
+        shell: bash
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$APPLE_CERTIFICATE" ]; then
+            echo "Firma con Developer ID"
+            for v in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY; do
+              echo "$v=${!v}" >> "$GITHUB_ENV"
+            done
+            if [ -n "$APPLE_ID" ]; then
+              echo "Notarización activada"
+              for v in APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+                echo "$v=${!v}" >> "$GITHUB_ENV"
+              done
+            fi
+          else
+            echo "Sin certificado de Apple: firma ad-hoc"
+            echo "APPLE_SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build installer (${{ matrix.bundles }})
         working-directory: packages/installer
-        run: npm run build
+        run: npm run build -- --bundles ${{ matrix.bundles }} ${{ matrix.target && format('--target {0}', matrix.target) || '' }}
+
+      # Después del build: el build.rs de Tauri exige que exista resources/kiba.mcpb,
+      # que arma `npm run build`. Si una prueba falla, no se publica el release.
+      - name: Run installer tests
+        working-directory: packages/installer/src-tauri
+        run: cargo test --release
 
       - name: Collect + rename bundles (stable names)
         shell: bash
         run: |
           set -euo pipefail
-          base="packages/installer/src-tauri/target/release/bundle"
+          base="packages/installer/src-tauri/target/${{ matrix.target && format('{0}/', matrix.target) || '' }}release/bundle"
           mkdir -p dist
-          cp "$(ls "$base"/nsis/*-setup.exe | head -1)" "dist/Kiba-Installer-x64-setup.exe"
-          cp "$(ls "$base"/msi/*.msi | head -1)" "dist/Kiba-Installer-x64.msi"
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            cp "$(ls "$base"/dmg/*.dmg | head -1)" "dist/Kiba-Installer-universal.dmg"
+          elif [ "$RUNNER_OS" = "Windows" ]; then
+            cp "$(ls "$base"/nsis/*-setup.exe | head -1)" "dist/Kiba-Installer-x64-setup.exe"
+            cp "$(ls "$base"/msi/*.msi | head -1)" "dist/Kiba-Installer-x64.msi"
+            # La extensión es la misma en todos los sistemas: se publica una vez.
+            cp packages/installer/src-tauri/resources/kiba.mcpb dist/kiba.mcpb
+          else
+            cp "$(ls "$base"/appimage/*.AppImage | head -1)" "dist/Kiba-Installer-x86_64.AppImage"
+            cp "$(ls "$base"/deb/*.deb | head -1)" "dist/Kiba-Installer-amd64.deb"
+            cp "$(ls "$base"/rpm/*.rpm | head -1)" "dist/Kiba-Installer-x86_64.rpm"
+          fi
           ls -la dist
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: kiba-installer
+          name: kiba-installer-${{ runner.os }}
           path: dist/*
 
+  # Un solo job publica el release con los archivos de todos los sistemas.
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: kiba-installer-*
+          path: dist
+          merge-multiple: true
+
       - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: Kiba Installer ${{ github.ref_name }}
           body: |
-            One-click MCP installer for Kiba. Installs the kiba MCP server in
-            Claude Desktop, Cursor and Claude Code. Per-user, no admin required.
+            One-click installer for Kiba. Connects Claude Code and Cursor to
+            Kiba's remote connector and opens the Kiba extension in Claude
+            Desktop. No Node.js required. The Windows installer and the
+            AppImage need no admin rights.
             Apunta al gateway de producción vivo.
 
-            Descarga: **Kiba-Installer-x64-setup.exe** (o el .msi).
+            Descarga:
+            - **Windows:** Kiba-Installer-x64-setup.exe (o el .msi).
+            - **Linux (x86_64):** Kiba-Installer-x86_64.AppImage (cualquier
+              distribución), Kiba-Installer-amd64.deb (Ubuntu, Debian) o
+              Kiba-Installer-x86_64.rpm (Fedora y derivadas).
+            - **macOS (Apple Silicon e Intel):** Kiba-Installer-universal.dmg.
+            **kiba.mcpb**: la extensión de Claude Desktop sola, para instalarla
+            a mano (Ajustes → Extensiones).
           files: |
             dist/Kiba-Installer-x64-setup.exe
             dist/Kiba-Installer-x64.msi
+            dist/Kiba-Installer-x86_64.AppImage
+            dist/Kiba-Installer-amd64.deb
+            dist/Kiba-Installer-x86_64.rpm
+            dist/Kiba-Installer-universal.dmg
+            dist/kiba.mcpb
+          fail_on_unmatched_files: true

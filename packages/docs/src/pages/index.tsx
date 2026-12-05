@@ -118,7 +118,7 @@ function StartHere(): ReactNode {
       link: translate({id: 'kiba.home.start.chatgpt.link', message: 'ChatGPT'})},
     {icon: 'terminal', to: '/conecta-tu-asistente/ides-y-clientes-locales',
       title: translate({id: 'kiba.home.start.ide.title', message: 'IDEs y clientes locales'}),
-      body: translate({id: 'kiba.home.start.ide.body', message: 'Claude Code, Cursor, Claude Desktop y Codex: kiba-mcp o el instalador de Windows.'}),
+      body: translate({id: 'kiba.home.start.ide.body', message: 'Claude Code, Cursor, Claude Desktop y Codex: kiba-mcp o el instalador para Windows, macOS y Linux.'}),
       link: translate({id: 'kiba.home.start.ide.link', message: 'Configuración local'})},
     {icon: 'api', to: '/api',
       title: translate({id: 'kiba.home.start.api.title', message: 'API REST del gateway'}),

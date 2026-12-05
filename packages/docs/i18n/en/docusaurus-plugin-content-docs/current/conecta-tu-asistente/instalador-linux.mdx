@@ -1,0 +1,115 @@
+---
+title: "Linux installer"
+description: "Step-by-step guide: install Kiba in Claude Desktop, Cursor or Claude Code on Linux and make your first call, with no config files to edit and no Node.js."
+---
+
+# 🐧 Linux installer
+
+This guide takes you from the download to your first paid call. You don't need to edit configuration files or install Node.js.
+
+<div className="kiba-download">
+  <a className="button button--primary button--lg" href="https://github.com/CoKeFish/kiba/releases/latest/download/Kiba-Installer-amd64.deb">Download .deb (Ubuntu, Debian)</a>
+  <a className="button button--secondary button--lg" href="https://github.com/CoKeFish/kiba/releases/latest/download/Kiba-Installer-x86_64.AppImage">Download .AppImage</a>
+  <a className="button button--secondary button--lg" href="https://github.com/CoKeFish/kiba/releases/latest/download/Kiba-Installer-x86_64.rpm">Download .rpm (Fedora)</a>
+</div>
+
+64-bit Linux (x86_64) with a desktop: Ubuntu 22.04 or later, Debian 12 or later, Fedora or another recent distribution · latest version on [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest).
+
+**Before you start**, have at least one of these assistants installed: **Claude Desktop** (Linux beta), **Cursor** or **Claude Code**.
+
+## 1. Download and open the installer {/* #descarga */}
+
+Pick the file for your distribution:
+
+| File | For | How to open it |
+|---|---|---|
+| **`.deb`** | Ubuntu, Debian, Linux Mint, Pop!_OS | Open it with your system's software installer, or in a terminal: `sudo apt install ./Kiba-Installer-amd64.deb`. Then look for **Kiba Installer** in your applications menu. |
+| **`.rpm`** | Fedora, openSUSE and derivatives | Open it with the software installer, or `sudo dnf install ./Kiba-Installer-x86_64.rpm`. Then look for **Kiba Installer** in your applications menu. |
+| **`.AppImage`** | Any distribution, nothing to install | Make it executable (in the file manager: Properties → Allow executing as program, or `chmod +x Kiba-Installer-x86_64.AppImage`) and double-click it. |
+
+## 2. Choose where to install Kiba {/* #elige */}
+
+The installer opens in your system language (English, Spanish or Portuguese); you can change it at the top right. It lists your assistants with their status:
+
+![The installer with Claude Desktop and Cursor selected and Claude Code not installed](/img/instalador/linux-en-elegir.png)
+
+- **Detected**: installed and without Kiba. You can select it.
+- **Already installed**: already has Kiba, up to date. You can't select it.
+- **Update available**: has an older version of Kiba. You can select it to update.
+- **Not installed**: not on this computer. You can't select it.
+
+Select the assistants where you want Kiba and click **Install**.
+
+## 3. Finish in each assistant {/* #termina */}
+
+The final screen tells you what happened in each one. Those with an arrow (→) need one more step from you:
+
+![Final screen: Claude Desktop still needs a confirmation and Cursor is installed](/img/instalador/linux-en-listo.png)
+
+- **Claude Desktop** opens its window with the Kiba extension. Click **Install**, and confirm if it asks again.
+- **Cursor** and **Claude Code**: if they were open, close them and open them again so they load Kiba.
+
+If something failed, the title says so ("Installed, with errors" or "Nothing was installed") and each assistant shows the reason. See [Common issues](#problemas).
+
+## 4. Create your account and sign in {/* #la-primera-vez */}
+
+Click **Open dashboard** to create your account at [app.kiba.tools](https://app.kiba.tools), if you don't have one yet. New accounts come with **5 USD of test credit** (testnet).
+
+Then each assistant asks you to sign in to Kiba once. Your browser opens: sign in with your account and click **Authorize**.
+
+![Kiba page asking you to authorize the assistant to access your account](/img/instalador/kiba-autorizar.png)
+
+- **Claude Desktop:** the browser opens by itself the first time the assistant uses Kiba (in step 5).
+- **Cursor:** in Cursor's settings, **MCP** section, click **Authenticate** next to `kiba`.
+- **Claude Code:** type `/mcp`, choose `kiba` and follow the steps.
+
+## 5. Make your first call {/* #primera-llamada */}
+
+Open a new chat and ask for something that uses Kiba, for example:
+
+> *"Find a service in Kiba that tells me the time in Tokyo and in Bogotá, and use it."*
+
+The assistant:
+
+1. searches Kiba's catalog and tells you which service it will use and what it costs;
+2. asks for permission to use Kiba's tools, if your assistant does that: accept;
+3. calls the service and gives you the result, with the cost and your remaining balance.
+
+![Claude Desktop answers with the time in Bogotá and Tokyo from Kiba's world-clock service, and what it cost](/img/instalador/claude-desktop-primera-llamada.png)
+
+You can see the charge in the dashboard, under **Transactions**. To check your balance, ask: *"How much balance do I have in Kiba?"*.
+
+![Transactions in the dashboard: the world-clock call and the welcome test credit](/img/instalador/panel-transacciones-en.png)
+
+## What changes on your machine {/* #que-cambia */}
+
+The installer doesn't install extra programs. It backs up (`*.json.bak`) every file it modifies and adds only the `mcpServers.kiba` block:
+
+- **Claude Code:** `~/.claude.json`
+- **Cursor:** `~/.cursor/mcp.json`
+- **Claude Desktop:** opens the `kiba.mcpb` extension with the `claude-desktop` command. If there was an older Kiba entry in `~/.config/Claude/claude_desktop_config.json`, it removes it so Kiba doesn't load twice.
+
+## Remove Kiba {/* #quitar-kiba */}
+
+Open the installer, switch to **Uninstall**, select the assistants and click **Remove**.
+
+- In Claude Code and Cursor, it deletes the `mcpServers.kiba` block.
+- In Claude Desktop, the installer tells you to remove the extension in **Settings → Extensions → Kiba → Uninstall**.
+- If no assistant uses the local connector anymore, it also deletes the saved sign-in at `~/.config/kiba/token.json`.
+
+Claude Code and Cursor keep their own sign-in. To revoke it, go to [app.kiba.tools](https://app.kiba.tools), under **Credentials**.
+
+## Common issues {/* #problemas */}
+
+| Problem | Solution |
+|---|---|
+| **The `.AppImage` won't open** | Ubuntu 22.04 and later lack FUSE 2: install `libfuse2` (on Ubuntu 24.04, `libfuse2t64`), or use the `.deb`. |
+| **My assistant shows "Not installed"** | The installer looks for Cursor in `~/.cursor`, Claude Code in `~/.claude.json` or `~/.claude`, and Claude Desktop by its `claude-desktop` command. Open the assistant at least once and reopen the installer, or use the [manual setup](/conecta-tu-asistente/ides-y-clientes-locales#opción-b--configuración-manual). |
+| **Claude Desktop didn't open the extension window** | Download `kiba.mcpb` from [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest) and add it in **Settings → Extensions**. |
+| **Kiba's tools don't show up** | Quit the assistant completely and open it again. In Claude Code and Cursor, check that you signed in (step 4). |
+| **"Insufficient balance"** | Top up at [app.kiba.tools](https://app.kiba.tools), under **Billing**. |
+| **The browser doesn't open when I use it** | See [Connection troubleshooting](/recursos/faq#conexión). |
+
+## Not on Linux?
+
+There's an installer for [Windows](/conecta-tu-asistente/instalador-windows) and for [macOS](/conecta-tu-asistente/instalador-macos). For assistants the installer doesn't detect, follow the [manual setup](/conecta-tu-asistente/ides-y-clientes-locales#opción-b--configuración-manual). For Claude.ai or ChatGPT you don't need to install anything: use the [remote connector](/conecta-tu-asistente).
