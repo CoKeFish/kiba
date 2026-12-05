@@ -15,14 +15,14 @@
       {
         "title": "Kiba Installer",
         "width": 640,
-        "height": 540,
+        "height": 680,
         "resizable": false,
         "fullscreen": false,
         "decorations": true,
         "transparent": false,
         "center": true,
         "minWidth": 640,
-        "minHeight": 540
+        "minHeight": 680
       }
     ],
     "security": {
