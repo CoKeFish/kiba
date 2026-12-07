@@ -41,6 +41,21 @@ transacción de mainnet. Un lote más grande se parte en varios
 escritura; si un servicio deja de usarse más tiempo, se archiva y se restaura al volver
 a escribirlo.
 
+## En testnet
+
+| | |
+|---|---|
+| Contrato | [`CBDROPUBSQ5KME7PM24LRTJIVAUNKPTN55EOTV5EEUTGO36LOYRJXHIX`](https://stellar.expert/explorer/testnet/contract/CBDROPUBSQ5KME7PM24LRTJIVAUNKPTN55EOTV5EEUTGO36LOYRJXHIX) |
+| Hash del wasm | `d0ea5bf30c8ed57eba4335ceb08c09f9b90de0606d9e24f2797336a71e99233b` |
+| Desplegado | 2026-12-06 |
+| Admin | `GAERWDWV32WUNFWMUD43RKA6TANL65354QDAOT5V7PFYSTIV6BUDM76W` |
+| Reporter | `GA2GWVZ2BE7LTUAA426EJ5DS4OHHJWSZ6D6JPKMY3CCPMZXZWTX7J7MI` (temporal, de prueba) |
+
+El reporter es una clave de prueba: hay que cambiarlo con `set_reporter` por la clave del
+gateway antes de registrar lotes reales. El servicio `prueba-fase1` tiene un lote y un
+reembolso de prueba (`batch_id` y `claim_id` 9000000000000000001); no es un servicio del
+catálogo.
+
 ## Tests
 
 ```bash
