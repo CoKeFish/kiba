@@ -689,6 +689,49 @@ async function runInit(): Promise<void> {
       sent_at BIGINT
     )
   `);
+  // Identidades de los servicios en Stellar 8004 (identity.ts). Una fila por servicio y dueño:
+  // si el servicio cambia de dueño, la fila anterior queda reemplazada y se crea otra (DR-16).
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS service_identities (
+      id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      service TEXT NOT NULL,
+      -- Wallet dueña del servicio en el registro de Kiba cuando se creó esta identidad.
+      owner TEXT NOT NULL,
+      -- Semana desde la que vale la identidad: la reputación cuenta de ahí en adelante.
+      since INTEGER NOT NULL,
+      -- Parte final de la dirección pública del documento de la identidad (su agent_uri).
+      uri_key TEXT NOT NULL UNIQUE,
+      -- Dirección de Kiba que firmó el registro (la del reporter en ese momento). Si la clave se
+      -- cambia con la identidad sin entregar, solo esa dirección puede transferirla.
+      registrar TEXT,
+      -- agent_id en 8004; vacío hasta que el registro entra en la red.
+      agent_id BIGINT,
+      -- 'pending' → 'registered' → 'transferred' → 'linked'; 'cancelled' si se reemplazó antes de registrarse.
+      status TEXT NOT NULL,
+      -- Cuándo dejó de ser la identidad del servicio (cambió de dueño). Vacío = la vigente.
+      superseded_at BIGINT,
+      -- Registro enviado cuyo resultado todavía no se conoce: la transacción firmada, su hash,
+      -- hasta cuándo puede entrar en la red y cuándo se envió. Evita registrar dos veces.
+      pending_xdr TEXT,
+      pending_hash TEXT,
+      pending_expires BIGINT,
+      pending_sent_at BIGINT,
+      register_tx TEXT,
+      transfer_tx TEXT,
+      link_tx TEXT,
+      error TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      created_at BIGINT NOT NULL,
+      -- Última vez que se comparó con el registro de Kiba y con el contrato de uso.
+      checked_at BIGINT,
+      -- Última vez que se renovó su vigencia en la red.
+      kept_alive_at BIGINT
+    )
+  `);
+  await pool.query(
+    `CREATE UNIQUE INDEX IF NOT EXISTS uq_service_identities_current ON service_identities(service) WHERE superseded_at IS NULL`,
+  );
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_service_identities_status ON service_identities(status)`);
 
   // Backfills idempotentes (no-op en DB fresca; protegen DBs existentes).
   await pool.query(

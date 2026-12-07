@@ -79,6 +79,7 @@ import { getLicense, licenseDto, listLicenses, verifyLicense } from './licenses'
 import { searchMedia } from './media';
 import { settleAgent, settleAllDue, MIN_PAYOUT, recordEarning } from './settlement';
 import { runUsageJob, usageEnabled, usageReporterAddress } from './usage';
+import { identityEnabled, registrationDocument, runIdentityJob } from './identity';
 import { listUserSettlements, getDailySeries } from './publisher';
 import { enqueueChainTask } from './treasury-queue';
 import { kibaPayEnabled, payForCall, reconcileKibaPays } from './kiba-pay';
@@ -1767,6 +1768,18 @@ app.get('/v1/media/search', requireAuth, async (req, res) => {
   );
 });
 
+// Documento público de la identidad de un servicio en Stellar 8004: es su `agent_uri`.
+app.get('/v1/8004/:key.json', async (req, res) => {
+  try {
+    const doc = await registrationDocument(String(req.params.key));
+    if (!doc) return res.status(404).json({ error: 'identity not found' });
+    res.set('Cache-Control', 'public, max-age=300').json(doc);
+  } catch (err) {
+    console.error('[identidad] documento:', (err as Error).message);
+    res.status(500).json({ error: 'internal error' });
+  }
+});
+
 app.get('/v1/licenses', requireAuth, async (req, res) => {
   const rows = await listLicenses(req.bearerUser!.id, Number(req.query.limit) || 50);
   res.json(rows.map(licenseDto));
@@ -1922,13 +1935,28 @@ if (retentionEnabled()) {
   console.log(`[retención] activa: ganancias retenidas en escrow (nuevo ${RETENTION_DAYS.new} d, verificado ${RETENTION_DAYS.verified} d, de confianza ${RETENTION_DAYS.trusted} d)`);
 }
 
-// Reputación: lleva al contrato de uso las llamadas pagadas y los reembolsos (usage.ts).
+// Reputación: lleva al contrato de uso las llamadas pagadas y los reembolsos (usage.ts) y le da a
+// cada servicio su identidad en Stellar 8004 (identity.ts). Los dos trabajos firman con la misma
+// clave, así que corren uno después del otro y nunca dos pasadas a la vez.
 const USAGE_JOB_INTERVAL_MS = Number(process.env.KIBA_USAGE_JOB_INTERVAL_MS) || 5 * 60_000;
 if (usageEnabled()) {
+  let reputationTick = false;
   setInterval(() => {
-    void runUsageJob().catch((err) => console.error('[uso] job falló:', (err as Error).message));
+    if (reputationTick) return;
+    reputationTick = true;
+    void (async () => {
+      await runUsageJob().catch((err) => console.error('[uso] job falló:', (err as Error).message));
+      await runIdentityJob().catch((err) => console.error('[identidad] job falló:', (err as Error).message));
+    })().finally(() => {
+      reputationTick = false;
+    });
   }, USAGE_JOB_INTERVAL_MS);
   console.log(`[uso] activo: contrato ${process.env.KIBA_USAGE_CONTRACT_ID}, reporter ${usageReporterAddress() ?? 'con clave inválida'}`);
+  console.log(
+    identityEnabled()
+      ? `[identidad] activa: registro de 8004 ${process.env.KIBA_8004_IDENTITY_ID}`
+      : '[identidad] inactiva: falta KIBA_8004_IDENTITY_ID',
+  );
 }
 
 // Liquidación PROGRAMADA (opcional): si SETTLEMENT_INTERVAL_MS está seteado, liquida por lotes

@@ -83,6 +83,10 @@ function registry(): RegistryReader {
   if (!cc) throw new Error('on-chain registry unavailable (no chain configured)');
   return cc;
 }
+/** Un servicio tal como está hoy en el registro; null si no existe. Para otros módulos. */
+export function fetchRegisteredAgent(service: string): ReturnType<RegistryReader['fetchAgent']> {
+  return registry().fetchAgent(service);
+}
 function registryId(): string {
   const id = process.env.STELLAR_CONTRACT_ID;
   if (!id) throw new Error('on-chain registry unavailable (no chain configured)');
