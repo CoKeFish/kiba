@@ -613,6 +613,83 @@ async function runInit(): Promise<void> {
   await pool.query('DROP TABLE IF EXISTS issuer_identities');
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_earnings_escrow ON agent_earnings(escrow_id)`);
 
+  // Reputación (D2 del Instaward 1): reputation.ts y usage.ts.
+  // La llamada de origen de cada ganancia (call_results.id): con ella se calcula el hash de las
+  // llamadas de cada lote on-chain (DR-12). NULL en las ganancias anteriores.
+  await pool.query(`ALTER TABLE agent_earnings ADD COLUMN IF NOT EXISTS call_id TEXT`);
+  // Wallet que pagó, cuando no es un usuario de Kiba (agentes externos por MPP).
+  await pool.query(`ALTER TABLE agent_earnings ADD COLUMN IF NOT EXISTS payer_address TEXT`);
+  // Lote del contrato de uso que ya contó esta ganancia (usage_batches.id): nunca se cuenta dos veces.
+  await pool.query(`ALTER TABLE agent_earnings ADD COLUMN IF NOT EXISTS usage_batch_id BIGINT`);
+  // Observaciones: cada fila es algo que pasó con un servicio y dice algo de su calidad. Solo
+  // crece; el score se calcula siempre a partir de aquí (DR-09).
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS reputation_observations (
+      id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      service TEXT NOT NULL,
+      -- 'gateway' | 'claim' | 'rating'
+      source TEXT NOT NULL,
+      -- 'reliability' | 'usefulness' | 'no_claim'
+      dimension TEXT NOT NULL,
+      -- 1 = buena, 0 = mala
+      outcome SMALLINT NOT NULL,
+      payer_address TEXT,
+      user_id BIGINT,
+      call_id TEXT,
+      latency_ms INTEGER,
+      batch_id TEXT,
+      created_at BIGINT NOT NULL
+    )
+  `);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_observations_service ON reputation_observations(service, dimension, created_at)`);
+  // Una llamada o un reclamo no dejan dos observaciones de la misma dimensión.
+  await pool.query(
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_observations_once ON reputation_observations(source, dimension, call_id) WHERE call_id IS NOT NULL`,
+  );
+  // Lotes para el contrato de uso: se guardan completos ANTES de enviarlos, así un reintento
+  // manda exactamente lo mismo y el contrato rechaza el repetido (DR-14).
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS usage_batches (
+      id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      -- u64 del contrato, en decimal: tipo, id de la fila de origen y parte.
+      batch_id TEXT NOT NULL UNIQUE,
+      -- 'hold' (earning_holds) | 'pay' (settlements pagadas con pay())
+      kind TEXT NOT NULL,
+      ref_id BIGINT NOT NULL,
+      part INTEGER NOT NULL,
+      service TEXT NOT NULL,
+      -- JSON: [{ client, week, calls, volume }]
+      entries TEXT NOT NULL,
+      calls INTEGER NOT NULL,
+      volume BIGINT NOT NULL,
+      calls_hash TEXT NOT NULL,
+      -- 'pending' | 'sent'
+      status TEXT NOT NULL,
+      tx_hash TEXT,
+      error TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      created_at BIGINT NOT NULL,
+      sent_at BIGINT
+    )
+  `);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_usage_batches_ref ON usage_batches(kind, ref_id)`);
+  // Reembolsos para el contrato de uso: uno por reclamo aceptado.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS usage_refunds (
+      claim_id BIGINT PRIMARY KEY,
+      service TEXT NOT NULL,
+      client TEXT,
+      amount BIGINT NOT NULL,
+      week INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      tx_hash TEXT,
+      error TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      created_at BIGINT NOT NULL,
+      sent_at BIGINT
+    )
+  `);
+
   // Backfills idempotentes (no-op en DB fresca; protegen DBs existentes).
   await pool.query(
     `UPDATE api_keys SET expires_at = created_at + 31536000 WHERE expires_at IS NULL`,

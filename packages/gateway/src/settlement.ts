@@ -38,15 +38,30 @@ export async function recordEarning(args: {
   lamports: number;
   /** Quién pagó la llamada y cómo: permite reclamarla y devolverla por donde salió (retention.ts). */
   paidBy?: { userId: number; transactionId: number; paidWith: 'credit' | 'deposit'; channelId?: number };
+  /** Llamada de origen (call_results.id): entra en el hash del lote on-chain que la cuenta (usage.ts). */
+  callId?: string;
+  /** Wallet que pagó, cuando no es un usuario de Kiba (un agente externo por MPP). */
+  payerAddress?: string;
 }): Promise<number> {
   const now = Math.floor(Date.now() / 1000);
   const p = args.paidBy;
   const info = await db
     .prepare(
-      `INSERT INTO agent_earnings (service, pay_to, amount_lamports, created_at, user_id, tx_id, paid_with, channel_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+      `INSERT INTO agent_earnings (service, pay_to, amount_lamports, created_at, user_id, tx_id, paid_with, channel_id, call_id, payer_address)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
     )
-    .run(args.service, args.payTo, args.lamports, now, p?.userId ?? null, p?.transactionId ?? null, p?.paidWith ?? null, p?.channelId ?? null);
+    .run(
+      args.service,
+      args.payTo,
+      args.lamports,
+      now,
+      p?.userId ?? null,
+      p?.transactionId ?? null,
+      p?.paidWith ?? null,
+      p?.channelId ?? null,
+      args.callId ?? null,
+      args.payerAddress ?? null,
+    );
   return Number(info.lastInsertRowid);
 }
 
