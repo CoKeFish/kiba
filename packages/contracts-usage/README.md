@@ -1,0 +1,54 @@
+# kiba-usage — contadores de uso para la reputación
+
+Contrato de Soroban que guarda, por servicio, las llamadas pagadas, el volumen, los
+reembolsos y cuántas llamadas pagadas hizo cada cliente. Es la parte on-chain de la capa
+de reputación (D2 del Instaward 1): una calificación en Stellar 8004 solo cuenta si quien
+la firmó tiene al menos una llamada pagada a ese servicio aquí.
+
+## Por qué es un contrato aparte y por qué registra por lote
+
+En el flujo normal ninguna llamada pasa por un contrato: se cobran de créditos o del
+depósito y lo ganado se junta en escrows por tandas. Por eso el gateway registra cada
+tanda con `record_batch` cuando fondea su retención, en vez de actualizar los contadores
+en cada pago. El contrato de pagos no se toca. Las decisiones completas están en el
+workspace de Kiba (D2 · Reputación → Decisiones, DR-01 y DR-02).
+
+## Interfaz
+
+| Función | Quién | Qué hace |
+|---|---|---|
+| `__constructor(admin, reporter)` | al desplegar | Fija quién administra y quién escribe |
+| `record_batch(service, batch_id, entries, anon_calls, anon_volume, calls_hash)` | reporter | Suma una tanda: llamadas y volumen por cliente, más las de usuarios sin wallet. Rechaza un `batch_id` repetido. Máximo 150 clientes por lote |
+| `record_refund(service, client, amount, claim_id)` | reporter | Suma un reembolso aprobado. Rechaza un `claim_id` repetido |
+| `link_identity(service, agent_id)` | reporter | Guarda el `agent_id` del servicio en Stellar 8004 |
+| `stats(service)` | cualquiera | Contadores del servicio (`ServiceStats`) |
+| `client_calls(service, client)` | cualquiera | Llamadas pagadas de un cliente a un servicio |
+| `identity(service)` | cualquiera | `agent_id` en 8004, si existe |
+| `batch(batch_id)` | cualquiera | Hash de las llamadas de un lote, si ya se registró |
+| `set_reporter(reporter)` | admin | Cambia la clave que escribe |
+| `upgrade(wasm_hash)` | admin | Reemplaza el código sin perder los contadores |
+
+Eventos: `("usage", service)` con `(batch_id, llamadas, volumen, calls_hash)`,
+`("refund", service)` con `(claim_id, client, amount)` e `("identity", service)` con el
+`agent_id`. Un lote emite un solo evento, no uno por cliente.
+
+## Límites
+
+Un lote de 150 clientes escribe 153 entradas según la medición del test
+`lote_de_max_entries_se_acepta`, por debajo del límite de 200 entradas escritas por
+transacción de mainnet. Un lote más grande se parte en varios
+`record_batch`, cada uno con su `batch_id`. Cada entrada vive 120 días desde su última
+escritura; si un servicio deja de usarse más tiempo, se archiva y se restaura al volver
+a escribirlo.
+
+## Tests
+
+```bash
+cargo test
+```
+
+## Desplegar en testnet
+
+```bash
+REPORTER=G... bash scripts/deploy-testnet.sh
+```

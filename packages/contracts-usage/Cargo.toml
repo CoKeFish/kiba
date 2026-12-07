@@ -1,0 +1,28 @@
+[package]
+name = "kiba-usage"
+version = "0.1.0"
+edition = "2021"
+description = "Kiba — contadores de uso por servicio (llamadas pagadas, volumen, reembolsos y llamadas por cliente) para la reputación, sobre Soroban (Stellar)."
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = "22"
+
+[dev-dependencies]
+soroban-sdk = { version = "22", features = ["testutils"] }
+
+# Mismo perfil de release que los otros contratos de Kiba: wasm pequeño y
+# overflow-checks activos (los contadores nunca deben dar la vuelta).
+[profile.release]
+opt-level = "z"
+overflow-checks = true
+debug = 0
+strip = "symbols"
+debug-assertions = false
+panic = "abort"
+codegen-units = 1
+lto = true
