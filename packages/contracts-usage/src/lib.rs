@@ -15,7 +15,8 @@
 //! cuándo pasó cada cosa. Una semana es `timestamp / 604800` (semanas enteras en UTC desde
 //! 1970). Cada semana de un servicio y de un cliente es una entrada propia y pequeña, que
 //! no crece con el tiempo.
-//!   link_identity   guarda el agent_id del servicio en Stellar 8004.
+//!   link_identity   guarda el agent_id del servicio en Stellar 8004 y la semana desde la
+//!                   que vale esa identidad (DR-16).
 //!
 //! Solo el `reporter` (la clave del gateway) escribe; cualquiera lee. El `admin` puede
 //! cambiar el reporter y actualizar el código sin perder los contadores.
@@ -118,6 +119,8 @@ enum Key {
     Refund(u64),
     /// agent_id del servicio en Stellar 8004.
     Identity(String),
+    /// Semana desde la que vale la identidad enlazada del servicio (DR-16).
+    IdentitySince(String),
 }
 
 #[contracterror]
@@ -142,6 +145,8 @@ pub enum Error {
     BadWeek = 8,
     /// Más de MAX_WEEKS semanas distintas en un lote.
     TooManyWeeks = 9,
+    /// La semana «desde» de una identidad no puede ser anterior a la que ya tiene el servicio.
+    SinceGoesBack = 10,
 }
 
 fn bump_instance(e: &Env) {
@@ -333,14 +338,33 @@ impl KibaUsage {
     }
 
     /// Guarda el agent_id del servicio en Stellar 8004, para que cualquiera pueda juntar
-    /// estos contadores con sus calificaciones. Si se vuelve a llamar, lo reemplaza.
-    pub fn link_identity(e: Env, service: String, agent_id: u32) {
+    /// estos contadores con sus calificaciones, y la semana `since` desde la que vale esa
+    /// identidad.
+    ///
+    /// Un nombre de servicio puede cambiar de dueño (se da de baja y otra wallet lo registra).
+    /// El dueño nuevo recibe una identidad nueva y la reputación del servicio solo cuenta
+    /// desde `since`: lo anterior sigue aquí, pero es del dueño anterior (DR-16). Por eso
+    /// `since` nunca retrocede. Repetir el mismo enlace no cambia nada y renueva su vigencia.
+    pub fn link_identity(e: Env, service: String, agent_id: u32, since: u32) {
         reporter(&e).require_auth();
         check_service(&e, &service);
+        // Como mucho la semana que viene: un dueño nuevo empieza en la semana siguiente a su registro.
+        if since > current_week(&e) + 1 {
+            panic_with_error!(&e, Error::BadWeek);
+        }
+        let since_key = Key::IdentitySince(service.clone());
+        let before: Option<u32> = e.storage().persistent().get(&since_key);
+        if let Some(b) = before {
+            if since < b {
+                panic_with_error!(&e, Error::SinceGoesBack);
+            }
+        }
         let key = Key::Identity(service.clone());
         e.storage().persistent().set(&key, &agent_id);
         keep(&e, &key);
-        e.events().publish(("identity", service), agent_id);
+        e.storage().persistent().set(&since_key, &since);
+        keep(&e, &since_key);
+        e.events().publish(("identity", service), (agent_id, since));
     }
 
     // ─── Lectura (cualquiera) ─────────────────────────────────
@@ -381,8 +405,15 @@ impl KibaUsage {
         current_week(&e)
     }
 
+    /// agent_id del servicio en Stellar 8004, si ya se enlazó.
     pub fn identity(e: Env, service: String) -> Option<u32> {
         e.storage().persistent().get(&Key::Identity(service))
+    }
+
+    /// Semana desde la que vale la identidad del servicio: la fórmula solo cuenta lo de esa
+    /// semana en adelante. Vacío si el servicio no tiene identidad enlazada.
+    pub fn identity_since(e: Env, service: String) -> Option<u32> {
+        e.storage().persistent().get(&Key::IdentitySince(service))
     }
 
     /// Hash de las llamadas de un lote, si ya se registró.

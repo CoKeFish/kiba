@@ -347,14 +347,127 @@ fn reembolso_no_positivo_se_rechaza() {
 // ─── link_identity ───────────────────────────────────────────
 
 #[test]
-fn identidad_se_guarda_y_se_puede_corregir() {
+fn identidad_se_guarda_con_su_semana() {
     let t = setup();
     let svc = s(&t.e, "svc");
     assert_eq!(t.c.identity(&svc), None);
-    t.c.link_identity(&svc, &17);
+    assert_eq!(t.c.identity_since(&svc), None);
+    t.c.link_identity(&svc, &17, &(W - 3));
     assert_eq!(t.c.identity(&svc), Some(17));
-    t.c.link_identity(&svc, &18);
+    assert_eq!(t.c.identity_since(&svc), Some(W - 3));
+    // Otro servicio no se entera.
+    assert_eq!(t.c.identity(&s(&t.e, "otro")), None);
+    assert_eq!(t.c.identity_since(&s(&t.e, "otro")), None);
+}
+
+#[test]
+fn servicio_que_cambia_de_dueno_recibe_otra_identidad_y_empieza_despues() {
+    let t = setup();
+    let a = Address::generate(&t.e);
+    let svc = s(&t.e, "svc");
+    // El primer dueño: identidad 17 desde hace diez semanas, con uso.
+    t.c.link_identity(&svc, &17, &(W - 10));
+    t.c.record_batch(&svc, &1, &vec![&t.e, entry_w(&a, W - 2, 5, 500)], &h(&t.e, 1));
+
+    // Se da de baja y otra wallet registra el nombre esta semana: identidad nueva, que
+    // vale desde la semana siguiente.
+    t.c.link_identity(&svc, &40, &(W + 1));
+    assert_eq!(t.c.identity(&svc), Some(40));
+    assert_eq!(t.c.identity_since(&svc), Some(W + 1));
+
+    // Lo anterior no se borra: sigue ahí para auditar, pero queda antes de `since`.
+    let st = t.c.stats(&svc);
+    assert_eq!((st.paid_calls, st.volume), (5, 500));
+    assert_eq!(t.c.weeks(&svc, &(W - 2), &(W - 2)).get_unchecked(0).paid_calls, 5);
+    assert!(W - 2 < t.c.identity_since(&svc).unwrap());
+}
+
+#[test]
+fn la_semana_de_una_identidad_no_retrocede() {
+    let t = setup();
+    let svc = s(&t.e, "svc");
+    t.c.link_identity(&svc, &17, &(W - 1));
+    // Ni con otra identidad ni con la misma: nadie recupera la reputación de un dueño anterior.
+    assert_eq!(t.c.try_link_identity(&svc, &18, &(W - 2)), Err(Ok(ce(Error::SinceGoesBack))));
+    assert_eq!(t.c.try_link_identity(&svc, &17, &0), Err(Ok(ce(Error::SinceGoesBack))));
+    assert_eq!(t.c.identity(&svc), Some(17));
+    assert_eq!(t.c.identity_since(&svc), Some(W - 1));
+}
+
+#[test]
+fn repetir_el_mismo_enlace_no_cambia_nada() {
+    let t = setup();
+    let svc = s(&t.e, "svc");
+    t.c.link_identity(&svc, &17, &(W - 1));
+    // Un reintento del gateway, o la renovación periódica de la vigencia.
+    t.c.link_identity(&svc, &17, &(W - 1));
+    assert_eq!(t.c.identity(&svc), Some(17));
+    assert_eq!(t.c.identity_since(&svc), Some(W - 1));
+}
+
+#[test]
+fn identidad_se_puede_corregir_sin_mover_la_semana() {
+    let t = setup();
+    let svc = s(&t.e, "svc");
+    t.c.link_identity(&svc, &17, &W);
+    t.c.link_identity(&svc, &18, &W);
     assert_eq!(t.c.identity(&svc), Some(18));
+    assert_eq!(t.c.identity_since(&svc), Some(W));
+}
+
+#[test]
+fn semana_de_identidad_demasiado_adelante_se_rechaza() {
+    let t = setup();
+    let svc = s(&t.e, "svc");
+    assert_eq!(t.c.try_link_identity(&svc, &17, &(W + 2)), Err(Ok(ce(Error::BadWeek))));
+    assert_eq!(t.c.identity(&svc), None);
+    assert_eq!(t.c.identity_since(&svc), None);
+    // La semana siguiente sí: es donde empieza un dueño nuevo.
+    t.c.link_identity(&svc, &17, &(W + 1));
+    assert_eq!(t.c.identity_since(&svc), Some(W + 1));
+}
+
+#[test]
+fn identidad_enlazada_antes_de_esta_version_se_puede_volver_a_enlazar() {
+    let t = setup();
+    let svc = s(&t.e, "svc");
+    // Así quedaba un enlace con el código anterior: el agent_id, sin semana.
+    t.e.as_contract(&t.c.address, || {
+        t.e.storage().persistent().set(&Key::Identity(svc.clone()), &7u32);
+    });
+    assert_eq!(t.c.identity(&svc), Some(7));
+    assert_eq!(t.c.identity_since(&svc), None);
+    t.c.link_identity(&svc, &7, &(W - 4));
+    assert_eq!(t.c.identity_since(&svc), Some(W - 4));
+}
+
+#[test]
+fn enlazar_la_identidad_no_toca_los_contadores() {
+    let t = setup();
+    let a = Address::generate(&t.e);
+    let svc = s(&t.e, "svc");
+    t.c.record_batch(&svc, &1, &vec![&t.e, entry(&a, 3, 300)], &h(&t.e, 1));
+    let antes = t.c.stats(&svc);
+    t.c.link_identity(&svc, &17, &W);
+    assert_eq!(t.c.stats(&svc), antes);
+    assert_eq!(t.c.client_calls(&svc, &a), 3);
+}
+
+#[test]
+fn enlazar_con_servicio_vacio_se_rechaza() {
+    let t = setup();
+    assert_eq!(t.c.try_link_identity(&s(&t.e, ""), &1, &W), Err(Ok(ce(Error::EmptyService))));
+}
+
+#[test]
+fn enlazar_emite_un_evento_con_la_identidad_y_la_semana() {
+    let t = setup();
+    let svc = s(&t.e, "svc");
+    t.c.link_identity(&svc, &17, &(W - 1));
+    assert_eq!(
+        t.e.events().all(),
+        vec![&t.e, (t.c.address.clone(), ("identity", svc).into_val(&t.e), (17u32, W - 1).into_val(&t.e))]
+    );
 }
 
 // ─── Permisos ────────────────────────────────────────────────
@@ -372,7 +485,7 @@ fn escribir_exige_la_firma_del_reporter() {
     t.c.record_refund(&svc, &None, &1, &1, &W);
     assert_eq!(t.e.auths()[0].0, t.reporter);
 
-    t.c.link_identity(&svc, &1);
+    t.c.link_identity(&svc, &1, &W);
     assert_eq!(t.e.auths()[0].0, t.reporter);
 }
 
@@ -395,7 +508,7 @@ fn el_admin_cambia_el_reporter() {
     assert_eq!(t.e.auths()[0].0, t.admin);
     assert_eq!(t.c.reporter(), nuevo);
 
-    t.c.link_identity(&s(&t.e, "svc"), &1);
+    t.c.link_identity(&s(&t.e, "svc"), &1, &W);
     assert_eq!(t.e.auths()[0].0, nuevo);
 }
 
@@ -406,6 +519,7 @@ fn lecturas_de_un_servicio_desconocido_dan_cero() {
     assert_eq!(t.c.stats(&svc), ServiceStats::default());
     assert_eq!(t.c.client_calls(&svc, &Address::generate(&t.e)), 0);
     assert_eq!(t.c.identity(&svc), None);
+    assert_eq!(t.c.identity_since(&svc), None);
     assert_eq!(t.c.batch(&123), None);
     assert_eq!(t.c.admin(), t.admin);
 }
