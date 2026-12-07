@@ -16,6 +16,9 @@ import i18n from "@/i18n";
 import { api, ApiError, type Rating } from "@/lib/api";
 import { signPrepared } from "@/lib/wallet-sign";
 
+/** El envío de la firma falló. `message` es el detalle técnico que dio el gateway. */
+export class SubmitFailed extends Error {}
+
 export function useSignRating() {
   const qc = useQueryClient();
   // Si el envío falla, la transacción ya armada puede no servir más (su número de secuencia
@@ -32,7 +35,7 @@ export function useSignRating() {
         await api.spendSubmit(signed);
       } catch (err) {
         rebuild.current = true;
-        throw err;
+        throw new SubmitFailed((err as Error)?.message ?? String(err));
       }
       return api.rating(id);
     },
@@ -50,6 +53,8 @@ export const ratingDate = (unixSeconds: number) => format(new Date(unixSeconds *
  * panel no lo conoce (o el error viene de la wallet), se muestra el mensaje tal como llegó.
  */
 export function ratingErrorText(t: TFunction, err: unknown): string {
+  // La red no dice gran cosa al rechazar un envío (`txFeeBumpInnerFailed`…): se explica qué hacer.
+  if (err instanceof SubmitFailed) return t("ratings.error.submit_failed", { detail: err.message });
   if (err instanceof ApiError && err.code) {
     const key = `ratings.error.${err.code}`;
     if (i18n.exists(key)) return t(key, { date: err.retryAt ? ratingDate(err.retryAt) : "" });

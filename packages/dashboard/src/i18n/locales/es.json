@@ -1073,7 +1073,8 @@
       "not_found": "Esta calificación no existe o es de otra cuenta.",
       "expired": "Esta calificación venció sin firmarse. Vuelve a calificar el servicio.",
       "in_flight": "Tu firma anterior todavía se está enviando. Espera un momento y vuelve a intentarlo.",
-      "fee_too_high": "La red está pidiendo una comisión más alta de lo normal. Intenta de nuevo más tarde."
+      "fee_too_high": "La red está pidiendo una comisión más alta de lo normal. Intenta de nuevo más tarde.",
+      "submit_failed": "No se pudo enviar tu firma. Inténtalo de nuevo: se prepara una transacción nueva. (Detalle: {{detail}})"
     },
     "page": {
       "title": "Firma tu calificación",

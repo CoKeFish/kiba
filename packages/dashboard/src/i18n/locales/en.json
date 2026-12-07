@@ -1073,7 +1073,8 @@
       "not_found": "This rating doesn't exist or belongs to another account.",
       "expired": "This rating expired without being signed. Rate the service again.",
       "in_flight": "Your previous signature is still being sent. Wait a moment and try again.",
-      "fee_too_high": "The network is asking for a higher fee than usual. Try again later."
+      "fee_too_high": "The network is asking for a higher fee than usual. Try again later.",
+      "submit_failed": "Your signature couldn't be sent. Try again: a new transaction will be prepared. (Details: {{detail}})"
     },
     "page": {
       "title": "Sign your rating",

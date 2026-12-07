@@ -1073,7 +1073,8 @@
       "not_found": "Esta avaliação não existe ou é de outra conta.",
       "expired": "Esta avaliação venceu sem ser assinada. Avalie o serviço novamente.",
       "in_flight": "Sua assinatura anterior ainda está sendo enviada. Aguarde um momento e tente de novo.",
-      "fee_too_high": "A rede está pedindo uma taxa mais alta que o normal. Tente novamente mais tarde."
+      "fee_too_high": "A rede está pedindo uma taxa mais alta que o normal. Tente novamente mais tarde.",
+      "submit_failed": "Não foi possível enviar sua assinatura. Tente de novo: uma nova transação será preparada. (Detalhe: {{detail}})"
     },
     "page": {
       "title": "Assine sua avaliação",
