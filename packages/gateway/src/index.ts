@@ -78,6 +78,7 @@ import { listAgents, masterWalletPubkey, platformPublicKey } from './proxy';
 import { getLicense, licenseDto, listLicenses, verifyLicense } from './licenses';
 import { searchMedia } from './media';
 import { settleAgent, settleAllDue, MIN_PAYOUT, recordEarning } from './settlement';
+import { runUsageJob, usageEnabled, usageReporterAddress } from './usage';
 import { listUserSettlements, getDailySeries } from './publisher';
 import { enqueueChainTask } from './treasury-queue';
 import { kibaPayEnabled, payForCall, reconcileKibaPays } from './kiba-pay';
@@ -1919,6 +1920,15 @@ if (retentionEnabled()) {
     void runRetentionJob().catch((err) => console.error('[retención] job falló:', (err as Error).message));
   }, RETENTION_JOB_INTERVAL_MS);
   console.log(`[retención] activa: ganancias retenidas en escrow (nuevo ${RETENTION_DAYS.new} d, verificado ${RETENTION_DAYS.verified} d, de confianza ${RETENTION_DAYS.trusted} d)`);
+}
+
+// Reputación: lleva al contrato de uso las llamadas pagadas y los reembolsos (usage.ts).
+const USAGE_JOB_INTERVAL_MS = Number(process.env.KIBA_USAGE_JOB_INTERVAL_MS) || 5 * 60_000;
+if (usageEnabled()) {
+  setInterval(() => {
+    void runUsageJob().catch((err) => console.error('[uso] job falló:', (err as Error).message));
+  }, USAGE_JOB_INTERVAL_MS);
+  console.log(`[uso] activo: contrato ${process.env.KIBA_USAGE_CONTRACT_ID}, reporter ${usageReporterAddress() ?? 'con clave inválida'}`);
 }
 
 // Liquidación PROGRAMADA (opcional): si SETTLEMENT_INTERVAL_MS está seteado, liquida por lotes
