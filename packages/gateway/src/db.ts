@@ -732,6 +732,66 @@ async function runInit(): Promise<void> {
     `CREATE UNIQUE INDEX IF NOT EXISTS uq_service_identities_current ON service_identities(service) WHERE superseded_at IS NULL`,
   );
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_service_identities_status ON service_identities(status)`);
+  // Calificaciones de los usuarios a los servicios (ratings.ts). La calificación vive en Stellar
+  // 8004, firmada por la wallet del usuario; aquí se guarda su recorrido: pendiente de firma,
+  // confirmada o vencida.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS service_ratings (
+      -- 'rat_' + 24 hexadecimales: va en el enlace para firmar y en el documento público.
+      id TEXT PRIMARY KEY,
+      user_id BIGINT NOT NULL,
+      service TEXT NOT NULL,
+      -- 1 = sirvió (pulgar arriba), 0 = no sirvió.
+      thumb SMALLINT NOT NULL,
+      -- Motivo, de la lista fija de ratings.ts.
+      reason TEXT NOT NULL,
+      -- 'dashboard' | 'connector'
+      source TEXT NOT NULL,
+      -- 'pending' (falta la firma) | 'confirmed' (está en 8004) | 'expired'
+      status TEXT NOT NULL,
+      -- Wallet que firma e identidad de 8004 calificada: las del momento de armar la transacción.
+      wallet TEXT,
+      agent_id BIGINT,
+      -- Clave del documento público del motivo (service_rating_txs.doc_key) de la transacción vigente.
+      doc_key TEXT,
+      -- Transacción armada para firmar (spend_prepared.hash) y cuándo se armó.
+      prepared_hash TEXT,
+      prepared_at BIGINT,
+      -- Transacción que quedó en la red y número de la calificación en 8004.
+      tx_hash TEXT,
+      feedback_index BIGINT,
+      error TEXT,
+      created_at BIGINT NOT NULL,
+      expires_at BIGINT NOT NULL,
+      confirmed_at BIGINT
+    )
+  `);
+  // Una sola calificación pendiente por cuenta y servicio.
+  await pool.query(
+    `CREATE UNIQUE INDEX IF NOT EXISTS uq_service_ratings_open ON service_ratings(user_id, service) WHERE status = 'pending'`,
+  );
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_service_ratings_user ON service_ratings(user_id, status, confirmed_at)`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_service_ratings_service ON service_ratings(service, status)`);
+  // Una transacción de la red no se anota dos veces.
+  await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS uq_service_ratings_tx ON service_ratings(tx_hash) WHERE tx_hash IS NOT NULL`);
+  // Cada transacción que se armó para una calificación, hasta saber si entró en la red. Si el
+  // usuario firma y la respuesta se pierde, por aquí se encuentra: ninguna calificación que esté
+  // en 8004 se queda sin anotar.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS service_rating_txs (
+      -- Hash de la transacción que firma el usuario (spend_prepared.hash).
+      hash TEXT PRIMARY KEY,
+      rating_id TEXT NOT NULL,
+      -- Documento público del motivo, tal como se firmó su hash, y la clave de su dirección.
+      doc_key TEXT NOT NULL UNIQUE,
+      doc TEXT NOT NULL,
+      created_at BIGINT NOT NULL,
+      -- Vacío = todavía no se sabe | 'landed' (entró en la red) | 'dead' (ya no puede entrar)
+      outcome TEXT
+    )
+  `);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_service_rating_txs_open ON service_rating_txs(created_at) WHERE outcome IS NULL`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_service_rating_txs_rating ON service_rating_txs(rating_id)`);
 
   // Backfills idempotentes (no-op en DB fresca; protegen DBs existentes).
   await pool.query(

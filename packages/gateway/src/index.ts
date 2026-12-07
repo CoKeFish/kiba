@@ -80,6 +80,16 @@ import { searchMedia } from './media';
 import { settleAgent, settleAllDue, MIN_PAYOUT, recordEarning } from './settlement';
 import { runUsageJob, usageEnabled, usageReporterAddress } from './usage';
 import { identityEnabled, registrationDocument, runIdentityJob } from './identity';
+import {
+  RatingError,
+  createRating,
+  feedbackDocument,
+  getRating,
+  prepareRating,
+  ratingState,
+  ratingsEnabled,
+  runRatingsJob,
+} from './ratings';
 import { listUserSettlements, getDailySeries } from './publisher';
 import { enqueueChainTask } from './treasury-queue';
 import { kibaPayEnabled, payForCall, reconcileKibaPays } from './kiba-pay';
@@ -1780,6 +1790,72 @@ app.get('/v1/8004/:key.json', async (req, res) => {
   }
 });
 
+// Documento público del motivo de una calificación: es su `feedback_uri` en Stellar 8004. Se
+// sirve tal como se guardó, porque su hash viaja en la calificación.
+app.get('/v1/8004/feedback/:key.json', async (req, res) => {
+  try {
+    const doc = await feedbackDocument(String(req.params.key));
+    if (!doc) return res.status(404).json({ error: 'feedback not found' });
+    res.set('Cache-Control', 'public, max-age=300').type('application/json').send(doc);
+  } catch (err) {
+    console.error('[calificaciones] documento:', (err as Error).message);
+    res.status(500).json({ error: 'internal error' });
+  }
+});
+
+// ─── Calificaciones de servicios (ratings.ts) ──
+// La transacción que firma el usuario se envía con /v1/spend/submit, igual que las demás.
+
+const ratingRoute =
+  <T>(fn: (userId: number, req: Request) => Promise<T>) =>
+  async (req: Request, res: Response) => {
+    try {
+      res.json(await fn(req.bearerUser!.id, req));
+    } catch (err) {
+      if (err instanceof RatingError) {
+        const status = err.code === 'not_found' ? 404 : err.code === 'disabled' ? 503 : 400;
+        return res.status(status).json({ error: err.message, code: err.code, ...(err.retryAt ? { retryAt: err.retryAt } : {}) });
+      }
+      console.error('[calificaciones]', (err as Error).message);
+      res.status(500).json({ error: 'no se pudo completar la calificación; intenta de nuevo' });
+    }
+  };
+
+/** ¿Puede esta cuenta calificar ese servicio? Con su calificación pendiente y la última. */
+app.get(
+  '/v1/ratings',
+  requireAuth,
+  ratingRoute((id, req) => ratingState(id, String(req.query.service ?? ''))),
+);
+
+/** Guarda una calificación pendiente de firma: `{ service, thumb: "up" | "down", reason }`. */
+app.post(
+  '/v1/ratings',
+  requireAuth,
+  ratingRoute((id, req) => {
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    return createRating(id, {
+      service: String(b.service ?? ''),
+      thumb: b.thumb,
+      reason: b.reason,
+      source: b.source === 'connector' ? 'connector' : 'dashboard',
+    });
+  }),
+);
+
+app.get(
+  '/v1/ratings/:id',
+  requireAuth,
+  ratingRoute((id, req) => getRating(id, String(req.params.id))),
+);
+
+/** Arma la transacción de una calificación pendiente para que el usuario la firme. */
+app.post(
+  '/v1/ratings/:id/prepare',
+  requireAuth,
+  ratingRoute((id, req) => prepareRating(id, String(req.params.id), { fresh: req.body?.fresh === true })),
+);
+
 app.get('/v1/licenses', requireAuth, async (req, res) => {
   const rows = await listLicenses(req.bearerUser!.id, Number(req.query.limit) || 50);
   res.json(rows.map(licenseDto));
@@ -1947,6 +2023,7 @@ if (usageEnabled()) {
     void (async () => {
       await runUsageJob().catch((err) => console.error('[uso] job falló:', (err as Error).message));
       await runIdentityJob().catch((err) => console.error('[identidad] job falló:', (err as Error).message));
+      await runRatingsJob().catch((err) => console.error('[calificaciones] job falló:', (err as Error).message));
     })().finally(() => {
       reputationTick = false;
     });
@@ -1956,6 +2033,11 @@ if (usageEnabled()) {
     identityEnabled()
       ? `[identidad] activa: registro de 8004 ${process.env.KIBA_8004_IDENTITY_ID}`
       : '[identidad] inactiva: falta KIBA_8004_IDENTITY_ID',
+  );
+  console.log(
+    ratingsEnabled()
+      ? `[calificaciones] activas: registro de reputación de 8004 ${process.env.KIBA_8004_REPUTATION_ID}`
+      : '[calificaciones] inactivas: falta KIBA_8004_REPUTATION_ID',
   );
 }
 
