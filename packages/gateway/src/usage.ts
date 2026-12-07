@@ -21,11 +21,11 @@
  * escribe en él; una cuenta aparte de la tesorería, con XLM para las comisiones).
  */
 import { createHash } from 'node:crypto';
-import { Address, Contract, Keypair, StrKey, TransactionBuilder, nativeToScVal, rpc, xdr } from '@stellar/stellar-sdk';
-import { resolveChainConfig } from 'kiba-sdk';
+import { Address, Keypair, StrKey, nativeToScVal, xdr } from '@stellar/stellar-sdk';
 import { db, withTransaction } from './db';
 import { KIBA_PAY_REF } from './kiba-pay';
 import { recordObservation } from './reputation';
+import { ContractError, firstLine, getReporter } from './reporter';
 
 /** Segundos de una semana. La semana de un instante es `timestamp / WEEK_SECS`, igual que en el contrato. */
 export const WEEK_SECS = 7 * 24 * 60 * 60;
@@ -287,14 +287,7 @@ export interface UsageChain {
 }
 
 /** El contrato rechazó la llamada con uno de sus errores (packages/contracts-usage: `Error`). */
-export class UsageContractError extends Error {
-  constructor(
-    readonly code: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export { ContractError as UsageContractError };
 const BATCH_EXISTS = 1;
 const REFUND_EXISTS = 6;
 
@@ -313,41 +306,11 @@ export function entryToScVal(e: BatchEntry): xdr.ScVal {
 }
 
 class StellarUsageChain implements UsageChain {
-  private readonly cfg = resolveChainConfig();
-  private readonly server = new rpc.Server(this.cfg.rpcUrl);
-  private readonly reporter = Keypair.fromSecret(process.env.KIBA_USAGE_REPORTER_SECRET!);
-  private readonly contract = new Contract(process.env.KIBA_USAGE_CONTRACT_ID!);
-
-  private async invoke(fn: string, args: xdr.ScVal[]): Promise<string> {
-    const tx = new TransactionBuilder(await this.server.getAccount(this.reporter.publicKey()), {
-      fee: '100000',
-      networkPassphrase: this.cfg.networkPassphrase,
-    })
-      .addOperation(this.contract.call(fn, ...args))
-      .setTimeout(60)
-      .build();
-    let prepared;
-    try {
-      // Simula: si el contrato la rechazaría (lote repetido, semana futura), falla aquí sin gastar comisión.
-      prepared = await this.server.prepareTransaction(tx);
-    } catch (err) {
-      const msg = String((err as Error).message ?? err);
-      const code = /Error\(Contract, #(\d+)\)/.exec(msg);
-      if (code) throw new UsageContractError(Number(code[1]), `el contrato de uso rechazó ${fn}: error #${code[1]}`);
-      throw err;
-    }
-    prepared.sign(this.reporter);
-    const sent = await this.server.sendTransaction(prepared);
-    if (sent.status === 'ERROR') {
-      throw new Error(`[uso] ${fn} rechazada al enviar: ${sent.errorResult?.result().switch().name ?? 'ERROR'}`);
-    }
-    const res = await this.server.pollTransaction(sent.hash, { attempts: 60 });
-    if (res.status !== 'SUCCESS') throw new Error(`[uso] ${fn} ${sent.hash} ${res.status}`);
-    return sent.hash;
-  }
+  private readonly reporter = getReporter();
+  private readonly contractId = process.env.KIBA_USAGE_CONTRACT_ID!;
 
   recordBatch(a: { service: string; batchId: bigint; entries: BatchEntry[]; callsHash: string }): Promise<string> {
-    return this.invoke('record_batch', [
+    return this.reporter.invoke(this.contractId, 'record_batch', [
       nativeToScVal(a.service, { type: 'string' }),
       nativeToScVal(a.batchId, { type: 'u64' }),
       xdr.ScVal.scvVec(a.entries.map(entryToScVal)),
@@ -356,7 +319,7 @@ class StellarUsageChain implements UsageChain {
   }
 
   recordRefund(a: { service: string; client: string | null; amount: bigint; claimId: bigint; week: number }): Promise<string> {
-    return this.invoke('record_refund', [
+    return this.reporter.invoke(this.contractId, 'record_refund', [
       nativeToScVal(a.service, { type: 'string' }),
       optAddress(a.client),
       nativeToScVal(a.amount, { type: 'i128' }),
@@ -384,8 +347,6 @@ export function usageEnabled(): boolean {
 
 // ─── Enviar ─────────────────────────────────────────────────────────────────
 
-const firstLine = (err: unknown) => String((err as Error).message ?? err).split('\n')[0].slice(0, 300);
-
 /** Envía los lotes y reembolsos pendientes, en orden. Devuelve cuántos quedaron registrados. */
 export async function sendPendingUsage(): Promise<{ batches: number; refunds: number }> {
   const out = { batches: 0, refunds: 0 };
@@ -404,7 +365,7 @@ export async function sendPendingUsage(): Promise<{ batches: number; refunds: nu
         });
       } catch (err) {
         // Ya estaba registrado (un envío anterior entró y no alcanzó a anotarse): se da por enviado.
-        if (!(err instanceof UsageContractError && err.code === BATCH_EXISTS)) throw err;
+        if (!(err instanceof ContractError && err.code === BATCH_EXISTS)) throw err;
       }
       await db
         .prepare(`UPDATE usage_batches SET status = 'sent', tx_hash = COALESCE(?, tx_hash), error = NULL, sent_at = ? WHERE id = ?`)
@@ -431,7 +392,7 @@ export async function sendPendingUsage(): Promise<{ batches: number; refunds: nu
           week: Number(r.week),
         });
       } catch (err) {
-        if (!(err instanceof UsageContractError && err.code === REFUND_EXISTS)) throw err;
+        if (!(err instanceof ContractError && err.code === REFUND_EXISTS)) throw err;
       }
       await db
         .prepare(`UPDATE usage_refunds SET status = 'sent', tx_hash = COALESCE(?, tx_hash), error = NULL, sent_at = ? WHERE claim_id = ?`)
