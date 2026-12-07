@@ -34,7 +34,34 @@ export const firstLine = (err: unknown): string => String((err as Error)?.messag
  * `insufficient_refundable_fee` (visto en testnet el 2026-12-06, transacción d5dde39f…f3bb).
  * Lo que no se usa de este margen la red lo devuelve, así que no encarece nada.
  */
-const RESOURCE_FEE_MARGIN = 500_000n;
+export const RESOURCE_FEE_MARGIN = 500_000n;
+
+/**
+ * Deja una llamada ya simulada lista para firmar: con las autorizaciones y los recursos de la
+ * simulación, y con la comisión de recursos subida con el margen.
+ *
+ * La comisión de una llamada a un contrato tiene dos partes: la de inclusión (lo que se ofrece
+ * por entrar al bloque) y la de recursos. A la librería se le pasa solo la de inclusión: al
+ * construir la transacción, ella le suma la de recursos. Sumarla aquí también la contaría dos
+ * veces: la oferta de inclusión quedaría inflada con toda la comisión de recursos y, cuando otra
+ * cuenta paga la comisión (fee-bump), la librería rechaza la transacción porque esa cuenta
+ * tendría que ofrecer al menos lo mismo (visto en testnet el 2026-12-07, al enviar la primera
+ * calificación con la comisión pagada por Kiba).
+ */
+export function withResourceMargin(
+  tx: Transaction,
+  sim: rpc.Api.SimulateTransactionSuccessResponse,
+  networkPassphrase: string,
+): Transaction {
+  const resourceFee = BigInt(sim.minResourceFee) + RESOURCE_FEE_MARGIN;
+  const assembled = rpc.assembleTransaction(tx, sim).build();
+  return TransactionBuilder.cloneFrom(assembled, {
+    // La de inclusión, por operación, tal como venía en la transacción sin simular.
+    fee: (BigInt(tx.fee) / BigInt(tx.operations.length)).toString(),
+    sorobanData: sim.transactionData.setResourceFee(resourceFee.toString()).build(),
+    networkPassphrase,
+  }).build();
+}
 
 export class Reporter {
   private readonly cfg = resolveChainConfig();
@@ -68,15 +95,7 @@ export class Reporter {
       if (code != null) throw new ContractError(code, `el contrato rechazó ${fn}: error #${code}`);
       throw new Error(`no se pudo simular ${fn}: ${firstLine(sim.error)}`);
     }
-    const resourceFee = BigInt(sim.minResourceFee) + RESOURCE_FEE_MARGIN;
-    // `assembleTransaction` le pone a la llamada las autorizaciones y los recursos de la simulación;
-    // aquí solo se le sube la comisión de recursos, con el margen.
-    const assembled = rpc.assembleTransaction(tx, sim).build();
-    const prepared = TransactionBuilder.cloneFrom(assembled, {
-      fee: (BigInt(tx.fee) + resourceFee).toString(),
-      sorobanData: sim.transactionData.setResourceFee(resourceFee.toString()).build(),
-      networkPassphrase: this.cfg.networkPassphrase,
-    }).build();
+    const prepared = withResourceMargin(tx, sim, this.cfg.networkPassphrase);
     prepared.sign(this.keypair);
     return prepared;
   }

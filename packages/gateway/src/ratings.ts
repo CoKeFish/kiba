@@ -31,7 +31,7 @@ import { fetchRegisteredAgent } from './agents';
 import { explorerTxUrl } from './chain';
 import { db } from './db';
 import { getServiceIdentity } from './identity';
-import { ContractError, firstLine } from './reporter';
+import { ContractError, firstLine, withResourceMargin } from './reporter';
 import { recordObservation } from './reputation';
 import { PREPARED_TTL_S, getSpendChain, onPreparedSent, storePrepared, type PreparedTx, type WalletKind } from './spend';
 
@@ -46,12 +46,6 @@ const DAILY_MAX = Number(process.env.KIBA_RATING_DAILY_MAX) || 10;
 const PENDING_TTL_S = 7 * 86_400;
 /** Lo máximo que Kiba paga por la comisión de una calificación, en XLM. */
 const MAX_FEE_XLM = Number(process.env.KIBA_RATING_MAX_FEE_XLM) || 1;
-/**
- * Margen sobre la comisión de recursos que calcula la simulación, en stroops (0,05 XLM). El
- * usuario puede tardar hasta 10 minutos en firmar y el alquiler de las entradas que toca la
- * llamada sube con cada bloque. Lo que no se usa, la red lo devuelve (ver reporter.ts).
- */
-const RESOURCE_FEE_MARGIN = 500_000n;
 /** Una transacción armada se reutiliza mientras le quede al menos este tiempo de validez. */
 const REUSE_MIN_LEFT_S = 120;
 
@@ -165,15 +159,10 @@ class StellarRatingChain implements RatingChain {
       console.error(`[calificaciones] la comisión simulada (${Number(sim.minResourceFee) / 1e7} XLM) pasa del tope de ${MAX_FEE_XLM} XLM`);
       throw new RatingError('fee_too_high', 'la red está pidiendo una comisión más alta de lo normal; intenta de nuevo más tarde');
     }
-    const resourceFee = BigInt(sim.minResourceFee) + RESOURCE_FEE_MARGIN;
-    const assembled = rpc.assembleTransaction(tx, sim).build();
-    return TransactionBuilder.cloneFrom(assembled, {
-      fee: (BigInt(tx.fee) + resourceFee).toString(),
-      sorobanData: sim.transactionData.setResourceFee(resourceFee.toString()).build(),
-      networkPassphrase: this.cfg.networkPassphrase,
-    })
-      .build()
-      .toXDR();
+    // Con margen sobre la comisión de recursos (reporter.ts): el usuario puede tardar hasta 10
+    // minutos en firmar y el alquiler de las entradas que toca la llamada sube con cada bloque.
+    // Lo que no se usa, la red lo devuelve.
+    return withResourceMargin(tx, sim, this.cfg.networkPassphrase).toXDR();
   }
 
   async lastIndex(agentId: number, wallet: string): Promise<number> {
