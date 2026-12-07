@@ -68,12 +68,13 @@ escritura; después se archiva, y cualquiera puede restaurarla.
 | Hash del wasm | `d4cdeafa98b1e25a913b068a2b6e2bcaa4a92eb6e91e8a85fb7d85896c2910a4` |
 | Desplegado | 2026-12-06 |
 | Admin | `GAERWDWV32WUNFWMUD43RKA6TANL65354QDAOT5V7PFYSTIV6BUDM76W` |
-| Reporter | `GA2GWVZ2BE7LTUAA426EJ5DS4OHHJWSZ6D6JPKMY3CCPMZXZWTX7J7MI` (temporal, de prueba) |
+| Reporter | `GAJCSYRAPRSSPO3OSN2Q4RP2ZSCJQYNAJIB22S6ZTNAJPAAPEC6KP5GT` |
 
-El reporter es una clave de prueba: hay que cambiarlo con `set_reporter` por la clave del
-gateway antes de registrar lotes reales. El servicio `prueba-fase1` tiene un lote y un
-reembolso de prueba (`batch_id` y `claim_id` 9000000000000000001); no es un servicio del
-catálogo.
+El reporter es una clave dedicada solo a este contrato, aparte de la tesorería. El gateway
+la recibe en `KIBA_USAGE_REPORTER_SECRET` y la dirección del contrato en
+`KIBA_USAGE_CONTRACT_ID`. El servicio `prueba-fase1` tiene dos lotes y un reembolso de
+prueba (`batch_id` 9000000000000000001 y 9000000000000000002, `claim_id`
+9000000000000000001); no es un servicio del catálogo.
 
 El primer despliegue del 2026-12-06,
 `CBDROPUBSQ5KME7PM24LRTJIVAUNKPTN55EOTV5EEUTGO36LOYRJXHIX`, guardaba solo acumulados y
