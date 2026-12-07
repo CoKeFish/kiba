@@ -6,6 +6,7 @@ import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ResultPreview, latestState } from "@/components/results/ResultPreview";
 import { LicenseCard } from "@/components/results/LicenseCard";
+import { RatingCard } from "@/components/ratings/RatingCard";
 import { field } from "@/components/results/content";
 import { formatKibix, baseUnitsToKibix, KIBIX_LABEL } from "@/lib/format";
 import { format } from "date-fns";
@@ -87,6 +88,9 @@ export default function ResultDetail() {
               </CardBody>
             </Card>
           )}
+
+          {/* Con la respuesta ya en pantalla (buena o fallida), se puede calificar el servicio. */}
+          {latest.status !== "pending" && <RatingCard service={r.service} />}
 
           {r.license && <LicenseCard license={r.license} />}
 

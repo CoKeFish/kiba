@@ -1027,5 +1027,67 @@
   },
   "wallet_sign": {
     "other_wallet": "Você conectou outra wallet. Este serviço é assinado com {{address}}."
+  },
+  "ratings": {
+    "title": "Este serviço foi útil?",
+    "hint": "Sua avaliação fica pública na Stellar, assinada com a sua wallet. Não custa nada: a Kiba paga a taxa da rede.",
+    "up": "Sim, ajudou",
+    "down": "Não ajudou",
+    "why_up": "O que foi melhor?",
+    "why_down": "O que falhou?",
+    "reason": {
+      "accurate": "Respondeu bem o que pedi",
+      "fast": "Foi rápido",
+      "good_value": "Vale o que custa",
+      "wrong": "A resposta estava errada",
+      "incomplete": "A resposta ficou incompleta",
+      "slow": "Demorou demais",
+      "not_as_described": "Não faz o que a descrição diz",
+      "overpriced": "Custa mais do que vale"
+    },
+    "submit": "Avaliar",
+    "saving": "Salvando…",
+    "signing": "Aguardando sua assinatura…",
+    "sign": "Assinar",
+    "change": "Alterar",
+    "cancel": "Cancelar",
+    "unsigned": "Sem assinar",
+    "confirming": "Enviada. Confirmando na rede…",
+    "rated": "Avaliado",
+    "see_tx": "Ver na Stellar",
+    "again_at": "Você poderá avaliá-lo de novo em {{date}}.",
+    "last": "Sua última avaliação:",
+    "no_wallet": "Para avaliar você precisa da sua wallet: é você quem assina a avaliação.",
+    "no_wallet_cta": "Ativar minha wallet",
+    "not_counted": "Ela será publicada, mas ainda não conta para a pontuação do serviço: passará a contar quando você usá-lo de novo com a sua wallet já vinculada.",
+    "error": {
+      "disabled": "As avaliações não estão ativas no momento.",
+      "external": "Os serviços externos ainda não podem ser avaliados.",
+      "not_published": "Esse serviço não está mais publicado.",
+      "no_identity": "A identidade de reputação desse serviço ainda não está pronta. Tente em alguns minutos.",
+      "own_service": "Você não pode avaliar um serviço que você publicou.",
+      "not_paid": "Você só pode avaliar um serviço que já pagou pelo menos uma vez.",
+      "no_wallet": "Para avaliar você precisa da sua wallet: é você quem assina a avaliação.",
+      "too_soon": "Você já avaliou este serviço. Poderá avaliar de novo em {{date}}.",
+      "daily_limit": "Você atingiu o máximo de avaliações por dia. Poderá avaliar de novo em {{date}}.",
+      "not_found": "Esta avaliação não existe ou é de outra conta.",
+      "expired": "Esta avaliação venceu sem ser assinada. Avalie o serviço novamente.",
+      "in_flight": "Sua assinatura anterior ainda está sendo enviada. Aguarde um momento e tente de novo.",
+      "fee_too_high": "A rede está pedindo uma taxa mais alta que o normal. Tente novamente mais tarde."
+    },
+    "page": {
+      "title": "Assine sua avaliação",
+      "sign": "Assinar avaliação",
+      "expires": "Você tem até {{date}} para assiná-la.",
+      "done": "Sua avaliação já está publicada. Se você veio do seu assistente, pode voltar a ele.",
+      "expired": "Esta avaliação venceu sem ser assinada. Se quiser, avalie o serviço novamente.",
+      "not_found": "Esta avaliação não existe ou é de outra conta.",
+      "last_error": "A última tentativa falhou: {{error}}",
+      "status": {
+        "needs_signature": "Sem assinar",
+        "confirmed": "Publicada",
+        "expired": "Vencida"
+      }
+    }
   }
 }

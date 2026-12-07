@@ -1,6 +1,24 @@
 const BASE = "/api";
 const BACKEND = "/backend";
 
+/**
+ * Error del gateway. Sigue siendo un `Error` con su mensaje; además trae el estado HTTP y, cuando
+ * el gateway lo manda, un código estable (`code`) para mostrar el texto en el idioma del panel.
+ */
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  /** Desde cuándo se puede reintentar (segundos Unix), si el gateway lo dice. */
+  retryAt?: number;
+  constructor(message: string, status: number, code?: string, retryAt?: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.retryAt = retryAt;
+  }
+}
+
 async function request<T>(
   path: string,
   init: RequestInit = {},
@@ -16,11 +34,15 @@ async function request<T>(
   });
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
+    let code: string | undefined;
+    let retryAt: number | undefined;
     try {
       const j = await res.json();
       if (j.error) msg = j.error;
+      if (typeof j.code === "string") code = j.code;
+      if (typeof j.retryAt === "number") retryAt = j.retryAt;
     } catch {}
-    throw new Error(msg);
+    throw new ApiError(msg, res.status, code, retryAt);
   }
   if (res.status === 204) return undefined as T;
   return res.json();
@@ -97,6 +119,23 @@ export const api = {
   adminResolveClaim: (id: number, body: { decision: "reject" | "refund"; amount?: number; note?: string }) =>
     request<Claim>(`/v1/admin/claims/${id}/resolve`, { method: "POST", body: JSON.stringify(body) }),
   publisherHolds: () => request<{ enabled: boolean; holds: Hold[] }>("/v1/publisher/holds"),
+
+  // Calificaciones: pulgar arriba o abajo a un servicio, firmado con la wallet del usuario
+  /** Si esta cuenta puede calificar el servicio, y lo que ya calificó. */
+  ratingState: (service: string) => request<RatingState>(`/v1/ratings?service=${encodeURIComponent(service)}`),
+  /** Guarda la calificación; queda pendiente hasta que el usuario la firme. */
+  createRating: (service: string, thumb: Thumb, reason: string) =>
+    request<Rating & { hasWallet: boolean; counts: boolean }>("/v1/ratings", {
+      method: "POST",
+      body: JSON.stringify({ service, thumb, reason }),
+    }),
+  rating: (id: string) => request<Rating>(`/v1/ratings/${encodeURIComponent(id)}`),
+  /** Arma la transacción por firmar. `fresh`: no reutilizar una ya armada (tras un envío fallido). */
+  prepareRating: (id: string, fresh = false) =>
+    request<{ rating: Rating; tx?: PreparedTx; wallet?: { address: string; kind: "privy" | "external" } }>(
+      `/v1/ratings/${encodeURIComponent(id)}/prepare`,
+      { method: "POST", body: JSON.stringify(fresh ? { fresh: true } : {}) },
+    ),
 
   // Depósito retirable: canal de pago del usuario. Lo que firma el usuario se envía con spendSubmit.
   channel: () => request<ChannelStatus>("/v1/channel"),
@@ -364,7 +403,7 @@ export type Transaction = {
 
 /** Transacción armada por el gateway para que el usuario la firme. */
 export type PreparedTx = {
-  kind: "trustline" | "withdraw" | "channel_open" | "channel_topup" | "channel_close_start" | "channel_refund";
+  kind: "trustline" | "withdraw" | "channel_open" | "channel_topup" | "channel_close_start" | "channel_refund" | "rating";
   /** Hash (hex) a firmar con Privy `signRawHash`. */
   hash: string;
   /** XDR sin firmar, para wallets externas (Stellar Wallets Kit). */
@@ -399,6 +438,40 @@ export type ExternalService = {
   feeBps: number;
   calls: number;
   createdAt: number;
+};
+
+export type Thumb = "up" | "down";
+
+/** Calificación de un servicio (gateway ratings.ts). Vive en Stellar cuando el usuario la firma. */
+export type Rating = {
+  ratingId: string;
+  service: string;
+  thumb: Thumb;
+  /** Código del motivo (`accurate`, `slow`…); el texto sale de los archivos de idioma. */
+  reason: string;
+  /** `needs_signature`: falta la firma del usuario. `confirmed`: ya está en la red. */
+  status: "needs_signature" | "confirmed" | "expired";
+  txHash: string | null;
+  explorerUrl: string | null;
+  /** Lo último que salió mal al enviarla, si algo salió mal. */
+  error: string | null;
+  createdAt: number;
+  expiresAt: number;
+  confirmedAt: number | null;
+};
+
+/** Lo que la tarjeta «¿Te sirvió?» necesita saber de un servicio para esta cuenta. */
+export type RatingState = {
+  service: string;
+  canRate: boolean;
+  /** Por qué no puede calificar ahora, si no puede. */
+  blocked: { code: string; message: string; retryAt?: number } | null;
+  hasWallet: boolean;
+  /** Falso si su calificación aún no contará para el puntaje del servicio. */
+  counts: boolean;
+  pending: Rating | null;
+  last: Rating | null;
+  reasons: Record<Thumb, { code: string; label: string }[]>;
 };
 
 /** Reclamo de una llamada (gateway retention.ts). Montos en unidades base (1 USDC = 1e7). */

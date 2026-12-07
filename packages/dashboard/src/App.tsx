@@ -8,6 +8,7 @@ import Transactions from "@/routes/Transactions";
 import AdminClaims from "@/routes/AdminClaims";
 import Results from "@/routes/Results";
 import ResultDetail from "@/routes/ResultDetail";
+import Rate from "@/routes/Rate";
 import Verify from "@/routes/Verify";
 import Credentials from "@/routes/Credentials";
 import Agents from "@/routes/Agents";
@@ -65,6 +66,8 @@ export default function App() {
         <Route path="admin/claims" element={<AdminClaims />} />
         <Route path="results" element={<Results />} />
         <Route path="results/:id" element={<ResultDetail />} />
+        {/* Firmar una calificación pendiente (no está en el menú): el enlace que da el asistente. */}
+        <Route path="rate/:id" element={<Rate />} />
         <Route path="agents" element={<Agents />} />
         {/* Vista secundaria (no está en el menú): catálogos de medios con licencia. */}
         <Route path="agents/media" element={<MediaCatalog />} />
