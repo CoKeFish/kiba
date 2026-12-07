@@ -26,6 +26,7 @@ import { explorerTxUrl } from './chain';
 import { searchMedia } from './media';
 import { callX402Url } from './x402';
 import { callExternal, isExternalService, listExternal } from './external';
+import { createRating, getRating } from './ratings';
 
 type ToolResult = { content: Array<{ type: 'text'; text: string }>; isError?: boolean };
 
@@ -171,6 +172,38 @@ const TOOLS = [
       },
     },
   },
+  {
+    name: 'rate_service',
+    annotations: { title: 'Rate service', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    description:
+      'Califica un servicio que el usuario ya pagó: pulgar arriba ("up") o abajo ("down"), con un motivo. La calificación queda en Stellar 8004 firmada con la wallet del usuario, así que esta herramienta NO la envía: la deja pendiente y devuelve `signUrl`, un enlace que el usuario abre para firmarla (Kiba paga la comisión). Muéstrale el enlace y, cuando diga que firmó, confirma con get_rating(ratingId). Úsala solo cuando el usuario quiera calificar: ofréceselo después de que haya usado un servicio varias veces o cuando comente si el resultado le sirvió, y pregúntale el motivo en vez de suponerlo. Motivos con "up": accurate (respondió bien lo que pidió), fast (fue rápido), good_value (vale lo que cuesta). Con "down": wrong (la respuesta estaba mal), incomplete (quedó incompleta), slow (tardó demasiado), not_as_described (no hace lo que dice su descripción), overpriced (cuesta más de lo que vale). Se puede calificar cada servicio una vez cada 24 horas; cuenta la última.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        service: { type: 'string', description: 'Identificador del servicio, el mismo que se usó en call_agent.' },
+        thumb: { type: 'string', enum: ['up', 'down'], description: '"up" si le sirvió, "down" si no.' },
+        reason: {
+          type: 'string',
+          enum: ['accurate', 'fast', 'good_value', 'wrong', 'incomplete', 'slow', 'not_as_described', 'overpriced'],
+          description: 'Motivo. Los tres primeros van con "up"; los demás, con "down".',
+        },
+      },
+      required: ['service', 'thumb', 'reason'],
+    },
+  },
+  {
+    name: 'get_rating',
+    annotations: { title: 'Get rating', readOnlyHint: true, openWorldHint: false },
+    description:
+      'Consulta una calificación por su `ratingId`. `status` puede ser `needs_signature` (el usuario todavía no la firma; trae `signUrl`), `confirmed` (ya está en Stellar 8004; trae `txHash` y `explorerUrl` para comprobarla) o `expired` (pasaron 7 días sin firmarla).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        ratingId: { type: 'string', description: 'El ratingId devuelto por rate_service (rat_...).' },
+      },
+      required: ['ratingId'],
+    },
+  },
 ] as const;
 
 /**
@@ -298,6 +331,18 @@ export function buildMcpServer(userId: number): Server {
               created_at: t.created_at,
             })),
           );
+        }
+        case 'rate_service': {
+          const a = (args ?? {}) as Record<string, unknown>;
+          const unknown = Object.keys(a).filter((k) => k !== 'service' && k !== 'thumb' && k !== 'reason');
+          if (unknown.length > 0) throw new Error(`campo(s) no reconocido(s): ${unknown.join(', ')}`);
+          if (typeof a.service !== 'string' || !a.service) throw new Error('service required');
+          return jsonResult(await createRating(userId, { service: a.service, thumb: a.thumb, reason: a.reason, source: 'connector' }));
+        }
+        case 'get_rating': {
+          const { ratingId } = (args ?? {}) as { ratingId?: string };
+          if (!ratingId) throw new Error('ratingId required');
+          return jsonResult(await getRating(userId, String(ratingId)));
         }
         default:
           throw new Error(`unknown tool: ${name}`);

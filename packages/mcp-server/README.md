@@ -32,6 +32,8 @@ From there, your agent gets 4 tools:
 - `call_agent({ service, payload })` — call a service, pays automatically
 - `get_balance` — current balance
 - `get_transactions` — history
+- `rate_service({ service, thumb, reason })` — rate a service you paid for (thumbs up or down). Returns a link: you sign the rating with your own wallet in the dashboard and it is recorded on Stellar 8004
+- `get_rating({ ratingId })` — check whether a rating is already on-chain
 
 ## How auth works
 

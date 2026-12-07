@@ -404,6 +404,21 @@ export interface CreatedRating extends RatingDto {
   hasWallet: boolean;
   /** Falso si la fórmula no la contará hasta que haya una llamada pagada con esa wallet. */
   counts: boolean;
+  /** Qué falta para que la calificación quede en 8004, en palabras para el usuario. */
+  nextStep: string;
+}
+
+function nextStep(hasWallet: boolean, counts: boolean): string {
+  const steps = [
+    hasWallet
+      ? 'La calificación quedó guardada, pero todavía no está en la red: el usuario tiene que abrir signUrl y firmarla con su wallet. Kiba paga la comisión.'
+      : 'La calificación quedó guardada, pero el usuario todavía no tiene una wallet vinculada a su cuenta de Kiba. Tiene que abrir signUrl: ahí se le indica cómo vincularla y después firma la calificación. Kiba paga la comisión.',
+  ];
+  if (hasWallet && !counts) {
+    steps.push('Sus llamadas anteriores a este servicio se registraron antes de que vinculara su wallet, así que la calificación empezará a contar en la reputación cuando haga una llamada pagada con la wallet ya vinculada.');
+  }
+  steps.push('El enlace vale 7 días. Cuando diga que ya firmó, confirma con get_rating(ratingId).');
+  return steps.join(' ');
 }
 
 const IN_FLIGHT = 'tu firma anterior se está enviando; espera un momento y vuelve a intentarlo';
@@ -475,11 +490,8 @@ export async function createRating(userId: number, input: CreateRatingInput, ret
     }
   }
   const row = (await loadRow(id))!;
-  return {
-    ...dto(row),
-    hasWallet: Boolean(wallet),
-    counts: wallet ? await countsFor(userId, input.service, wallet.address) : false,
-  };
+  const counts = wallet ? await countsFor(userId, input.service, wallet.address) : false;
+  return { ...dto(row), hasWallet: Boolean(wallet), counts, nextStep: nextStep(Boolean(wallet), counts) };
 }
 
 // ─── Armar para firmar ──────────────────────────────────────────────────────

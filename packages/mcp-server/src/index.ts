@@ -302,6 +302,36 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
         description: 'Devuelve las últimas transacciones del usuario en el marketplace.',
         inputSchema: { type: 'object', properties: {} },
       },
+      {
+        name: 'rate_service',
+        description:
+          'Califica un servicio que el usuario ya pagó: pulgar arriba ("up") o abajo ("down"), con un motivo. La calificación queda en Stellar 8004 firmada con la wallet del usuario, así que esta herramienta NO la envía: la deja pendiente y devuelve `signUrl`, un enlace que el usuario abre para firmarla (Kiba paga la comisión). Muéstrale el enlace y, cuando diga que firmó, confirma con get_rating(ratingId). Úsala solo cuando el usuario quiera calificar: ofréceselo después de que haya usado un servicio varias veces o cuando comente si el resultado le sirvió, y pregúntale el motivo en vez de suponerlo. Motivos con "up": accurate (respondió bien lo que pidió), fast (fue rápido), good_value (vale lo que cuesta). Con "down": wrong (la respuesta estaba mal), incomplete (quedó incompleta), slow (tardó demasiado), not_as_described (no hace lo que dice su descripción), overpriced (cuesta más de lo que vale). Se puede calificar cada servicio una vez cada 24 horas; cuenta la última.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            service: { type: 'string', description: 'Identificador del servicio, el mismo que se usó en call_agent.' },
+            thumb: { type: 'string', enum: ['up', 'down'], description: '"up" si le sirvió, "down" si no.' },
+            reason: {
+              type: 'string',
+              enum: ['accurate', 'fast', 'good_value', 'wrong', 'incomplete', 'slow', 'not_as_described', 'overpriced'],
+              description: 'Motivo. Los tres primeros van con "up"; los demás, con "down".',
+            },
+          },
+          required: ['service', 'thumb', 'reason'],
+        },
+      },
+      {
+        name: 'get_rating',
+        description:
+          'Consulta una calificación por su `ratingId`. `status` puede ser `needs_signature` (el usuario todavía no la firma; trae `signUrl`), `confirmed` (ya está en Stellar 8004; trae `txHash` y `explorerUrl` para comprobarla) o `expired` (pasaron 7 días sin firmarla).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            ratingId: { type: 'string', description: 'El ratingId devuelto por rate_service (rat_...).' },
+          },
+          required: ['ratingId'],
+        },
+      },
     ],
   };
 });
@@ -373,6 +403,22 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
       }
       case 'get_transactions': {
         const data = await gatewayGet('/v1/transactions');
+        return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+      }
+      case 'rate_service': {
+        const { service, thumb, reason } = (args ?? {}) as { service?: string; thumb?: string; reason?: string };
+        if (!service) throw new Error('service required');
+        if (!thumb) throw new Error('thumb required');
+        if (!reason) throw new Error('reason required');
+        // La calificación la firma el usuario con su wallet: el gateway la deja pendiente y
+        // devuelve el enlace (signUrl) donde se firma.
+        const data = await gatewayPost('/v1/ratings', { service, thumb, reason, source: 'connector' });
+        return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+      }
+      case 'get_rating': {
+        const { ratingId } = (args ?? {}) as { ratingId?: string };
+        if (!ratingId) throw new Error('ratingId required');
+        const data = await gatewayGet(`/v1/ratings/${encodeURIComponent(ratingId)}`);
         return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
       }
       default:

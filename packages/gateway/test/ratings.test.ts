@@ -287,6 +287,8 @@ test('quien pagó un servicio puede calificarlo: queda pendiente, con un enlace 
   assert.equal(r.reasonLabel, 'Respondió bien lo que pedí');
   assert.equal(r.hasWallet, true);
   assert.equal(r.counts, true);
+  assert.match(r.nextStep, /abrir signUrl y firmarla con su wallet/);
+  assert.doesNotMatch(r.nextStep, /empezará a contar/);
   assert.equal(net.builds, 0, 'crear no arma ninguna transacción');
   assert.equal(net.sent.length, 0);
 });
@@ -298,6 +300,7 @@ test('sin wallet vinculada se puede dejar pendiente, pero no se arma nada para f
   const r = await createRating(sinWallet, { service: s.service, thumb: 'down', reason: 'slow' });
   assert.equal(r.hasWallet, false);
   assert.equal(r.counts, false);
+  assert.match(r.nextStep, /todavía no tiene una wallet vinculada/);
   const err = await fails(prepareRating(sinWallet, r.ratingId), 'no_wallet');
   assert.match(err.message, /vincular tu wallet/);
   assert.equal(net.builds, 0);
@@ -1089,6 +1092,7 @@ test('quien pagó antes de vincular su wallet: puede calificar, y se le avisa si
   const created = await createRating(tarde, { service: s.service, thumb: 'up', reason: 'fast' });
   assert.equal(created.hasWallet, true);
   assert.equal(created.counts, false, 'su única llamada quedó registrada sin wallet');
+  assert.match(created.nextStep, /empezará a contar en la reputación cuando haga una llamada pagada/);
   assert.equal((await ratingState(tarde, s.service)).counts, false);
   // Hace otra llamada pagada, ya con wallet: todavía no está en un lote, pero irá a su nombre.
   await pay(tarde, s.service);
