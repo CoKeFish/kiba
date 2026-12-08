@@ -25,7 +25,7 @@
  * Se activa con KIBA_8004_REPUTATION_ID y KIBA_8004_IDENTITY_ID (los contratos de 8004).
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { Account, Contract, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
+import { Account, Contract, Horizon, TransactionBuilder, nativeToScVal, rpc, scValToNative, xdr } from '@stellar/stellar-sdk';
 import { resolveChainConfig } from 'kiba-sdk';
 import { fetchRegisteredAgent } from './agents';
 import { explorerTxUrl } from './chain';
@@ -123,6 +123,16 @@ export interface RatingChain {
   build(call: FeedbackCall): Promise<string>;
   /** Cuántas calificaciones lleva esa wallet sobre esa identidad. */
   lastIndex(agentId: number, wallet: string): Promise<number>;
+  /**
+   * Cuándo cerró el ledger de una transacción que entró en la red, en segundos; null si la red
+   * no la conoce. De ahí sale la semana de la calificación para el puntaje (DR-11).
+   */
+  landedAt?(txHash: string): Promise<number | null>;
+  /**
+   * Si esa calificación está revocada en 8004 (quien la dio puede revocarla directo en el
+   * contrato, sin pasar por Kiba). null si 8004 no la tiene.
+   */
+  isRevoked?(agentId: number, wallet: string, index: number): Promise<boolean | null>;
 }
 
 class StellarRatingChain implements RatingChain {
@@ -173,6 +183,31 @@ class StellarRatingChain implements RatingChain {
     const sim = await this.server.simulateTransaction(tx);
     if (rpc.Api.isSimulationError(sim) || !sim.result) throw new Error(`no se pudo leer get_last_index: ${firstLine((sim as { error?: string }).error)}`);
     return Number(scValToNative(sim.result.retval));
+  }
+
+  async isRevoked(agentId: number, wallet: string, index: number): Promise<boolean | null> {
+    const tx = new TransactionBuilder(new Account(wallet, '0'), { fee: '100', networkPassphrase: this.cfg.networkPassphrase })
+      .addOperation(
+        this.reputation.call('read_feedback', xdr.ScVal.scvU32(agentId), nativeToScVal(wallet, { type: 'address' }), nativeToScVal(BigInt(index), { type: 'u64' })),
+      )
+      .setTimeout(30)
+      .build();
+    const sim = await this.server.simulateTransaction(tx);
+    // El contrato responde con error cuando no tiene esa calificación.
+    if (rpc.Api.isSimulationError(sim) || !sim.result) return null;
+    const fb = scValToNative(sim.result.retval) as { is_revoked?: unknown };
+    return typeof fb?.is_revoked === 'boolean' ? fb.is_revoked : null;
+  }
+
+  async landedAt(txHash: string): Promise<number | null> {
+    try {
+      const r = await new Horizon.Server(this.cfg.horizonUrl).transactions().transaction(txHash).call();
+      const at = Math.floor(Date.parse(r.created_at) / 1000);
+      return r.successful && Number.isFinite(at) ? at : null;
+    } catch (err) {
+      if ((err as { response?: { status?: number } }).response?.status === 404) return null;
+      throw err;
+    }
   }
 }
 
@@ -765,6 +800,81 @@ export async function runRatingsJob(): Promise<{ checked: number }> {
   } finally {
     running = false;
   }
+}
+
+/**
+ * Anota cuándo cerró el ledger de cada calificación confirmada que todavía no lo tiene. El
+ * puntaje usa esa fecha, que es la que ve cualquiera en un explorador; mientras falta, usa la
+ * fecha en que Kiba la anotó, que casi siempre cae en la misma semana. Devuelve los servicios
+ * a los que les cambió alguna.
+ */
+export async function fillRatingLedgerTimes(limit = 100): Promise<string[]> {
+  const chainNow = getChain();
+  if (!chainNow.landedAt) return [];
+  // Si a los dos días la red sigue sin conocer la transacción, se deja de preguntar.
+  const rows = (await db
+    .prepare(
+      `SELECT id, service, tx_hash FROM service_ratings
+       WHERE status = 'confirmed' AND landed_at IS NULL AND tx_hash IS NOT NULL AND confirmed_at > ?
+       ORDER BY confirmed_at DESC LIMIT ?`,
+    )
+    .all(nowS() - 2 * 86_400, limit)) as Array<{ id: string; service: string; tx_hash: string }>;
+  const services = new Set<string>();
+  for (const r of rows) {
+    try {
+      const at = await chainNow.landedAt(r.tx_hash);
+      if (at == null) continue;
+      const done = await db.prepare('UPDATE service_ratings SET landed_at = ? WHERE id = ? AND landed_at IS NULL').run(at, r.id);
+      if (done.changes > 0) services.add(r.service);
+    } catch (err) {
+      console.log(`[calificaciones] no se leyó la fecha de ${r.id}:`, firstLine(err));
+    }
+  }
+  return [...services];
+}
+
+/** Cada cuánto se vuelve a mirar en 8004 una misma calificación. */
+const REVOCATION_RECHECK_SECONDS = 6 * 3600;
+
+/**
+ * Revisa en 8004 si alguna calificación que cuenta para el puntaje fue revocada. Revocar se hace
+ * directo en el contrato, con la wallet de quien calificó, así que Kiba solo se entera mirando.
+ * Mira las confirmadas de los últimos 91 días sobre la identidad vigente de cada servicio, las
+ * que llevan más tiempo sin revisar primero. Devuelve los servicios con alguna recién revocada.
+ */
+export async function checkRatingRevocations(limit = 50): Promise<string[]> {
+  const chainNow = getChain();
+  if (!chainNow.isRevoked) return [];
+  const now = nowS();
+  const rows = (await db
+    .prepare(
+      `SELECT r.id, r.service, r.agent_id, r.wallet, r.feedback_index FROM service_ratings r
+       JOIN service_identities i ON i.service = r.service AND i.superseded_at IS NULL AND i.agent_id = r.agent_id
+       WHERE r.status = 'confirmed' AND r.revoked_at IS NULL AND r.wallet IS NOT NULL AND r.feedback_index IS NOT NULL
+         AND r.confirmed_at > ? AND (r.chain_checked_at IS NULL OR r.chain_checked_at <= ?)
+       ORDER BY r.chain_checked_at NULLS FIRST, r.id LIMIT ?`,
+    )
+    .all(now - 91 * 86_400, now - REVOCATION_RECHECK_SECONDS, limit)) as Array<{
+    id: string;
+    service: string;
+    agent_id: number | string;
+    wallet: string;
+    feedback_index: number | string;
+  }>;
+  const services = new Set<string>();
+  for (const r of rows) {
+    try {
+      const revoked = await chainNow.isRevoked(Number(r.agent_id), r.wallet, Number(r.feedback_index));
+      await db.prepare('UPDATE service_ratings SET chain_checked_at = ?, revoked_at = CASE WHEN ? THEN ?::bigint ELSE revoked_at END WHERE id = ?').run(now, revoked === true, now, r.id);
+      if (revoked === true) {
+        services.add(r.service);
+        console.log(`[calificaciones] ${r.id} fue revocada en 8004: deja de contar`);
+      }
+    } catch (err) {
+      console.log(`[calificaciones] no se pudo revisar en 8004 la calificación ${r.id}:`, firstLine(err));
+    }
+  }
+  return [...services];
 }
 
 // ─── Consultas ──────────────────────────────────────────────────────────────

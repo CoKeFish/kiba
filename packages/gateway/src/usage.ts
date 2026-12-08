@@ -170,6 +170,18 @@ async function storeBatches(kind: BatchKind, refId: number, service: string, whe
          ORDER BY e.id FOR UPDATE OF e`,
       )
       .all(refId)) as EarningForBatch[];
+    // Las wallets que pagaron desde la misma cuenta de Kiba que publicó el servicio no cuentan
+    // para su reputación (DR-10). Se anotan aquí, con la misma wallet que va en el lote.
+    await tx
+      .prepare(
+        `INSERT INTO reputation_exclusions (service, wallet, owner, created_at)
+         SELECT DISTINCT e.service, COALESCE(e.payer_address, u.spend_address),
+                COALESCE((SELECT i.owner FROM service_identities i WHERE i.service = e.service AND i.superseded_at IS NULL), ''), ?::bigint
+         FROM agent_earnings e JOIN users u ON u.id = e.user_id JOIN user_agents ua ON ua.service = e.service AND ua.user_id = e.user_id
+         WHERE ${where} AND e.usage_batch_id IS NULL AND COALESCE(e.payer_address, u.spend_address) IS NOT NULL
+         ON CONFLICT DO NOTHING`,
+      )
+      .run(nowS(), refId);
     const parts = buildBatchParts(
       rows.map((r) => ({
         earningId: Number(r.id),

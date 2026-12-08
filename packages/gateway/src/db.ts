@@ -792,6 +792,52 @@ async function runInit(): Promise<void> {
   `);
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_service_rating_txs_open ON service_rating_txs(created_at) WHERE outcome IS NULL`);
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_service_rating_txs_rating ON service_rating_txs(rating_id)`);
+  // Cuándo cerró el ledger de la transacción de cada calificación: su semana para el puntaje.
+  await pool.query(`ALTER TABLE service_ratings ADD COLUMN IF NOT EXISTS landed_at BIGINT`);
+  // Una calificación se puede revocar en 8004 sin pasar por Kiba: cuándo se vio revocada (deja
+  // de contar) y cuándo se revisó en la red por última vez.
+  await pool.query(`ALTER TABLE service_ratings ADD COLUMN IF NOT EXISTS revoked_at BIGINT`);
+  await pool.query(`ALTER TABLE service_ratings ADD COLUMN IF NOT EXISTS chain_checked_at BIGINT`);
+
+  // Puntaje de reputación de cada servicio (profile.ts), con la versión de la fórmula y la semana
+  // para la que se calculó. Una fila por servicio, versión y semana: queda la historia.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS service_scores (
+      service TEXT NOT NULL,
+      -- Versión de la fórmula (score.ts).
+      version TEXT NOT NULL,
+      -- Semana para la que vale (timestamp / 604800).
+      week INTEGER NOT NULL,
+      -- Identidad de 8004 y dueño a los que corresponde.
+      agent_id BIGINT,
+      owner TEXT,
+      -- 'new' | 'established'
+      state TEXT NOT NULL,
+      score DOUBLE PRECISION NOT NULL,
+      -- JSON: el resultado completo de la fórmula y lo que mide Kiba aparte (p95).
+      profile TEXT NOT NULL,
+      -- sha256 de los datos de entrada: si no cambian, el puntaje no se reescribe.
+      inputs_hash TEXT NOT NULL,
+      -- Última vez que se revisó y última vez que cambió.
+      computed_at BIGINT NOT NULL,
+      changed_at BIGINT NOT NULL,
+      PRIMARY KEY (service, version, week)
+    )
+  `);
+  // Pagadores que no cuentan para un servicio (DR-10): wallets que pagaron desde la misma cuenta
+  // de Kiba que lo publicó. `owner` es la wallet dueña del servicio en ese momento ('' si aún no
+  // tenía identidad): si el servicio cambia de dueño, la marca no pasa al dueño nuevo. Solo crece.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS reputation_exclusions (
+      service TEXT NOT NULL,
+      wallet TEXT NOT NULL,
+      owner TEXT NOT NULL DEFAULT '',
+      created_at BIGINT NOT NULL,
+      PRIMARY KEY (service, wallet, owner)
+    )
+  `);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_usage_batches_service ON usage_batches(service, status)`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_usage_refunds_service ON usage_refunds(service, status)`);
 
   // Backfills idempotentes (no-op en DB fresca; protegen DBs existentes).
   await pool.query(
