@@ -35,6 +35,13 @@
  *     todas juntas como un solo pagador (`id` vacío).
  *   - De cada pagador cuenta una sola calificación, la vigente, y solo si pagó al menos una
  *     llamada dentro de la ventana (DR-04).
+ *
+ * De dónde sale cada piso (DR-07): los de «sin reclamo» y «utilidad» se calculan con lo que ya
+ * está en la cadena. El de fiabilidad es el último que Kiba atestó en Stellar 8004 para el
+ * servicio (`attested`): una llamada que falla no deja nada en la cadena, así que Kiba la mide,
+ * publica el piso una vez por semana y el puntaje usa ese número publicado. Mientras no haya
+ * una atestación que valga, se usa el piso de un servicio sin datos. Lo que el gateway lleva
+ * medido hasta ahora va aparte (`measured`) y no entra al puntaje hasta que se atesta.
  */
 
 export const FORMULA_VERSION = '1';
@@ -259,6 +266,12 @@ export interface Caller {
   weeks: CallWeek[];
 }
 
+/** El piso de fiabilidad que Kiba atestó en 8004 y la semana (ya cerrada) que resume. */
+export interface AttestedReliability {
+  floor: number;
+  week: number;
+}
+
 export interface ScoreInput {
   /** Semana para la que se calcula. */
   week: number;
@@ -267,7 +280,12 @@ export interface ScoreInput {
   payers: Payer[];
   /** Llamadas vistas por el gateway. Es una medición de Kiba, no un dato de la cadena. */
   callers: Caller[];
+  /** La última atestación de fiabilidad sobre la identidad vigente del servicio, si hay. */
+  attested?: AttestedReliability | null;
 }
+
+/** Lo que el gateway midió de la fiabilidad de un servicio. */
+export type MeasuredReliability = Dimension & { callers: number; calls: number; failed: number };
 
 export interface ScoreResult {
   version: string;
@@ -278,7 +296,16 @@ export interface ScoreResult {
   state: 'new' | 'established';
   /** Producto de los tres pisos, con 4 decimales. */
   score: number;
-  reliability: Dimension & { callers: number; calls: number; failed: number };
+  reliability: {
+    /** El piso que entra al puntaje: el atestado, o el de un servicio sin datos si no hay. */
+    floor: number;
+    /** Si `floor` sale de una atestación en 8004. */
+    attested: boolean;
+    /** Semana que resume esa atestación. */
+    week?: number;
+    /** Lo medido hasta la semana del cálculo. No entra al puntaje hasta que se atesta. */
+    measured: MeasuredReliability;
+  };
   usefulness: Dimension & { ratings: number; up: number; down: number };
   noClaim: Dimension & { payers: number; paidCalls: number; refundedCalls: number; callsWithoutWallet: number };
 }
@@ -298,6 +325,61 @@ function group<T extends { week: number }>(rows: Array<{ id: string; weeks: T[] 
     }
   }
   return out;
+}
+
+/**
+ * La fiabilidad que midió el gateway hasta la semana `week`: lo que vio de las llamadas de cada
+ * cliente, con los mismos pesos que las demás preguntas. De aquí sale el número que Kiba atesta
+ * al cerrar cada semana.
+ */
+export function measureReliability(input: Pick<ScoreInput, 'week' | 'since' | 'callers'>, params: ScoreParams = PARAMS): MeasuredReliability {
+  const range = weekRange(input.week, input.since, params);
+  const inRange = (w: number) => Number.isInteger(w) && w >= range.from && w <= range.to;
+  const seen = group(input.callers, (t, w: CallWeek) => {
+    t.good += Math.floor(clean(w.ok));
+    t.bad += Math.floor(clean(w.failed));
+  });
+  const excluded = new Set(input.callers.filter((c) => c.excluded).map((c) => String(c.id ?? '')));
+  let good = 0;
+  let bad = 0;
+  let callers = 0;
+  let calls = 0;
+  let failed = 0;
+  for (const [id, weeks] of seen) {
+    if (excluded.has(id)) continue;
+    const w = payerWeight([...weeks.values()], range, false, params);
+    if (w.first === null) continue;
+    good += w.good;
+    bad += w.bad;
+    callers++;
+    for (const t of weeks.values()) {
+      if (!inRange(t.week)) continue;
+      calls += t.good + t.bad;
+      failed += t.bad;
+    }
+  }
+  return { ...dimension(params.priors.reliability, good, bad, params), callers, calls, failed };
+}
+
+/** El piso de fiabilidad de un servicio del que no se ha visto ninguna llamada. */
+export function noDataReliabilityFloor(params: ScoreParams = PARAMS): number {
+  return dimension(params.priors.reliability, 0, 0, params).floor;
+}
+
+/**
+ * La atestación que vale para el puntaje de la semana `week`, o null. Tiene que resumir una
+ * semana ya cerrada y dentro de la ventana: una más vieja habla solo de llamadas que ya no
+ * cuentan, y una anterior a la identidad vigente no es de este dueño.
+ */
+export function validAttestation(attested: AttestedReliability | null | undefined, range: WeekRange): AttestedReliability | null {
+  if (!attested || typeof attested !== 'object') return null;
+  // Solo números, o texto que sea un número: un valor vacío no puede leerse como un piso de 0.
+  const numeric = (v: unknown): number => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : Number.NaN);
+  const floor = numeric(attested.floor);
+  const week = numeric(attested.week);
+  if (!Number.isFinite(floor) || floor < 0 || floor > 1) return null;
+  if (!Number.isInteger(week) || week < range.from || week >= range.to) return null;
+  return { floor: round(floor, 4), week };
 }
 
 export function computeScore(input: ScoreInput, params: ScoreParams = PARAMS): ScoreResult {
@@ -367,32 +449,15 @@ export function computeScore(input: ScoreInput, params: ScoreParams = PARAMS): S
     }
   }
 
-  // ── Fiabilidad: lo que vio el gateway, con los mismos pesos ──
-  const seen = group(input.callers, (t, w: CallWeek) => {
-    t.good += Math.floor(clean(w.ok));
-    t.bad += Math.floor(clean(w.failed));
-  });
-  const excludedCallers = new Set(input.callers.filter((c) => c.excluded).map((c) => String(c.id ?? '')));
-  let reGood = 0;
-  let reBad = 0;
-  let callers = 0;
-  let calls = 0;
-  let failed = 0;
-  for (const [id, weeks] of seen) {
-    if (excludedCallers.has(id)) continue;
-    const w = payerWeight([...weeks.values()], range, false, params);
-    if (w.first === null) continue;
-    reGood += w.good;
-    reBad += w.bad;
-    callers++;
-    for (const t of weeks.values()) {
-      if (!inRange(t.week)) continue;
-      calls += t.good + t.bad;
-      failed += t.bad;
-    }
-  }
+  // ── Fiabilidad: el último piso atestado; lo que el gateway lleva medido va aparte ──
+  const attested = validAttestation(input.attested, range);
+  const reliability = {
+    floor: attested ? attested.floor : noDataReliabilityFloor(params),
+    attested: attested !== null,
+    ...(attested ? { week: attested.week } : {}),
+    measured: measureReliability(input, params),
+  };
 
-  const reliability = dimension(params.priors.reliability, reGood, reBad, params);
   const usefulness = dimension(params.priors.usefulness, usGood, usBad, params);
   const noClaim = dimension(params.priors.noClaim, ncGood, ncBad, params);
   return {
@@ -401,7 +466,7 @@ export function computeScore(input: ScoreInput, params: ScoreParams = PARAMS): S
     from: range.from,
     state: paidCalls >= params.minPaidCalls ? 'established' : 'new',
     score: round(reliability.floor * usefulness.floor * noClaim.floor, 4),
-    reliability: { ...reliability, callers, calls, failed },
+    reliability,
     usefulness: { ...usefulness, ratings: up + down, up, down },
     noClaim: { ...noClaim, payers, paidCalls, refundedCalls, callsWithoutWallet },
   };

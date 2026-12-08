@@ -12,9 +12,11 @@
  *     uso (`usage_batches`, `usage_refunds` en estado 'sent'), por cliente y por semana;
  *   - calificaciones: las confirmadas en Stellar 8004 sobre la identidad vigente del servicio.
  *
- * La fiabilidad (si el servicio respondió) sale de las observaciones del gateway: una llamada
- * que falla se le devuelve al usuario y no deja nada en la cadena. Es una medición de Kiba y el
- * perfil lo dice (`attested: false`) hasta que se publique en 8004 (DR-07).
+ * La fiabilidad (si el servicio respondió) la mide el gateway: una llamada que falla se le
+ * devuelve al usuario y no deja nada en la cadena. Por eso Kiba publica cada semana en 8004 el
+ * piso de fiabilidad de cada servicio (attest.ts, DR-07) y el puntaje usa el último publicado:
+ * así las tres partes del puntaje se leen de la cadena. El perfil trae las dos cosas, el piso
+ * atestado que entra al puntaje y lo que el gateway lleva medido hasta ahora (`measured`).
  *
  * Quién no cuenta (DR-10): la wallet que cobra el servicio y las wallets que pagaron desde la
  * misma cuenta de Kiba que lo publicó (`reputation_exclusions`).
@@ -24,6 +26,7 @@
  * responde sin él.
  */
 import { createHash } from 'node:crypto';
+import { explorerTxUrl } from './chain';
 import { db } from './db';
 import { identityEnabled } from './identity';
 import { checkRatingRevocations, fillRatingLedgerTimes } from './ratings';
@@ -54,14 +57,49 @@ export function scoreEnabled(): boolean {
 
 // ─── Datos de entrada ───────────────────────────────────────────────────────
 
-interface CurrentIdentity {
+export interface CurrentIdentity {
   agentId: number;
   owner: string;
   since: number;
 }
 
+const PUBLIC_URL = (process.env.PUBLIC_URL || 'http://localhost:8000').replace(/\/+$/, '');
+
+/** Decimales con los que se publica el piso de fiabilidad en 8004 (8640 = 0,8640). */
+export const ATTEST_DECIMALS = 4;
+export const ATTEST_SCALE = 10 ** ATTEST_DECIMALS;
+
+/** Dirección pública del documento de una atestación de fiabilidad: es su `feedback_uri` en 8004. */
+export function attestationUrl(docKey: string): string {
+  return `${PUBLIC_URL}/v1/8004/reliability/${docKey}.json`;
+}
+
+/** Una atestación de fiabilidad ya confirmada en 8004. */
+export interface StoredAttestation {
+  /** El piso publicado (0 a 1). */
+  floor: number;
+  /** Semana que resume. */
+  week: number;
+  txHash: string | null;
+  docKey: string;
+}
+
+/**
+ * La última atestación confirmada sobre una identidad que resume una semana anterior a `week`.
+ * Si todavía vale para el puntaje lo decide la fórmula (`validAttestation`).
+ */
+export async function latestAttestation(agentId: number, week: number): Promise<StoredAttestation | null> {
+  const r = (await db
+    .prepare(
+      `SELECT week, value, tx_hash, doc_key FROM reliability_attestations
+       WHERE agent_id = ? AND version = ? AND status = 'confirmed' AND week < ? ORDER BY week DESC LIMIT 1`,
+    )
+    .get(agentId, FORMULA_VERSION, week)) as { week: number | string; value: number | string; tx_hash: string | null; doc_key: string } | undefined;
+  return r ? { floor: Number(r.value) / ATTEST_SCALE, week: Number(r.week), txHash: r.tx_hash, docKey: r.doc_key } : null;
+}
+
 /** La identidad vigente y ya enlazada de un servicio; null si todavía no la tiene. */
-async function linkedIdentity(service: string): Promise<CurrentIdentity | null> {
+export async function linkedIdentity(service: string): Promise<CurrentIdentity | null> {
   const r = (await db
     .prepare(`SELECT agent_id, owner, since FROM service_identities WHERE service = ? AND superseded_at IS NULL AND status = 'linked' AND agent_id IS NOT NULL`)
     .get(service)) as { agent_id: number | string; owner: string; since: number | string } | undefined;
@@ -89,6 +127,8 @@ export interface ServiceInputs {
   callers: Caller[];
   /** Percentil 95 del tiempo de respuesta de las llamadas que salieron bien, en milisegundos. */
   p95Ms: number | null;
+  /** La última atestación de fiabilidad en 8004 sobre esta identidad, de una semana ya cerrada. */
+  attested: StoredAttestation | null;
 }
 
 /** Junta todo lo que la fórmula necesita de un servicio para la semana de `now`. */
@@ -217,6 +257,7 @@ export async function collectInputs(service: string, identity: CurrentIdentity, 
       }))
       .sort(byId),
     p95Ms: p95?.p95 == null ? null : Math.round(Number(p95.p95)),
+    attested: await latestAttestation(identity.agentId, week),
   };
 }
 
@@ -227,6 +268,8 @@ interface StoredProfile {
   p95Ms: number | null;
   /** Terminó mal para sus clientes (ver `isLowQuality`). Ausente = no. */
   lowQuality?: boolean;
+  /** La atestación de la que salió la fiabilidad del puntaje, si salió de una. */
+  attestation?: { week: number; txHash: string | null; docKey: string };
 }
 
 /**
@@ -288,9 +331,15 @@ export async function computeService(service: string, now: number = nowS()): Pro
   // La hora se toma antes de leer: lo que llegue mientras se calcula queda para la pasada siguiente.
   const stamp = nowS();
   const inputs = await collectInputs(service, identity, now);
-  const result = computeScore({ week: inputs.week, since: inputs.since, payers: inputs.payers, callers: inputs.callers });
+  const result = computeScore({ week: inputs.week, since: inputs.since, payers: inputs.payers, callers: inputs.callers, attested: inputs.attested });
   const hash = createHash('sha256').update(JSON.stringify({ version: FORMULA_VERSION, params: PARAMS, inputs })).digest('hex');
-  const profile: StoredProfile = { result, p95Ms: inputs.p95Ms, ...(isLowQuality(inputs) ? { lowQuality: true } : {}) };
+  const used = result.reliability.attested ? inputs.attested : null;
+  const profile: StoredProfile = {
+    result,
+    p95Ms: inputs.p95Ms,
+    ...(isLowQuality(inputs) ? { lowQuality: true } : {}),
+    ...(used ? { attestation: { week: used.week, txHash: used.txHash, docKey: used.docKey } } : {}),
+  };
   const before = (await db
     .prepare('SELECT inputs_hash FROM service_scores WHERE service = ? AND version = ? AND week = ?')
     .get(service, FORMULA_VERSION, inputs.week)) as { inputs_hash: string } | undefined;
@@ -341,7 +390,8 @@ export async function runScoreJob(now: number = nowS()): Promise<{ computed: num
              OR EXISTS (SELECT 1 FROM usage_refunds r WHERE r.service = i.service AND r.status = 'sent' AND r.sent_at >= s.computed_at - ${RECHECK_SECONDS})
              OR EXISTS (SELECT 1 FROM service_ratings g WHERE g.service = i.service AND g.status = 'confirmed' AND (g.confirmed_at >= s.computed_at - ${RECHECK_SECONDS} OR g.revoked_at >= s.computed_at - ${RECHECK_SECONDS}))
              OR EXISTS (SELECT 1 FROM reputation_observations o WHERE o.service = i.service AND o.dimension = 'reliability' AND o.created_at >= s.computed_at - ${RECHECK_SECONDS})
-             OR EXISTS (SELECT 1 FROM reputation_exclusions x WHERE x.service = i.service AND x.created_at >= s.computed_at - ${RECHECK_SECONDS}))
+             OR EXISTS (SELECT 1 FROM reputation_exclusions x WHERE x.service = i.service AND x.created_at >= s.computed_at - ${RECHECK_SECONDS})
+             OR EXISTS (SELECT 1 FROM reliability_attestations a WHERE a.agent_id = i.agent_id AND a.status = 'confirmed' AND a.confirmed_at >= s.computed_at - ${RECHECK_SECONDS}))
          ORDER BY s.computed_at NULLS FIRST, i.service LIMIT ?`,
       )
       .all(FORMULA_VERSION, weekOf(now), [...redated, ...revoked], nowS() - REFRESH_SECONDS, maxPerRun())) as Array<{ service: string }>;
@@ -373,7 +423,16 @@ export interface ReputationProfile {
   /** Semana para la que vale (timestamp / 604800) y cuándo cambió por última vez. */
   week?: number;
   updatedAt?: number;
-  reliability?: { mean: number; floor: number; callers: number; calls: number; failed: number; p95Ms: number | null; attested: boolean };
+  reliability?: {
+    /** El piso que entra al puntaje: el último que Kiba atestó en 8004, o el de un servicio sin datos. */
+    floor: number;
+    /** Si `floor` sale de una atestación en 8004. */
+    attested: boolean;
+    /** Esa atestación: la semana que resume y dónde verla. */
+    attestation?: { week: number; txHash: string | null; explorerUrl: string | null; documentUrl: string };
+    /** Lo que Kiba lleva medido hasta ahora, incluida la semana en curso. Entra al puntaje cuando se atesta. */
+    measured: { mean: number; floor: number; callers: number; calls: number; failed: number; p95Ms: number | null };
+  };
   usefulness?: { mean: number; floor: number; ratings: number; up: number; down: number };
   noClaim?: { mean: number; floor: number; payers: number; paidCalls: number; refundedCalls: number };
   /** Terminó mal para sus clientes: más de la mitad de sus llamadas fallaron o se reembolsaron. Va al final del catálogo. */
@@ -383,7 +442,8 @@ export interface ReputationProfile {
 }
 
 function toProfile(row: { profile: string; week: number | string; changed_at: number | string }, level: string | null): ReputationProfile {
-  const { result: r, p95Ms, lowQuality } = JSON.parse(row.profile) as StoredProfile;
+  const { result: r, p95Ms, lowQuality, attestation } = JSON.parse(row.profile) as StoredProfile;
+  const m = r.reliability.measured;
   return {
     state: r.state,
     formulaVersion: r.version,
@@ -392,13 +452,19 @@ function toProfile(row: { profile: string; week: number | string; changed_at: nu
     updatedAt: Number(row.changed_at),
     ...(lowQuality === true ? { lowQuality: true as const } : {}),
     reliability: {
-      mean: r.reliability.mean,
       floor: r.reliability.floor,
-      callers: r.reliability.callers,
-      calls: r.reliability.calls,
-      failed: r.reliability.failed,
-      p95Ms,
-      attested: false,
+      attested: r.reliability.attested,
+      ...(r.reliability.attested && attestation
+        ? {
+            attestation: {
+              week: attestation.week,
+              txHash: attestation.txHash,
+              explorerUrl: attestation.txHash ? explorerTxUrl(attestation.txHash) : null,
+              documentUrl: attestationUrl(attestation.docKey),
+            },
+          }
+        : {}),
+      measured: { mean: m.mean, floor: m.floor, callers: m.callers, calls: m.calls, failed: m.failed, p95Ms },
     },
     usefulness: { mean: r.usefulness.mean, floor: r.usefulness.floor, ratings: r.usefulness.ratings, up: r.usefulness.up, down: r.usefulness.down },
     noClaim: {

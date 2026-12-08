@@ -824,6 +824,52 @@ async function runInit(): Promise<void> {
       PRIMARY KEY (service, version, week)
     )
   `);
+  // Atestaciones semanales de fiabilidad en Stellar 8004 (attest.ts, DR-07). Una fila por
+  // identidad, semana y versión de la fórmula: lo que Kiba publicó (o iba a publicar) al cerrar
+  // esa semana. `give_feedback` agrega una entrada nueva cada vez que entra, así que la
+  // transacción se firma y se guarda aquí ANTES de enviarla (`pending_*`): mientras no se sepa
+  // qué pasó con ella, no se arma otra.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS reliability_attestations (
+      id BIGSERIAL PRIMARY KEY,
+      service TEXT NOT NULL,
+      agent_id BIGINT NOT NULL,
+      -- Semana ya cerrada que resume (timestamp / 604800) y versión de la fórmula.
+      week INTEGER NOT NULL,
+      version TEXT NOT NULL,
+      -- El piso de fiabilidad como entero con 4 decimales (8640 = 0,8640).
+      value INTEGER NOT NULL,
+      -- El documento público con el detalle, tal como se sirve; en 8004 van su enlace y su hash.
+      doc_key TEXT NOT NULL UNIQUE,
+      doc TEXT NOT NULL,
+      doc_hash TEXT NOT NULL,
+      -- 'pending'   por enviar o en camino
+      -- 'confirmed' ya está en 8004
+      -- 'none'      esa semana no había nada que atestar
+      -- 'rejected'  8004 no la acepta (por ejemplo, la identidad es de Kiba)
+      -- 'failed'    se intentó varias veces y no entró
+      -- 'skipped'   no alcanzó a enviarse y ya cerró otra semana
+      status TEXT NOT NULL,
+      -- Dirección que firma y cuántas entradas tenía sobre esta identidad antes de enviar.
+      attester TEXT,
+      index_before BIGINT,
+      pending_xdr TEXT,
+      pending_hash TEXT,
+      pending_expires BIGINT,
+      pending_sent_at BIGINT,
+      tx_hash TEXT,
+      feedback_index BIGINT,
+      -- Intentos (para espaciar los reintentos) y cuántos entraron a la red y fallaron allí.
+      attempts INTEGER NOT NULL DEFAULT 0,
+      chain_failures INTEGER NOT NULL DEFAULT 0,
+      error TEXT,
+      retry_at BIGINT,
+      created_at BIGINT NOT NULL,
+      confirmed_at BIGINT,
+      UNIQUE (agent_id, week, version)
+    )
+  `);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_reliability_attestations_service ON reliability_attestations (service, status, week)`);
   // Pagadores que no cuentan para un servicio (DR-10): wallets que pagaron desde la misma cuenta
   // de Kiba que lo publicó. `owner` es la wallet dueña del servicio en ese momento ('' si aún no
   // tenía identidad): si el servicio cambia de dueño, la marca no pasa al dueño nuevo. Solo crece.

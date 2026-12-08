@@ -10,6 +10,9 @@ import {
   computeScore,
   dimension,
   lnGamma,
+  measureReliability,
+  noDataReliabilityFloor,
+  validAttestation,
   weekRange,
   type Caller,
   type Payer,
@@ -182,8 +185,11 @@ test('el ejemplo A sale igual desde los datos crudos (pagadores, calificaciones 
   }
   // 100 clientes con 3 llamadas vistas por el gateway; a tres les falló todo.
   const callers = Array.from({ length: 100 }, (_, i) => caller(`u:${i}`, [[W - 3, i < 3 ? 0 : 3, i < 3 ? 3 : 0]]));
-  const r = score(payers, callers, {}, NO_DECAY);
-  assert.deepEqual([r.reliability.good, r.reliability.bad], [291, 9]);
+  // Al cerrar la semana pasada Kiba atestó en 8004 lo que el gateway había medido.
+  const measured = measureReliability({ week: W - 1, since: 0, callers }, NO_DECAY);
+  const r = score(payers, callers, { attested: { floor: measured.floor, week: W - 1 } }, NO_DECAY);
+  assert.deepEqual([r.reliability.measured.good, r.reliability.measured.bad], [291, 9]);
+  assert.deepEqual([r.reliability.floor, r.reliability.attested, r.reliability.week], [measured.floor, true, W - 1]);
   assert.deepEqual([r.usefulness.good, r.usefulness.bad], [17, 3]);
   assert.deepEqual([r.noClaim.good, r.noClaim.bad], [298, 2]);
   assert.equal(r.score.toFixed(2), '0.66');
@@ -193,7 +199,8 @@ test('el ejemplo A sale igual desde los datos crudos (pagadores, calificaciones 
     { payers: r.noClaim.payers, paidCalls: r.noClaim.paidCalls, refunded: r.noClaim.refundedCalls, ratings: r.usefulness.ratings, up: r.usefulness.up, down: r.usefulness.down },
     { payers: 100, paidCalls: 300, refunded: 2, ratings: 20, up: 17, down: 3 },
   );
-  assert.deepEqual({ callers: r.reliability.callers, calls: r.reliability.calls, failed: r.reliability.failed }, { callers: 100, calls: 300, failed: 9 });
+  const m = r.reliability.measured;
+  assert.deepEqual({ callers: m.callers, calls: m.calls, failed: m.failed }, { callers: 100, calls: 300, failed: 9 });
 });
 
 // ─── Sin datos ──────────────────────────────────────────────────────────────
@@ -202,7 +209,8 @@ test('un servicio sin ningún dato queda con el promedio de partida, en su valor
   const r = score([]);
   assert.equal(r.state, 'new');
   assert.deepEqual([r.reliability.floor, r.usefulness.floor, r.noClaim.floor], [0.864, 0.5099, 0.9377]);
-  assert.deepEqual([r.reliability.mean, r.usefulness.mean, r.noClaim.mean], [0.95, 0.7, 0.98]);
+  assert.deepEqual([r.reliability.measured.mean, r.usefulness.mean, r.noClaim.mean], [0.95, 0.7, 0.98]);
+  assert.deepEqual([r.reliability.attested, r.reliability.week, r.reliability.measured.floor], [false, undefined, 0.864]);
   assert.equal(r.score, 0.4131);
   assert.equal(r.version, '1');
   assert.equal(r.week, W);
@@ -243,10 +251,10 @@ test('al llegar al tope, las llamadas buenas y malas se reducen en la misma prop
 
 test('el tope también vale para las llamadas que ve el gateway', () => {
   const r = score([], [caller('u:1', [[W - 1, 5000, 5000]])], {}, NO_DECAY);
-  near(r.reliability.good, 1.5);
-  near(r.reliability.bad, 1.5);
-  assert.equal(r.reliability.calls, 10_000);
-  assert.equal(r.reliability.failed, 5000);
+  near(r.reliability.measured.good, 1.5);
+  near(r.reliability.measured.bad, 1.5);
+  assert.equal(r.reliability.measured.calls, 10_000);
+  assert.equal(r.reliability.measured.failed, 5000);
 });
 
 // ─── Pagadores que no cuentan (DR-10) ───────────────────────────────────────
@@ -345,7 +353,7 @@ test('la identidad vale desde una semana: lo anterior es del dueño anterior y n
   assert.equal(r.noClaim.payers, 1);
   assert.equal(r.usefulness.ratings, 1);
   assert.equal(r.usefulness.down, 0);
-  assert.equal(r.reliability.failed, 0);
+  assert.equal(r.reliability.measured.failed, 0);
   assert.equal(r.state, 'new');
 });
 
@@ -382,8 +390,8 @@ test('la calificación de un pagador nuevo también pesa la mitad', () => {
 });
 
 test('lo mismo para las llamadas que ve el gateway', () => {
-  near(score([], [caller('u:1', [[W, 1]])]).reliability.good, 0.5);
-  near(score([], [caller('u:1', [[W - 1, 1], [W, 1]])]).reliability.good, 1 + PARAMS.decay[1]);
+  near(score([], [caller('u:1', [[W, 1]])]).reliability.measured.good, 0.5);
+  near(score([], [caller('u:1', [[W - 1, 1], [W, 1]])]).reliability.measured.good, 1 + PARAMS.decay[1]);
 });
 
 // ─── Calificaciones (DR-04) ─────────────────────────────────────────────────
@@ -486,17 +494,138 @@ test('cada cliente al que le falla el servicio baja la fiabilidad', () => {
   for (let failing = 0; failing <= 6; failing++) {
     const callers = Array.from({ length: 6 }, (_, i) => caller(`u:${i}`, [[W - 1, i < failing ? 0 : 2, i < failing ? 2 : 0]]));
     const r = score([], callers);
-    assert.ok(r.reliability.floor < last, `${failing} clientes con fallos`);
-    last = r.reliability.floor;
+    assert.ok(r.reliability.measured.floor < last, `${failing} clientes con fallos`);
+    last = r.reliability.measured.floor;
+    // Lo medido es exactamente lo que se atestaría, y todavía no mueve el puntaje.
+    assert.deepEqual(r.reliability.measured, measureReliability({ week: W, since: 0, callers }));
+    assert.equal(r.score, score([]).score);
   }
 });
 
 test('un servicio que le falla a la mitad de sus clientes queda muy por debajo de uno que responde', () => {
   const payers = [0, 1, 2, 3, 4, 5].map((i) => payer(wallet(i), [[W - 1, 2]]));
-  const ok = score(payers, payers.map((_, i) => caller(`u:${i}`, [[W - 1, 4]])));
-  const flaky = score(payers, payers.map((_, i) => caller(`u:${i}`, [[W - 1, 2, 2]])));
-  assert.equal(ok.noClaim.floor, flaky.noClaim.floor); // en la cadena se ven iguales
+  const okCalls = payers.map((_, i) => caller(`u:${i}`, [[W - 1, 4]]));
+  const flakyCalls = payers.map((_, i) => caller(`u:${i}`, [[W - 1, 2, 2]]));
+  // Sin la atestación, en la cadena los dos se ven iguales: es lo que DR-07 viene a resolver.
+  assert.equal(score(payers, okCalls).score, score(payers, flakyCalls).score);
+  // Con lo que Kiba atestó al cerrar la semana pasada, ya no.
+  const attest = (callers: Caller[]) => ({ attested: { floor: measureReliability({ week: W - 1, since: 0, callers }).floor, week: W - 1 } });
+  const ok = score(payers, okCalls, attest(okCalls));
+  const flaky = score(payers, flakyCalls, attest(flakyCalls));
+  assert.equal(ok.noClaim.floor, flaky.noClaim.floor);
   assert.ok(flaky.score < ok.score * 0.8, `${flaky.score} contra ${ok.score}`);
+});
+
+// ─── Fiabilidad atestada (DR-07) ────────────────────────────────────────────
+
+test('con una atestación, el piso de fiabilidad del puntaje es el atestado y no lo que el gateway lleva medido', () => {
+  const payers = [0, 1, 2].map((i) => payer(wallet(i), [[W - 1, 2]]));
+  // El gateway vio que esta semana todo falla; lo atestado al cierre anterior decía 0,95.
+  const callers = [0, 1, 2, 3].map((i) => caller(`u:${i}`, [[W, 0, 50]]));
+  const r = score(payers, callers, { attested: { floor: 0.95, week: W - 1 } });
+  assert.deepEqual([r.reliability.floor, r.reliability.attested, r.reliability.week], [0.95, true, W - 1]);
+  assert.ok(r.reliability.measured.floor < 0.6, `medido ${r.reliability.measured.floor}`);
+  assert.equal(r.reliability.measured.failed, 200);
+  assert.equal(r.score, Math.round(0.95 * r.usefulness.floor * r.noClaim.floor * 1e4) / 1e4);
+});
+
+test('sin atestación, la fiabilidad del puntaje es la de un servicio sin datos, vea lo que vea el gateway', () => {
+  assert.equal(noDataReliabilityFloor(), 0.864);
+  const bien = score([], [0, 1, 2, 3, 4].map((i) => caller(`u:${i}`, [[W - 1, 100]])));
+  const mal = score([], [0, 1, 2, 3, 4].map((i) => caller(`u:${i}`, [[W - 1, 0, 100]])));
+  for (const r of [bien, mal]) {
+    assert.deepEqual([r.reliability.floor, r.reliability.attested, r.score], [0.864, false, 0.4131]);
+    assert.equal('week' in r.reliability, false);
+  }
+  assert.ok(bien.reliability.measured.floor > 0.9 && mal.reliability.measured.floor < 0.5);
+  for (const none of [null, undefined]) assert.equal(score([], [], { attested: none }).reliability.attested, false);
+});
+
+test('el ejemplo C del modelo (servicio inflado que falla) da 0,34 con su fiabilidad atestada y 0,49 sin ella', () => {
+  const rel = dimension(PARAMS.priors.reliability, 6, 3).floor;
+  const nc = dimension(PARAMS.priors.noClaim, 9, 0).floor;
+  const us = dimension(PARAMS.priors.usefulness, 0, 0).floor;
+  assert.equal((rel * us * nc).toFixed(2), '0.34');
+  assert.equal((noDataReliabilityFloor() * us * nc).toFixed(2), '0.43');
+  // Sin fiabilidad en absoluto (lo que se veía antes de DR-07): casi lo mismo que un servicio nuevo.
+  assert.equal((us * nc).toFixed(2), '0.49');
+});
+
+test('una atestación vale si resume una semana ya cerrada y dentro de la ventana', () => {
+  const at = (week: number, over: Partial<ScoreInput> = {}) => score([], [], { attested: { floor: 0.5, week }, ...over }).reliability;
+  // La semana pasada y la más vieja de la ventana (11 semanas atrás) valen.
+  assert.deepEqual([at(W - 1).floor, at(W - 1).attested], [0.5, true]);
+  assert.deepEqual([at(W - 11).floor, at(W - 11).attested], [0.5, true]);
+  // La de la semana en curso (todavía abierta) y una futura, no.
+  for (const w of [W, W + 1, W + 50]) assert.deepEqual([at(w).floor, at(w).attested], [0.864, false], `semana ${w - W}`);
+  // Una más vieja que la ventana habla de llamadas que ya no cuentan.
+  for (const w of [W - 12, W - 40, 0, -1]) assert.deepEqual([at(w).floor, at(w).attested], [0.864, false], `semana ${w - W}`);
+});
+
+test('una atestación anterior a la identidad vigente no vale: es del dueño anterior', () => {
+  const at = (week: number, since: number) => score([], [], { attested: { floor: 0.2, week }, since }).reliability.attested;
+  assert.equal(at(W - 3, W - 2), false);
+  assert.equal(at(W - 2, W - 2), true);
+  assert.equal(at(W - 1, W - 2), true);
+  // Una identidad que empieza esta semana, o la que viene, todavía no tiene ninguna semana cerrada.
+  assert.equal(at(W - 1, W), false);
+  assert.equal(at(W - 1, W + 1), false);
+});
+
+test('una atestación con un valor imposible no se usa, y un valor válido se lleva a 4 decimales', () => {
+  const con = (attested: unknown) => score([], [], { attested: attested as ScoreInput['attested'] }).reliability;
+  for (const floor of [Number.NaN, Number.POSITIVE_INFINITY, -0.01, 1.0001, 8640, 'x', null, undefined, {}]) {
+    assert.deepEqual([con({ floor, week: W - 1 }).floor, con({ floor, week: W - 1 }).attested], [0.864, false], `piso ${String(floor)}`);
+  }
+  for (const week of [Number.NaN, W - 1.5, null, undefined, 'ayer']) {
+    assert.equal(con({ floor: 0.9, week }).attested, false, `semana ${String(week)}`);
+  }
+  for (const raro of ['0.9', 7, [], true]) assert.equal(con(raro).attested, false);
+  // Los extremos son válidos: 0 (siempre falla) y 1.
+  assert.deepEqual([con({ floor: 0, week: W - 1 }).floor, con({ floor: 0, week: W - 1 }).attested], [0, true]);
+  assert.equal(score([], [], { attested: { floor: 0, week: W - 1 } }).score, 0);
+  assert.equal(con({ floor: 1, week: W - 1 }).floor, 1);
+  assert.equal(con({ floor: 0.123449, week: W - 1 }).floor, 0.1234);
+  // Llegan como texto (JSON de la base): valen igual.
+  assert.deepEqual([con({ floor: '0.75', week: String(W - 1) }).floor, con({ floor: '0.75', week: String(W - 1) }).week], [0.75, W - 1]);
+  assert.deepEqual(validAttestation({ floor: 0.5, week: 5 }, { from: 5, to: 6 }), { floor: 0.5, week: 5 });
+  assert.equal(validAttestation({ floor: 0.5, week: 6 }, { from: 5, to: 6 }), null);
+  assert.equal(validAttestation({ floor: 0.5, week: 5 }, { from: 6, to: 5 }), null);
+});
+
+test('la atestación solo mueve la fiabilidad: lo demás del resultado queda igual', () => {
+  const payers = [0, 1, 2, 3].map((i) => payer(wallet(i), [[W - 2, 3, i === 0 ? 1 : 0]], { rating: { week: W - 1, up: i !== 1 } }));
+  const callers = [caller('u:1', [[W - 1, 9, 1]])];
+  const sin = score(payers, callers);
+  const con = score(payers, callers, { attested: { floor: 0.7, week: W - 1 } });
+  assert.deepEqual({ ...con, score: 0, reliability: null }, { ...sin, score: 0, reliability: null });
+  assert.deepEqual(con.reliability.measured, sin.reliability.measured);
+  assert.ok(con.score < sin.score);
+  // Mejor atestación, mejor puntaje, siempre.
+  let last = -1;
+  for (const floor of [0, 0.1, 0.5, 0.864, 0.95, 1]) {
+    const s = score(payers, callers, { attested: { floor, week: W - 1 } }).score;
+    assert.ok(s > last, `piso ${floor}`);
+    last = s;
+  }
+});
+
+test('measureReliability: lo que se atesta al cerrar una semana no incluye la siguiente ni lo del publicador', () => {
+  const callers = [
+    caller('u:1', [[W - 1, 8, 2], [W, 0, 500]]),
+    caller('u:2', [[W - 1, 5]]),
+    caller('u:dueño', [[W - 1, 0, 900]], { excluded: true }),
+  ];
+  const cierre = measureReliability({ week: W - 1, since: 0, callers });
+  assert.deepEqual([cierre.callers, cierre.calls, cierre.failed], [2, 15, 2]);
+  const hoy = measureReliability({ week: W, since: 0, callers });
+  assert.deepEqual([hoy.callers, hoy.calls, hoy.failed], [2, 515, 502]);
+  assert.ok(hoy.floor < cierre.floor);
+  // Sin llamadas que cuenten: el piso de un servicio sin datos.
+  const nada = measureReliability({ week: W - 1, since: 0, callers: [callers[2]] });
+  assert.deepEqual([nada.callers, nada.calls, nada.floor, nada.mean], [0, 0, 0.864, 0.95]);
+  // Lo anterior a la identidad no cuenta.
+  assert.equal(measureReliability({ week: W - 1, since: W, callers }).callers, 0);
 });
 
 // ─── Entradas raras ─────────────────────────────────────────────────────────
@@ -520,8 +649,8 @@ test('no importa el orden en que lleguen los pagadores ni las semanas', () => {
     // La suma en otro orden puede cambiar el último decimal de un peso; lo publicado no cambia.
     assert.equal(again.score, base.score);
     assert.deepEqual(
-      [again.reliability.floor, again.usefulness.floor, again.noClaim.floor, again.state, again.noClaim.paidCalls],
-      [base.reliability.floor, base.usefulness.floor, base.noClaim.floor, base.state, base.noClaim.paidCalls],
+      [again.reliability.measured.floor, again.usefulness.floor, again.noClaim.floor, again.state, again.noClaim.paidCalls],
+      [base.reliability.measured.floor, base.usefulness.floor, base.noClaim.floor, base.state, base.noClaim.paidCalls],
     );
   }
 });
@@ -556,7 +685,7 @@ test('números enormes: mil millones de llamadas no desbordan nada', () => {
     Array.from({ length: 50 }, (_, i) => payer(wallet(i), [[W - 1, 1_000_000_000, 7]])),
     Array.from({ length: 50 }, (_, i) => caller(`u:${i}`, [[W - 1, 1_000_000_000, 3]])),
   );
-  for (const v of [r.score, r.reliability.floor, r.usefulness.floor, r.noClaim.floor]) assert.ok(Number.isFinite(v) && v > 0 && v < 1);
+  for (const v of [r.score, r.reliability.floor, r.reliability.measured.floor, r.usefulness.floor, r.noClaim.floor]) assert.ok(Number.isFinite(v) && v > 0 && v < 1);
   assert.equal(r.noClaim.paidCalls, 50_000_000_000);
 });
 
@@ -605,8 +734,12 @@ test('propiedad: con cualquier entrada el puntaje queda entre 0 y 1 y es el prod
       );
       callers.push(caller(`u:${i}`, weeks.map(([w]) => [w, Math.floor(r() * 9), Math.floor(r() * 3)] as [number, number, number]), { excluded: r() < 0.1 }));
     }
-    const s = computeScore({ week: W, since: r() < 0.3 ? W - Math.floor(r() * 14) : 0, payers, callers });
-    for (const d of [s.reliability, s.usefulness, s.noClaim]) {
+    const attested = r() < 0.6 ? { floor: 0.05 + r() * 0.95, week: W - Math.floor(r() * 15) + 1 } : null;
+    const s = computeScore({ week: W, since: r() < 0.3 ? W - Math.floor(r() * 14) : 0, payers, callers, attested });
+    assert.ok(s.reliability.floor > 0 && s.reliability.floor <= 1);
+    if (!s.reliability.attested) assert.equal(s.reliability.floor, 0.864);
+    else assert.ok(s.reliability.week! < W && s.reliability.week! >= s.from);
+    for (const d of [s.reliability.measured, s.usefulness, s.noClaim]) {
       assert.ok(d.floor > 0 && d.floor < 1 && d.mean > 0 && d.mean < 1 && d.good >= 0 && d.bad >= 0);
       assert.ok(d.floor <= d.mean + 1e-4);
     }
@@ -616,7 +749,7 @@ test('propiedad: con cualquier entrada el puntaje queda entre 0 y 1 y es el prod
     const wallets = new Set(payers.map((p) => p.id)).size;
     assert.ok(s.noClaim.good + s.noClaim.bad <= PARAMS.payerCap * wallets + 1e-9);
     assert.ok(s.usefulness.good + s.usefulness.bad <= wallets + 1e-9);
-    assert.ok(s.reliability.good + s.reliability.bad <= PARAMS.payerCap * callers.length + 1e-9);
+    assert.ok(s.reliability.measured.good + s.reliability.measured.bad <= PARAMS.payerCap * callers.length + 1e-9);
   }
 });
 

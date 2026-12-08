@@ -211,7 +211,7 @@ test('un servicio recién enlazado y sin datos queda «nuevo», con el puntaje d
   assert.equal(p.state, 'new');
   assert.equal(p.score, 0.4131);
   assert.equal(p.week, W);
-  assert.deepEqual(p.reliability, { mean: 0.95, floor: 0.864, callers: 0, calls: 0, failed: 0, p95Ms: null, attested: false });
+  assert.deepEqual(p.reliability, { floor: 0.864, attested: false, measured: { mean: 0.95, floor: 0.864, callers: 0, calls: 0, failed: 0, p95Ms: null } });
   assert.deepEqual(p.usefulness, { mean: 0.7, floor: 0.5099, ratings: 0, up: 0, down: 0 });
   assert.deepEqual(p.noClaim, { mean: 0.98, floor: 0.9377, payers: 0, paidCalls: 0, refundedCalls: 0 });
 });
@@ -625,13 +625,19 @@ test('la fiabilidad sale de lo que vio el gateway, por cuenta de Kiba, sin conta
     { id: `u:${u2}`, weeks: [{ week: W - 2, ok: 1, failed: 1 }] },
   ]);
   assert.equal(done.inputs.callers.filter((c) => c.excluded).length, 2);
-  assert.deepEqual([done.result.reliability.callers, done.result.reliability.calls, done.result.reliability.failed], [2, 7, 2]);
-  assert.ok(done.result.reliability.floor < 0.864);
+  const m = done.result.reliability.measured;
+  assert.deepEqual([m.callers, m.calls, m.failed], [2, 7, 2]);
+  assert.ok(m.floor < 0.864);
+  // Lo medido todavía no está atestado en 8004: al puntaje entra el piso de un servicio sin datos.
+  assert.deepEqual([done.result.reliability.floor, done.result.reliability.attested, done.inputs.attested], [0.864, false, null]);
   // Las llamadas que solo vio el gateway no son llamadas pagadas en la cadena.
   assert.equal(done.result.state, 'new');
   const p = await getReputation('svc');
   assert.equal(p.reliability?.attested, false);
-  assert.ok((p.reliability?.p95Ms ?? 0) > 300 && (p.reliability?.p95Ms ?? 0) <= 2000, `p95 ${p.reliability?.p95Ms}`);
+  assert.equal(p.reliability?.attestation, undefined);
+  assert.deepEqual([p.reliability?.measured.callers, p.reliability?.measured.calls, p.reliability?.measured.failed], [2, 7, 2]);
+  const p95 = p.reliability?.measured.p95Ms ?? 0;
+  assert.ok(p95 > 300 && p95 <= 2000, `p95 ${p95}`);
 });
 
 test('el tiempo de respuesta sale solo de las llamadas que respondieron', async () => {
