@@ -91,6 +91,7 @@ import {
   runRatingsJob,
 } from './ratings';
 import { runScoreJob, scoreEnabled } from './profile';
+import { ATTEST_TAG2, attestEnabled, attestationDocument, runAttestJob } from './attest';
 import { catalog, isSearchMode, probeNow, runEntryProbes, withListing } from './catalog';
 import { probeMode } from './listing';
 import { listUserSettlements, getDailySeries } from './publisher';
@@ -1828,6 +1829,19 @@ app.get('/v1/8004/feedback/:key.json', async (req, res) => {
   }
 });
 
+// Documento público de una atestación semanal de fiabilidad: es su `feedback_uri` en Stellar 8004.
+// Igual que el anterior, se sirve tal como se guardó porque su hash viaja en la atestación.
+app.get('/v1/8004/reliability/:key.json', async (req, res) => {
+  try {
+    const doc = await attestationDocument(String(req.params.key));
+    if (!doc) return res.status(404).json({ error: 'attestation not found' });
+    res.set('Cache-Control', 'public, max-age=300').type('application/json').send(doc);
+  } catch (err) {
+    console.error('[atestación] documento:', (err as Error).message);
+    res.status(500).json({ error: 'internal error' });
+  }
+});
+
 // ─── Calificaciones de servicios (ratings.ts) ──
 // La transacción que firma el usuario se envía con /v1/spend/submit, igual que las demás.
 
@@ -2061,7 +2075,8 @@ console.log(
 // Reputación: lleva al contrato de uso las llamadas pagadas y los reembolsos (usage.ts) y le da a
 // cada servicio su identidad en Stellar 8004 (identity.ts). Los dos trabajos firman con la misma
 // clave, así que corren uno después del otro y nunca dos pasadas a la vez. Después van las
-// calificaciones (ratings.ts) y, con todo eso ya en la cadena, el puntaje (profile.ts).
+// calificaciones (ratings.ts), la atestación semanal de fiabilidad (attest.ts, que firma con esa
+// misma clave) y, con todo eso ya en la cadena, el puntaje (profile.ts).
 const USAGE_JOB_INTERVAL_MS = Number(process.env.KIBA_USAGE_JOB_INTERVAL_MS) || 5 * 60_000;
 if (usageEnabled()) {
   let reputationTick = false;
@@ -2072,6 +2087,13 @@ if (usageEnabled()) {
       await runUsageJob().catch((err) => console.error('[uso] job falló:', (err as Error).message));
       await runIdentityJob().catch((err) => console.error('[identidad] job falló:', (err as Error).message));
       await runRatingsJob().catch((err) => console.error('[calificaciones] job falló:', (err as Error).message));
+      await runAttestJob()
+        .then((r) => {
+          if (r.attested || r.rejected || r.failed) {
+            console.log(`[atestación] ${r.attested} publicadas en 8004, ${r.pending} en camino, ${r.rejected} que 8004 no acepta y ${r.failed} con error`);
+          }
+        })
+        .catch((err) => console.error('[atestación] job falló:', (err as Error).message));
       // El puntaje va al final: se calcula con lo que los trabajos anteriores ya dejaron en la cadena.
       await runScoreJob().catch((err) => console.error('[puntaje] job falló:', (err as Error).message));
     })().finally(() => {
@@ -2088,6 +2110,11 @@ if (usageEnabled()) {
     ratingsEnabled()
       ? `[calificaciones] activas: registro de reputación de 8004 ${process.env.KIBA_8004_REPUTATION_ID}`
       : '[calificaciones] inactivas: falta KIBA_8004_REPUTATION_ID',
+  );
+  console.log(
+    attestEnabled()
+      ? `[atestación] activa: al cerrar cada semana se publica la fiabilidad en 8004 con la etiqueta ${ATTEST_TAG2}`
+      : '[atestación] inactiva: falta KIBA_8004_IDENTITY_ID o KIBA_8004_REPUTATION_ID, o KIBA_ATTEST=off',
   );
   console.log(scoreEnabled() ? '[puntaje] activo: fórmula v1, se recalcula en cada pasada' : '[puntaje] inactivo: falta KIBA_8004_IDENTITY_ID');
 }
