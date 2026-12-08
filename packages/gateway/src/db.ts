@@ -839,6 +839,27 @@ async function runInit(): Promise<void> {
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_usage_batches_service ON usage_batches(service, status)`);
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_usage_refunds_service ON usage_refunds(service, status)`);
 
+  // Prueba de entrada al catálogo (listing.ts, DR-17): el último resultado de cada servicio, con
+  // la dirección y el dueño que tenía cuando se probó. Si cambian, la prueba se repite.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS service_probes (
+      service TEXT PRIMARY KEY,
+      endpoint TEXT NOT NULL,
+      owner TEXT NOT NULL,
+      -- 'passed' | 'failed'
+      status TEXT NOT NULL,
+      -- Motivo en una palabra cuando falla (ProbeReason) y detalle para diagnóstico interno.
+      reason TEXT,
+      detail TEXT,
+      -- Intentos seguidos con esta dirección y este dueño.
+      attempts INTEGER NOT NULL DEFAULT 1,
+      checked_at BIGINT NOT NULL,
+      passed_at BIGINT,
+      -- Cuándo toca el siguiente intento; vacío si ya pasó.
+      next_at BIGINT
+    )
+  `);
+
   // Backfills idempotentes (no-op en DB fresca; protegen DBs existentes).
   await pool.query(
     `UPDATE api_keys SET expires_at = created_at + 31536000 WHERE expires_at IS NULL`,
