@@ -198,7 +198,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       {
         name: 'list_agents',
         description:
-          'Descubre servicios del marketplace Kiba. Si pasas `query` (palabra clave o lenguaje natural en cualquier idioma), corre búsqueda híbrida (FTS5 keyword + semántica) y devuelve los servicios más relevantes ordenados por score. Sin `query` devuelve el catálogo entero. Cada servicio trae service, endpoint, descripción, pricePerCall y stats.',
+          'Descubre servicios del marketplace Kiba. Si pasas `query` (palabra clave o lenguaje natural en cualquier idioma), corre búsqueda híbrida (FTS5 keyword + semántica) y devuelve los servicios más relevantes ordenados por score. Sin `query` devuelve el catálogo entero. Cada servicio trae service, endpoint, descripción, pricePerCall y stats. Cada servicio de Kiba trae además `reputation`, su perfil de confianza: `score` (de 0 a 1) es la probabilidad, calculada con cautela, de que una llamada pagada salga bien, y es el producto de tres partes que vienen separadas: `reliability` (responde bien), `usefulness` (quienes pagaron lo calificaron útil) y `noClaim` (no termina en reembolso). `state: "new"` significa que todavía tiene muy pocas llamadas pagadas para juzgarlo; `"unrated"`, que aún no tiene puntaje. Para elegir entre servicios parecidos, prefiere el de mayor `reputation.score`.',
         inputSchema: {
           type: 'object',
           properties: {

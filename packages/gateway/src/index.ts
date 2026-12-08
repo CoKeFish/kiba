@@ -90,6 +90,7 @@ import {
   ratingsEnabled,
   runRatingsJob,
 } from './ratings';
+import { runScoreJob, scoreEnabled, withReputation } from './profile';
 import { listUserSettlements, getDailySeries } from './publisher';
 import { enqueueChainTask } from './treasury-queue';
 import { kibaPayEnabled, payForCall, reconcileKibaPays } from './kiba-pay';
@@ -996,7 +997,8 @@ app.get('/v1/agents', requireAuth, async (req, res) => {
         : Array.isArray(raw) && typeof raw[0] === 'string' && raw[0].trim().length > 0
         ? String(raw[0]).trim()
         : undefined;
-    const agents = await listAgents(q);
+    // Cada servicio sale con su perfil de reputación (profile.ts); si no se puede leer, sale sin él.
+    const agents = await withReputation(await listAgents(q));
     res.json(agents);
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
@@ -2013,7 +2015,8 @@ if (retentionEnabled()) {
 
 // Reputación: lleva al contrato de uso las llamadas pagadas y los reembolsos (usage.ts) y le da a
 // cada servicio su identidad en Stellar 8004 (identity.ts). Los dos trabajos firman con la misma
-// clave, así que corren uno después del otro y nunca dos pasadas a la vez.
+// clave, así que corren uno después del otro y nunca dos pasadas a la vez. Después van las
+// calificaciones (ratings.ts) y, con todo eso ya en la cadena, el puntaje (profile.ts).
 const USAGE_JOB_INTERVAL_MS = Number(process.env.KIBA_USAGE_JOB_INTERVAL_MS) || 5 * 60_000;
 if (usageEnabled()) {
   let reputationTick = false;
@@ -2024,6 +2027,8 @@ if (usageEnabled()) {
       await runUsageJob().catch((err) => console.error('[uso] job falló:', (err as Error).message));
       await runIdentityJob().catch((err) => console.error('[identidad] job falló:', (err as Error).message));
       await runRatingsJob().catch((err) => console.error('[calificaciones] job falló:', (err as Error).message));
+      // El puntaje va al final: se calcula con lo que los trabajos anteriores ya dejaron en la cadena.
+      await runScoreJob().catch((err) => console.error('[puntaje] job falló:', (err as Error).message));
     })().finally(() => {
       reputationTick = false;
     });
@@ -2039,6 +2044,7 @@ if (usageEnabled()) {
       ? `[calificaciones] activas: registro de reputación de 8004 ${process.env.KIBA_8004_REPUTATION_ID}`
       : '[calificaciones] inactivas: falta KIBA_8004_REPUTATION_ID',
   );
+  console.log(scoreEnabled() ? '[puntaje] activo: fórmula v1, se recalcula en cada pasada' : '[puntaje] inactivo: falta KIBA_8004_IDENTITY_ID');
 }
 
 // Liquidación PROGRAMADA (opcional): si SETTLEMENT_INTERVAL_MS está seteado, liquida por lotes
