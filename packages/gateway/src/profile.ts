@@ -225,7 +225,50 @@ export async function collectInputs(service: string, identity: CurrentIdentity, 
 interface StoredProfile {
   result: ScoreResult;
   p95Ms: number | null;
+  /** Terminó mal para sus clientes (ver `isLowQuality`). Ausente = no. */
+  lowQuality?: boolean;
 }
+
+/**
+ * Cuándo un servicio «terminó mal» y va al final del catálogo (DR-17): en la ventana del puntaje
+ * tiene al menos 10 llamadas pagadas y más de la mitad se reembolsaron, o el gateway le vio al
+ * menos 10 llamadas y más de la mitad fallaron. Las llamadas malas tienen que venir de al menos
+ * dos clientes distintos: un solo cliente (o un competidor) no hunde a nadie. Las del publicador
+ * no cuentan, igual que en el puntaje.
+ */
+export const LOW_QUALITY = { minCalls: 10, badShare: 0.5, minClients: 2 } as const;
+
+export function isLowQuality(inputs: Pick<ServiceInputs, 'week' | 'since' | 'payers' | 'callers'>): boolean {
+  const range = weekRange(inputs.week, inputs.since);
+  const inRange = (w: number) => Number.isInteger(w) && w >= range.from && w <= range.to;
+  const sunk = <W extends { week: number }>(clients: Array<{ excluded?: boolean; weeks: W[] }>, read: (w: W) => [total: number, bad: number]): boolean => {
+    let total = 0;
+    let bad = 0;
+    let unhappy = 0;
+    for (const c of clients) {
+      if (c.excluded) continue;
+      let mine = 0;
+      for (const w of c.weeks ?? []) {
+        if (!inRange(Number(w.week))) continue;
+        const [t, b] = read(w);
+        total += t;
+        mine += b;
+      }
+      bad += mine;
+      if (mine > 0) unhappy++;
+    }
+    return total >= LOW_QUALITY.minCalls && bad / total > LOW_QUALITY.badShare && unhappy >= LOW_QUALITY.minClients;
+  };
+  const n = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.floor(Number(v)) : 0);
+  return (
+    // Un reembolso puede llegar antes que el lote de su llamada: el total es el mayor de los dos.
+    sunk(inputs.payers, (w) => [Math.max(n(w.calls), n(w.refunded)), n(w.refunded)]) ||
+    sunk(inputs.callers, (w) => [n(w.ok) + n(w.failed), n(w.failed)])
+  );
+}
+
+/** El puntaje de un servicio del que todavía no se sabe nada. Sirve para ordenar a los que no tienen puntaje. */
+export const BASE_SCORE = computeScore({ week: 0, since: 0, payers: [], callers: [] }).score;
 
 export interface ComputedScore {
   result: ScoreResult;
@@ -247,7 +290,7 @@ export async function computeService(service: string, now: number = nowS()): Pro
   const inputs = await collectInputs(service, identity, now);
   const result = computeScore({ week: inputs.week, since: inputs.since, payers: inputs.payers, callers: inputs.callers });
   const hash = createHash('sha256').update(JSON.stringify({ version: FORMULA_VERSION, params: PARAMS, inputs })).digest('hex');
-  const profile: StoredProfile = { result, p95Ms: inputs.p95Ms };
+  const profile: StoredProfile = { result, p95Ms: inputs.p95Ms, ...(isLowQuality(inputs) ? { lowQuality: true } : {}) };
   const before = (await db
     .prepare('SELECT inputs_hash FROM service_scores WHERE service = ? AND version = ? AND week = ?')
     .get(service, FORMULA_VERSION, inputs.week)) as { inputs_hash: string } | undefined;
@@ -333,17 +376,21 @@ export interface ReputationProfile {
   reliability?: { mean: number; floor: number; callers: number; calls: number; failed: number; p95Ms: number | null; attested: boolean };
   usefulness?: { mean: number; floor: number; ratings: number; up: number; down: number };
   noClaim?: { mean: number; floor: number; payers: number; paidCalls: number; refundedCalls: number };
-  publisher: { level: string | null };
+  /** Terminó mal para sus clientes: más de la mitad de sus llamadas fallaron o se reembolsaron. Va al final del catálogo. */
+  lowQuality?: true;
+  /** `level`: el nivel que Kiba le puso al publicador. `verified`: tiene el badge «Publicador verificado» (lo pone el catálogo). */
+  publisher: { level: string | null; verified?: boolean };
 }
 
 function toProfile(row: { profile: string; week: number | string; changed_at: number | string }, level: string | null): ReputationProfile {
-  const { result: r, p95Ms } = JSON.parse(row.profile) as StoredProfile;
+  const { result: r, p95Ms, lowQuality } = JSON.parse(row.profile) as StoredProfile;
   return {
     state: r.state,
     formulaVersion: r.version,
     score: r.score,
     week: Number(row.week),
     updatedAt: Number(row.changed_at),
+    ...(lowQuality === true ? { lowQuality: true as const } : {}),
     reliability: {
       mean: r.reliability.mean,
       floor: r.reliability.floor,

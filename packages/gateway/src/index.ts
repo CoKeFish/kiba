@@ -90,7 +90,9 @@ import {
   ratingsEnabled,
   runRatingsJob,
 } from './ratings';
-import { runScoreJob, scoreEnabled, withReputation } from './profile';
+import { runScoreJob, scoreEnabled } from './profile';
+import { catalog, isSearchMode, probeNow, runEntryProbes, withListing } from './catalog';
+import { probeMode } from './listing';
 import { listUserSettlements, getDailySeries } from './publisher';
 import { enqueueChainTask } from './treasury-queue';
 import { kibaPayEnabled, payForCall, reconcileKibaPays } from './kiba-pay';
@@ -997,9 +999,17 @@ app.get('/v1/agents', requireAuth, async (req, res) => {
         : Array.isArray(raw) && typeof raw[0] === 'string' && raw[0].trim().length > 0
         ? String(raw[0]).trim()
         : undefined;
-    // Cada servicio sale con su perfil de reputación (profile.ts); si no se puede leer, sale sin él.
-    const agents = await withReputation(await listAgents(q));
-    res.json(agents);
+    const mode = typeof req.query.mode === 'string' ? req.query.mode : undefined;
+    if (q && mode !== undefined && !isSearchMode(mode)) {
+      return res.status(400).json({ error: 'mode must be keyword|semantic|hybrid' });
+    }
+    const limit = typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined;
+    // El catálogo ya ordenado por relevancia y reputación, solo con los servicios que pasaron la
+    // prueba de entrada, y cada uno con su perfil (catalog.ts). La forma es la del backend: una
+    // lista sin búsqueda, y `{ query, mode, count, results }` en una búsqueda.
+    const found = await catalog({ q, mode: isSearchMode(mode) ? mode : undefined, limit });
+    if (found.query) return res.json({ query: found.query, mode: found.mode, count: found.agents.length, results: found.agents });
+    res.json(found.agents);
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
   }
@@ -1271,8 +1281,21 @@ app.get('/v1/publisher/analytics', requireAuth, async (req, res) => {
 
 app.get('/v1/agents/mine', requireAuth, async (req, res) => {
   try {
-    const agents = await listMyAgents(req.bearerUser!.id);
+    // Cada servicio propio sale con su entrada al catálogo, su checklist del badge y su perfil.
+    const agents = await withListing(await listMyAgents(req.bearerUser!.id));
     res.json(agents);
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// «Probar ahora»: repite la prueba de entrada al catálogo de un servicio propio (catalog.ts).
+app.post('/v1/agents/:service/probe', requireAuth, async (req, res) => {
+  try {
+    const service = String(req.params.service).trim();
+    const mine = (await listMyAgents(req.bearerUser!.id)).find((a) => a.service === service);
+    if (!mine) return res.status(404).json({ error: 'ese servicio no existe o no es tuyo' });
+    res.json(await probeNow(mine));
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
   }
@@ -1959,6 +1982,9 @@ void initDb()
         console.warn('[kiba-pay] reconcile:', (err as Error).message),
       );
     }
+    // Prueba de entrada al catálogo: la primera pasada va apenas arranca, para que los servicios
+    // que ya estaban publicados aparezcan cuanto antes.
+    if (probeMode() !== 'off') entryProbeTick();
     app.listen(PORT, '0.0.0.0', () => {
       console.log('╔══════════════════════════════════════════╗');
       console.log('║  Kiba — Gateway                          ║');
@@ -2012,6 +2038,25 @@ if (retentionEnabled()) {
   }, RETENTION_JOB_INTERVAL_MS);
   console.log(`[retención] activa: ganancias retenidas en escrow (nuevo ${RETENTION_DAYS.new} d, verificado ${RETENTION_DAYS.verified} d, de confianza ${RETENTION_DAYS.trusted} d)`);
 }
+
+// Prueba de entrada al catálogo (listing.ts): prueba los servicios recién registrados, los que
+// cambiaron de dirección o de dueño y los que fallaron y ya les toca reintento. No depende de la
+// reputación ni de la cadena: solo visita la dirección de cada servicio.
+function entryProbeTick(): void {
+  void runEntryProbes().then((r) => {
+    if (r.probed > 0) console.log(`[entrada] ${r.probed} servicios probados: ${r.passed} pasaron y ${r.failed} no`);
+  });
+}
+if (probeMode() !== 'off') {
+  setInterval(entryProbeTick, Number(process.env.KIBA_ENTRY_PROBE_INTERVAL_MS) || 60_000);
+}
+console.log(
+  probeMode() === 'enforce'
+    ? '[entrada] activa: un servicio aparece en el catálogo cuando pasa la prueba de entrada'
+    : probeMode() === 'observe'
+      ? '[entrada] en observación: se prueba cada servicio pero todos aparecen en el catálogo'
+      : '[entrada] apagada: KIBA_ENTRY_PROBE=off',
+);
 
 // Reputación: lleva al contrato de uso las llamadas pagadas y los reembolsos (usage.ts) y le da a
 // cada servicio su identidad en Stellar 8004 (identity.ts). Los dos trabajos firman con la misma

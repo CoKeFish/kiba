@@ -18,8 +18,7 @@ import type { Request, Response } from 'express';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
-import { listAgents } from './proxy';
-import { withReputation } from './profile';
+import { catalog } from './catalog';
 import { callAndStore, getResult, licenseDtoForCall, listResults, resultDto, subCallsField } from './results';
 import { getUserBalances } from './wallets';
 import { getTransactions } from './billing';
@@ -40,7 +39,7 @@ const TOOLS = [
     name: 'list_agents',
     annotations: { title: 'List services', readOnlyHint: true, openWorldHint: true },
     description:
-      'Descubre servicios del marketplace Kiba. Si pasas `query` (palabra clave o lenguaje natural en cualquier idioma), corre búsqueda híbrida (FTS5 keyword + semántica) y devuelve los servicios más relevantes ordenados por score. Sin `query` devuelve el catálogo entero. Cada servicio trae service, endpoint, descripción, pricePerCall y stats. Cada servicio de Kiba trae además `reputation`, su perfil de confianza: `score` (de 0 a 1) es la probabilidad, calculada con cautela, de que una llamada pagada salga bien, y es el producto de tres partes que vienen separadas: `reliability` (responde bien), `usefulness` (quienes pagaron lo calificaron útil) y `noClaim` (no termina en reembolso). `state: "new"` significa que todavía tiene muy pocas llamadas pagadas para juzgarlo; `"unrated"`, que aún no tiene puntaje. Para elegir entre servicios parecidos, prefiere el de mayor `reputation.score`. Los que tienen `kind: "external"` (su `service` empieza por `ext:`) son APIs de terceros listadas en Kiba: traen su URL, sus `params` y `priceUsd`, y se llaman igual, con call_agent.',
+      'Descubre servicios del marketplace Kiba. Si pasas `query` (palabra clave o lenguaje natural en cualquier idioma), corre búsqueda híbrida (FTS5 keyword + semántica) y devuelve los servicios que corresponden a lo buscado. Sin `query` devuelve el catálogo. La lista ya viene ordenada por relevancia y reputación: primero los servicios con historia, después los nuevos y al final los que terminaron mal para sus clientes; y solo trae servicios cuya dirección pasó la prueba de entrada de Kiba (responde y acepta las llamadas de Kiba). Cada servicio trae service, endpoint, descripción, pricePerCall y stats. Cada servicio de Kiba trae además `reputation`, su perfil de confianza: `score` (de 0 a 1) es la probabilidad, calculada con cautela, de que una llamada pagada salga bien, y es el producto de tres partes que vienen separadas: `reliability` (responde bien), `usefulness` (quienes pagaron lo calificaron útil) y `noClaim` (no termina en reembolso). `state: "new"` significa que todavía tiene muy pocas llamadas pagadas para juzgarlo; `"unrated"`, que aún no tiene puntaje. `reputation.lowQuality: true` avisa que más de la mitad de sus llamadas recientes fallaron o se reembolsaron: evítalo si hay otra opción. `reputation.publisher.verified: true` es el badge «Publicador verificado»: Kiba verificó a quien lo publica. Para elegir entre servicios parecidos, prefiere el de mayor `reputation.score`. Los que tienen `kind: "external"` (su `service` empieza por `ext:`) son APIs de terceros listadas en Kiba: traen su URL, sus `params` y `priceUsd`, y se llaman igual, con call_agent.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -229,8 +228,9 @@ export function buildMcpServer(userId: number): Server {
           const { query } = (args ?? {}) as { query?: string };
           const q = typeof query === 'string' && query.trim().length > 0 ? query.trim() : undefined;
           // Catálogo de Kiba más los servicios externos listados (APIs que cobran por su cuenta).
-          const [agents, external] = await Promise.all([listAgents(q).then(withReputation), listExternal(q).catch(() => [])]);
-          return jsonResult([...agents, ...external]);
+          // Los de Kiba llegan ordenados por relevancia y reputación (catalog.ts).
+          const [found, external] = await Promise.all([catalog({ q }), listExternal(q).catch(() => [])]);
+          return jsonResult([...found.agents, ...external]);
         }
         case 'call_agent': {
           const a = (args ?? {}) as Record<string, unknown>;
