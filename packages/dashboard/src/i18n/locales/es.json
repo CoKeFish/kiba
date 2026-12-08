@@ -504,6 +504,27 @@
       "cancel": "Cancelar",
       "save": "Guardar",
       "saving": "Guardando…"
+    },
+    "listing": {
+      "listed": "En el catálogo.",
+      "pending": "Kiba está probando tu servicio. Aparece en el catálogo cuando pase la prueba de entrada (tarda alrededor de un minuto).",
+      "not_listed": "Fuera del catálogo:",
+      "failed_but_listed": "No pasó la prueba de entrada:",
+      "reason": {
+        "unreachable": "tu dirección no respondió.",
+        "manifest_mismatch": "tu dirección responde como otro servicio o con otra wallet.",
+        "no_platform_key": "a tu servicio le falta la clave pública de Kiba (KIBA_PLATFORM_PUBLIC_KEY).",
+        "wrong_platform_key": "la clave pública de Kiba que tiene tu servicio no es la correcta.",
+        "unexpected": "tu dirección no respondió como un servicio de Kiba."
+      },
+      "retry_at": "Se vuelve a probar solo a las {{time}}.",
+      "probe_now": "Probar ahora",
+      "probing": "Probando…",
+      "badge_title": "Para el badge «Publicador verificado»:",
+      "check_probe": "prueba de entrada",
+      "check_identity": "identidad en Stellar 8004",
+      "check_wallet": "wallet vinculada",
+      "check_kiba": "verificación de Kiba"
     }
   },
   "publisher_gate": {
@@ -1090,5 +1111,15 @@
         "expired": "Vencida"
       }
     }
+  },
+  "trust": {
+    "score": "Confianza {{percent}}%",
+    "score_hint": "Probabilidad, calculada con cautela, de que una llamada pagada a este servicio salga bien.",
+    "new": "Nuevo",
+    "new_hint": "Todavía tiene muy pocas llamadas pagadas para juzgarlo.",
+    "low": "Muchas fallas",
+    "low_hint": "Más de la mitad de sus llamadas recientes fallaron o se reembolsaron.",
+    "verified": "Publicador verificado",
+    "verified_hint": "Kiba verificó a quien publica este servicio."
   }
 }

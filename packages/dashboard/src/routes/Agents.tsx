@@ -8,6 +8,7 @@ import { serviceToName, solToUsd } from "@/components/AgentManager";
 import { ArrowRight, BookOpen, Images, Search } from "lucide-react";
 import { DEMO_AGENTS, DEMO_AGENT_TAGS } from "@/lib/demoAgents";
 import { mascotFor } from "@/lib/agentMascots";
+import { TrustChips } from "@/components/TrustChips";
 import { useTranslation } from "react-i18next";
 import "./agents.css";
 import "./media.css";
@@ -143,6 +144,11 @@ export default function Agents() {
                 <div className="agents-card__body">
                   <h2 className="agents-card__title">{serviceToName(a.service)}</h2>
                   <p className="agents-card__desc">{a.description}</p>
+                  {a.reputation && (
+                    <div className="agents-card__trust">
+                      <TrustChips reputation={a.reputation} />
+                    </div>
+                  )}
                   <div className="agents-card__meta">
                     <span className="agents-card__price">{formatUsd(priceUsd, 4)}</span>
                     <span className={`agents-card__tag agents-card__tag--${tag}`}>

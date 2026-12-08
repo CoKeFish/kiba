@@ -1,5 +1,4 @@
 const BASE = "/api";
-const BACKEND = "/backend";
 
 /**
  * Error del gateway. Sigue siendo un `Error` con su mensaje; además trae el estado HTTP y, cuando
@@ -177,13 +176,12 @@ export const api = {
   /** Pública: no necesita sesión. */
   verifyLicense: (id: string) => request<LicenseVerification>(`/v1/licenses/${encodeURIComponent(id)}/verify`),
 
-  // Agents (via backend, not gateway — public discovery)
-  agents: () => request<Agent[]>("/agents", {}, BACKEND),
+  // Catálogo, por el gateway: llega ordenado por relevancia y reputación, solo con los servicios
+  // que pasaron la prueba de entrada, y cada uno con su perfil de confianza (`reputation`).
+  agents: () => request<Agent[]>("/v1/agents"),
   searchAgents: (q: string, mode: "keyword" | "semantic" | "hybrid" = "hybrid", limit = 20) =>
     request<{ query: string; mode: string; count: number; results: AgentSearchHit[] }>(
-      `/agents?q=${encodeURIComponent(q)}&mode=${mode}&limit=${limit}`,
-      {},
-      BACKEND,
+      `/v1/agents?q=${encodeURIComponent(q)}&mode=${mode}&limit=${limit}`,
     ),
 
   // Direct call (proxied through gateway, debits balance, opens escrow on-chain, claims)
@@ -206,6 +204,9 @@ export const api = {
   // Servicios publicados. Con wallet propia el gateway devuelve la transacción por firmar
   // (`prepared`): se firma con esa wallet y se envía. Ver lib/wallet-sign.ts.
   myAgents: () => request<MyAgent[]>("/v1/agents/mine"),
+  /** «Probar ahora»: repite la prueba de entrada al catálogo de un servicio propio. */
+  probeAgent: (service: string) =>
+    request<MyAgent>(`/v1/agents/${encodeURIComponent(service)}/probe`, { method: "POST" }),
   registerAgent: (params: {
     service: string;
     pricePerCallLamports: number;
@@ -698,6 +699,38 @@ export type Agent = {
   totalEarned: number;
   createdAt: number;
   source: "chain" | "fallback";
+  /** Perfil de confianza que agrega el gateway. Ausente en los servicios de ejemplo. */
+  reputation?: Reputation;
+};
+
+/** Perfil de confianza de un servicio (lo calcula el gateway con lo que está en la cadena). */
+export type Reputation = {
+  /** unrated = sin puntaje todavía; new = muy pocas llamadas pagadas para juzgarlo. */
+  state: "unrated" | "new" | "established";
+  formulaVersion: string;
+  /** Probabilidad, calculada con cautela, de que una llamada pagada salga bien (0 a 1). */
+  score: number | null;
+  /** Más de la mitad de sus llamadas recientes fallaron o se reembolsaron. */
+  lowQuality?: boolean;
+  publisher: { level: string | null; verified?: boolean };
+};
+
+/** Cómo va la entrada de un servicio propio al catálogo. */
+export type AgentListing = {
+  listed: boolean;
+  probe: "passed" | "failed" | "pending" | "off";
+  reason?: "unreachable" | "manifest_mismatch" | "no_platform_key" | "wrong_platform_key" | "unexpected";
+  checkedAt?: number;
+  nextAt?: number;
+};
+
+/** Lo que hace falta para el badge «Publicador verificado». */
+export type PublisherChecklist = {
+  probe: boolean;
+  identity: boolean;
+  wallet: boolean;
+  level: string | null;
+  verified: boolean;
 };
 
 export type AgentSearchHit = Agent & {
@@ -738,6 +771,10 @@ export type MyAgent = {
   settledLamports?: number;
   settledSol?: number;
   createdAt: number;
+  // Entrada al catálogo, checklist del badge y perfil (opcionales: toleran gateway viejo).
+  listing?: AgentListing;
+  checklist?: PublisherChecklist;
+  reputation?: Reputation;
 };
 
 /** Respuesta de POST /v1/publisher/demo/fund (solo demo, gateway con DEMO_TOOLS=1). */

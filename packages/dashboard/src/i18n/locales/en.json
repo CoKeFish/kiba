@@ -504,6 +504,27 @@
       "cancel": "Cancel",
       "save": "Save",
       "saving": "Saving…"
+    },
+    "listing": {
+      "listed": "In the catalog.",
+      "pending": "Kiba is testing your service. It shows up in the catalog once it passes the entry check (about a minute).",
+      "not_listed": "Not in the catalog:",
+      "failed_but_listed": "It did not pass the entry check:",
+      "reason": {
+        "unreachable": "your endpoint did not respond.",
+        "manifest_mismatch": "your endpoint answers as a different service or with a different wallet.",
+        "no_platform_key": "your service is missing Kiba's public key (KIBA_PLATFORM_PUBLIC_KEY).",
+        "wrong_platform_key": "the Kiba public key set on your service is not the right one.",
+        "unexpected": "your endpoint did not answer like a Kiba service."
+      },
+      "retry_at": "It is retried automatically at {{time}}.",
+      "probe_now": "Check now",
+      "probing": "Checking…",
+      "badge_title": "For the \"Verified publisher\" badge:",
+      "check_probe": "entry check",
+      "check_identity": "Stellar 8004 identity",
+      "check_wallet": "linked wallet",
+      "check_kiba": "Kiba verification"
     }
   },
   "publisher_gate": {
@@ -1090,5 +1111,15 @@
         "expired": "Expired"
       }
     }
+  },
+  "trust": {
+    "score": "Trust {{percent}}%",
+    "score_hint": "Cautious estimate of the probability that a paid call to this service goes well.",
+    "new": "New",
+    "new_hint": "It still has too few paid calls to judge.",
+    "low": "Many failures",
+    "low_hint": "More than half of its recent calls failed or were refunded.",
+    "verified": "Verified publisher",
+    "verified_hint": "Kiba verified who publishes this service."
   }
 }

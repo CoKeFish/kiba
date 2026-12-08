@@ -7,7 +7,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, type MyAgent } from "@/lib/api";
 import { formatUsd } from "@/lib/format";
 import { chain } from "@/lib/chain";
-import { ChevronDown, ChevronUp, ExternalLink, Pencil, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Circle, ExternalLink, Pencil, RefreshCw, Trash2, X } from "lucide-react";
+import { TrustChips } from "@/components/TrustChips";
 import "./agent-manager.css";
 
 export const solToUsd = (sol: number) => sol * chain.usdRate;
@@ -261,6 +262,74 @@ export function MyAgentsSection({
   );
 }
 
+/**
+ * Cómo va la entrada del servicio al catálogo (la prueba de entrada de Kiba) y qué le falta al
+ * publicador para el badge «Publicador verificado».
+ */
+function AgentListingStatus({ agent }: { agent: MyAgent }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const probe = useMutation({
+    mutationFn: () => api.probeAgent(agent.service),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["my-agents"] });
+      qc.invalidateQueries({ queryKey: ["agents-list"] });
+    },
+  });
+  const { listing, checklist } = agent;
+  if (!listing || !checklist) return null;
+
+  const retry =
+    listing.nextAt != null
+      ? new Date(listing.nextAt * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      : null;
+  const steps: Array<[boolean, string]> = [
+    [checklist.probe, t("agent_manager.listing.check_probe")],
+    [checklist.identity, t("agent_manager.listing.check_identity")],
+    [checklist.wallet, t("agent_manager.listing.check_wallet")],
+    [checklist.level === "verified" || checklist.level === "trusted", t("agent_manager.listing.check_kiba")],
+  ];
+
+  return (
+    <div className="am-listing">
+      <TrustChips reputation={agent.reputation} />
+      {listing.probe === "passed" && <p className="am-listing__state am-listing__state--ok">{t("agent_manager.listing.listed")}</p>}
+      {listing.probe === "pending" && <p className="am-listing__state">{t("agent_manager.listing.pending")}</p>}
+      {listing.probe === "failed" && (
+        <div className="am-listing__failed">
+          <p className={`am-listing__state${listing.listed ? "" : " am-listing__state--out"}`}>
+            {listing.listed ? t("agent_manager.listing.failed_but_listed") : t("agent_manager.listing.not_listed")}{" "}
+            {t(`agent_manager.listing.reason.${listing.reason ?? "unreachable"}`)}
+            {retry ? ` ${t("agent_manager.listing.retry_at", { time: retry })}` : ""}
+          </p>
+          <button
+            type="button"
+            className="am-btn am-btn--ghost am-btn--sm"
+            onClick={() => probe.mutate()}
+            disabled={probe.isPending}
+            data-kb-event="publicador: probar servicio ahora"
+            data-kb-servicio={agent.service}
+          >
+            <RefreshCw size={13} />
+            {probe.isPending ? t("agent_manager.listing.probing") : t("agent_manager.listing.probe_now")}
+          </button>
+        </div>
+      )}
+      {!checklist.verified && (
+        <div className="am-listing__checklist">
+          <span className="am-listing__checklist-title">{t("agent_manager.listing.badge_title")}</span>
+          {steps.map(([done, label]) => (
+            <span key={label} className={`am-listing__step${done ? " is-done" : ""}`}>
+              {done ? <Check size={13} strokeWidth={2.4} aria-hidden /> : <Circle size={11} strokeWidth={2.2} aria-hidden />}
+              {label}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function MyAgentRow({ agent }: { agent: MyAgent }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -320,6 +389,7 @@ function MyAgentRow({ agent }: { agent: MyAgent }) {
               {t("agent_manager.agent.owner_link")} <ExternalLink size={12} />
             </a>
           </div>
+          <AgentListingStatus agent={agent} />
         </div>
         <div className="am-agent__actions">
           <button type="button" className="am-btn am-btn--ghost am-btn--sm" onClick={() => setEditing(true)} data-kb-event="publicador: editar servicio" data-kb-servicio={agent.service}>

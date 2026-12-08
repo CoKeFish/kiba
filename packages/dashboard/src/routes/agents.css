@@ -195,6 +195,10 @@
   margin-bottom: 12px;
 }
 
+.agents-card__trust {
+  margin-bottom: 12px;
+}
+
 .agents-card__price {
   font-family: var(--font-display);
   font-size: 15px;
