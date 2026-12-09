@@ -21,6 +21,7 @@
         "decorations": true,
         "transparent": false,
         "center": true,
+        "backgroundColor": "#ffffff",
         "minWidth": 640,
         "minHeight": 680
       }

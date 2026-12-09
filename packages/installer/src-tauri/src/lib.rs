@@ -210,26 +210,122 @@ fn claude_desktop_launcher() -> Option<DesktopLauncher> {
 /// copia el manifest y la versión en cada entrada; la beta de Linux (18.x) guarda
 /// solo el id, y el manifest queda en `Claude Extensions/<id>/manifest.json`.
 fn installed_extension_version(data_dir: &Path) -> Option<String> {
-    let content = fs::read_to_string(data_dir.join("extensions-installations.json")).ok()?;
-    let registry: Value = serde_json::from_str(&content).ok()?;
-    registry.get("extensions")?.as_object()?.iter().find_map(|(key, ext)| {
-        let manifest = ext.get("manifest").cloned().or_else(|| {
-            let id = ext.get("id").and_then(|v| v.as_str()).unwrap_or(key);
-            // El id viene del registro de Claude, pero se usa como nombre de carpeta.
-            if id.is_empty() || id.contains(['/', '\\']) || id.contains("..") {
+    kiba_extensions(data_dir).into_iter().find_map(|e| e.version)
+}
+
+fn extensions_registry_file(data_dir: &Path) -> PathBuf {
+    data_dir.join("extensions-installations.json")
+}
+
+/// El id viene del registro de Claude, pero se usa como nombre de carpeta.
+fn safe_extension_id(id: &str) -> bool {
+    !id.is_empty() && !id.contains(['/', '\\']) && !id.contains("..")
+}
+
+/// Una entrada de Kiba en el registro de extensiones de Claude Desktop.
+struct KibaExtension {
+    /// Clave de la entrada en el registro.
+    key: String,
+    /// Nombre de su carpeta en `Claude Extensions` (el `id`, o la clave si falta).
+    id: String,
+    version: Option<String>,
+}
+
+/// Entradas de Kiba en el registro de extensiones de una carpeta de datos.
+fn kiba_extensions(data_dir: &Path) -> Vec<KibaExtension> {
+    let Ok(content) = fs::read_to_string(extensions_registry_file(data_dir)) else {
+        return vec![];
+    };
+    let Ok(registry) = serde_json::from_str::<Value>(&content) else {
+        return vec![];
+    };
+    let Some(entries) = registry.get("extensions").and_then(|e| e.as_object()) else {
+        return vec![];
+    };
+    entries
+        .iter()
+        .filter_map(|(key, ext)| {
+            let id = ext.get("id").and_then(|v| v.as_str()).unwrap_or(key).to_string();
+            let manifest = ext.get("manifest").cloned().or_else(|| {
+                if !safe_extension_id(&id) {
+                    return None;
+                }
+                let path = data_dir.join("Claude Extensions").join(&id).join("manifest.json");
+                serde_json::from_str::<Value>(&fs::read_to_string(path).ok()?).ok()
+            })?;
+            if manifest.get("name").and_then(|n| n.as_str()) != Some(EXTENSION_NAME) {
                 return None;
             }
-            let path = data_dir.join("Claude Extensions").join(id).join("manifest.json");
-            serde_json::from_str::<Value>(&fs::read_to_string(path).ok()?).ok()
-        })?;
-        if manifest.get("name").and_then(|n| n.as_str()) != Some(EXTENSION_NAME) {
-            return None;
+            let version = ext
+                .get("version")
+                .or_else(|| manifest.get("version"))
+                .and_then(|v| v.as_str())
+                .map(str::to_string);
+            Some(KibaExtension { key: key.clone(), id, version })
+        })
+        .collect()
+}
+
+/// Quita la extensión de Kiba de una carpeta de datos de Claude Desktop, como lo
+/// hace Claude Desktop al desinstalarla: la entrada del registro (con copia previa),
+/// la carpeta de la extensión y sus ajustes. Solo con Claude Desktop cerrado: si
+/// está abierto, tiene el registro en memoria y lo puede volver a escribir.
+/// Devuelve `true` si había algo que quitar.
+fn remove_kiba_extension(data_dir: &Path) -> Result<(bool, Option<String>), Failure> {
+    let found = kiba_extensions(data_dir);
+    if found.is_empty() {
+        return Ok((false, None));
+    }
+    let registry_file = extensions_registry_file(data_dir);
+    let mut registry = read_config(&registry_file)?.unwrap_or_else(|| json!({}));
+    let backup_path = backup(&registry_file)?;
+    if let Some(entries) = registry.get_mut("extensions").and_then(|e| e.as_object_mut()) {
+        for ext in &found {
+            entries.remove(&ext.key);
         }
-        ext.get("version")
-            .or_else(|| manifest.get("version"))
-            .and_then(|v| v.as_str())
-            .map(str::to_string)
+    }
+    write_config(&registry_file, &registry)?;
+    for ext in found.iter().filter(|e| safe_extension_id(&e.id)) {
+        let folder = data_dir.join("Claude Extensions").join(&ext.id);
+        if folder.is_dir() {
+            fs::remove_dir_all(&folder).map_err(|e| failure("extension_delete_failed", e))?;
+        }
+        let settings = data_dir.join("Claude Extensions Settings").join(format!("{}.json", ext.id));
+        if settings.is_file() {
+            fs::remove_file(&settings).map_err(|e| failure("extension_delete_failed", e))?;
+        }
+    }
+    Ok((true, backup_path))
+}
+
+/// ¿Está abierto Claude Desktop? Se busca por la ruta del programa, porque en
+/// Windows Claude Code también se llama `claude.exe`.
+fn claude_desktop_running() -> bool {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+    let mut sys = System::new();
+    sys.refresh_processes_specifics(
+        ProcessesToUpdate::All,
+        true,
+        ProcessRefreshKind::nothing().with_exe(UpdateKind::Always),
+    );
+    sys.processes().values().any(|p| {
+        p.exe()
+            .map(|exe| is_claude_desktop_exe(&exe.to_string_lossy()))
+            .unwrap_or(false)
     })
+}
+
+/// Rutas del programa de Claude Desktop en cada sistema.
+fn is_claude_desktop_exe(path: &str) -> bool {
+    let p = path.replace('\\', "/").to_lowercase();
+    // Windows: versión de la Microsoft Store y versión clásica.
+    (p.contains("/windowsapps/claude_") && p.ends_with("/claude.exe"))
+        || p.contains("/anthropicclaude/")
+        // macOS: la app y sus procesos auxiliares.
+        || p.contains("/claude.app/contents/")
+        // Linux: paquete de Anthropic.
+        || p.starts_with("/usr/lib/claude-desktop/")
+        || p.ends_with("/claude-desktop")
 }
 
 fn desktop_config_file(data_dir: &Path) -> PathBuf {
@@ -300,7 +396,7 @@ pub struct InstallResult {
     pub client_id: String,
     pub ok: bool,
     /// El instalador hizo su parte y falta un paso del usuario en el cliente
-    /// (confirmar la extensión en Claude Desktop, o quitarla desde sus ajustes).
+    /// (confirmar la extensión en Claude Desktop, o cerrarlo para poder quitarla).
     pub needs_user: bool,
     pub code: String,
     pub detail: Option<String>,
@@ -516,24 +612,35 @@ fn uninstall_config_client(client: &McpClient) -> InstallResult {
     }
 }
 
-/// Claude Desktop guarda sus extensiones en un registro propio que no conviene
-/// editar con la aplicación abierta: el instalador quita la entrada vieja, si la
-/// hay, y la extensión la quita el usuario desde los ajustes de Claude Desktop.
+/// Quita la entrada vieja (`npx`), si la hay, y la extensión. La extensión solo se
+/// quita con Claude Desktop cerrado: si está abierto, el resultado le pide al
+/// usuario cerrarlo y volver a pulsar Quitar.
 fn uninstall_claude_desktop(client: &McpClient) -> InstallResult {
-    let id = client.id.as_str();
-    let dirs = claude_desktop_data_dirs();
+    uninstall_claude_desktop_in(&client.id, &claude_desktop_data_dirs(), claude_desktop_running())
+}
+
+fn uninstall_claude_desktop_in(id: &str, dirs: &[PathBuf], running: bool) -> InstallResult {
     let mut backup_path = None;
-    for dir in &dirs {
+    for dir in dirs {
         match remove_entry_at(&desktop_config_file(dir)) {
             Ok((_, b)) => backup_path = backup_path.or(b),
             Err(e) => return InstallResult::fail(id, e, backup_path),
         }
     }
-    if dirs.iter().any(|d| installed_extension_version(d).is_some()) {
-        InstallResult::needs_user(id, "desktop_remove_in_app", backup_path)
-    } else {
-        InstallResult::ok(id, "removed", backup_path)
+    let has_extension = dirs.iter().any(|d| !kiba_extensions(d).is_empty());
+    if !has_extension {
+        return InstallResult::ok(id, "removed", backup_path);
     }
+    if running {
+        return InstallResult::needs_user(id, "desktop_close_first", backup_path);
+    }
+    for dir in dirs {
+        match remove_kiba_extension(dir) {
+            Ok((_, b)) => backup_path = backup_path.or(b),
+            Err(e) => return InstallResult::fail(id, e, backup_path),
+        }
+    }
+    InstallResult::ok(id, "removed", backup_path)
 }
 
 /// Credencial que guarda el conector local (`kiba-mcp`, la extensión de Claude
@@ -549,17 +656,18 @@ fn uses_local_connector(entry: &Value) -> bool {
 }
 
 /// La credencial se borra cuando ya nada la va a usar: no queda ninguna entrada
-/// que lance el conector local y Claude Desktop o no tiene la extensión o el
-/// usuario la está quitando ahora (el resultado le pide quitarla de sus ajustes).
-fn credential_still_needed(desktop_removed: bool) -> bool {
+/// que lance el conector local ni la extensión de Claude Desktop. Se mira después
+/// de quitar: si Claude Desktop estaba abierto, la extensión sigue ahí y la
+/// credencial se conserva hasta que el usuario lo cierre y vuelva a pulsar Quitar.
+fn credential_still_needed() -> bool {
     let desktop_dirs = claude_desktop_data_dirs();
     let config_files = [cursor_config_path(), claude_code_config_path()]
         .into_iter()
         .flatten()
         .chain(desktop_dirs.iter().map(|d| desktop_config_file(d)));
     let local_entry = config_files.filter_map(|p| kiba_entry(&p)).any(|e| uses_local_connector(&e));
-    let extension = desktop_dirs.iter().any(|d| installed_extension_version(d).is_some());
-    local_entry || (extension && !desktop_removed)
+    let extension = desktop_dirs.iter().any(|d| !kiba_extensions(d).is_empty());
+    local_entry || extension
 }
 
 /// Borra la credencial guardada. `Ok(true)` si había una.
@@ -574,7 +682,6 @@ fn forget_credential(path: &Path) -> Result<bool, Failure> {
 #[tauri::command]
 fn uninstall(client_ids: Vec<String>) -> Vec<InstallResult> {
     let detected = detect_clients();
-    let desktop_removed = client_ids.iter().any(|id| id == "claude-desktop");
     let mut results: Vec<InstallResult> = client_ids
         .into_iter()
         .map(|id| match detected.iter().find(|c| c.id == id) {
@@ -583,7 +690,7 @@ fn uninstall(client_ids: Vec<String>) -> Vec<InstallResult> {
             None => InstallResult::fail(&id, failure_code("unknown_client"), None),
         })
         .collect();
-    if !credential_still_needed(desktop_removed) {
+    if !credential_still_needed() {
         if let Some(path) = saved_credential_path() {
             match forget_credential(&path) {
                 Ok(true) => results.push(InstallResult::ok("credential", "credential_deleted", None)),
@@ -595,11 +702,18 @@ fn uninstall(client_ids: Vec<String>) -> Vec<InstallResult> {
     results
 }
 
+/// Cierra el instalador. `window.close()` desde la página no cierra la app en
+/// todos los sistemas (en macOS no hacía nada).
+#[tauri::command]
+fn quit(app: AppHandle) {
+    app.exit(0);
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![detect_clients, install, uninstall])
+        .invoke_handler(tauri::generate_handler![detect_clients, install, uninstall, quit])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
@@ -890,5 +1004,91 @@ mod tests {
         assert!(backup.is_some());
         assert!(detect_claude_desktop_in(&[dir.clone()], true, "0.1.9").up_to_date);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Carpeta de datos con Kiba (registro de la beta de Linux) y otra extensión.
+    fn desktop_dir_with_kiba(tag: &str) -> PathBuf {
+        let dir = temp_dir(tag);
+        write_linux_registry(&dir, EXTENSION_NAME, "0.1.9");
+        let mut registry: Value =
+            serde_json::from_str(&fs::read_to_string(extensions_registry_file(&dir)).unwrap()).unwrap();
+        registry["extensions"]["local.mcpb.other.other"] = json!({ "id": "local.mcpb.other.other",
+            "manifest": { "name": "other", "version": "1.0.0" } });
+        fs::write(extensions_registry_file(&dir), registry.to_string()).unwrap();
+        let settings = dir.join("Claude Extensions Settings");
+        fs::create_dir_all(&settings).unwrap();
+        fs::write(settings.join("local.mcpb.kiba.kiba.json"), r#"{"isEnabled":true}"#).unwrap();
+        dir
+    }
+
+    #[test]
+    fn removing_the_extension_leaves_the_other_extensions() {
+        let dir = desktop_dir_with_kiba("cd-remove");
+        let (removed, backup) = remove_kiba_extension(&dir).unwrap();
+        assert!(removed);
+        assert!(backup.is_some());
+        assert_eq!(installed_extension_version(&dir), None);
+        assert!(!dir.join("Claude Extensions").join("local.mcpb.kiba.kiba").exists());
+        assert!(!dir.join("Claude Extensions Settings").join("local.mcpb.kiba.kiba.json").exists());
+        let registry: Value =
+            serde_json::from_str(&fs::read_to_string(extensions_registry_file(&dir)).unwrap()).unwrap();
+        assert!(registry["extensions"].get("local.mcpb.other.other").is_some());
+        // Sin Kiba, no hay nada que quitar.
+        assert!(!remove_kiba_extension(&dir).unwrap().0);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn removing_the_extension_with_the_store_registry() {
+        let dir = temp_dir("cd-remove-store");
+        write_registry(&dir, EXTENSION_NAME, "0.1.9");
+        assert!(remove_kiba_extension(&dir).unwrap().0);
+        assert_eq!(installed_extension_version(&dir), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn uninstall_waits_while_claude_desktop_is_open() {
+        let dir = desktop_dir_with_kiba("cd-open");
+        let r = uninstall_claude_desktop_in("claude-desktop", &[dir.clone()], true);
+        assert!(r.ok && r.needs_user);
+        assert_eq!(r.code, "desktop_close_first");
+        assert!(installed_extension_version(&dir).is_some(), "con Claude abierto no se toca el registro");
+
+        let r = uninstall_claude_desktop_in("claude-desktop", &[dir.clone()], false);
+        assert!(r.ok && !r.needs_user);
+        assert_eq!(r.code, "removed");
+        assert_eq!(installed_extension_version(&dir), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn claude_desktop_is_told_apart_from_claude_code() {
+        for desktop in [
+            r"C:\Program Files\WindowsApps\Claude_18.0.0.0_x64__abc123\app\claude.exe",
+            r"C:\Users\ana\AppData\Local\AnthropicClaude\app-0.14.10\claude.exe",
+            "/Applications/Claude.app/Contents/MacOS/Claude",
+            "/Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper",
+            "/usr/lib/claude-desktop/claude-desktop",
+        ] {
+            assert!(is_claude_desktop_exe(desktop), "{desktop}");
+        }
+        for other in [
+            r"C:\Users\ana\.local\bin\claude.exe",
+            "/Users/ana/.local/bin/claude",
+            "/usr/local/bin/claude",
+            "/Applications/Cursor.app/Contents/MacOS/Cursor",
+        ] {
+            assert!(!is_claude_desktop_exe(other), "{other}");
+        }
+    }
+
+    /// Para probar a mano en un equipo: `KIBA_PRINT_RUNNING=1 cargo test -- --nocapture running`.
+    #[test]
+    fn running_detection_does_not_panic() {
+        let running = claude_desktop_running();
+        if std::env::var("KIBA_PRINT_RUNNING").is_ok() {
+            println!("Claude Desktop abierto: {running}");
+        }
     }
 }
