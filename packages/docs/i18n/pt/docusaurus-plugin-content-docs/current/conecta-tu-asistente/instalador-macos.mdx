@@ -98,7 +98,7 @@ O instalador não instala programas adicionais. Faz uma cópia de segurança (`*
 Abra o instalador, mude para **Desinstalar**, marque os assistentes e clique em **Remover**.
 
 - No Claude Code e no Cursor, apaga o bloco `mcpServers.kiba`.
-- No Claude Desktop, o instalador indica remover a extensão em **Settings → Extensions → Kiba → Uninstall**.
+- No Claude Desktop, remove a extensão. Se o Claude Desktop estiver aberto, pede que você o feche por completo (**Claude → Sair do Claude**) e clique em **Remover de novo**.
 - Se nenhum assistente usar mais o conector local, apaga também o login salvo em `~/.config/kiba/token.json`.
 
 O Claude Code e o Cursor guardam o próprio login. Para revogá-lo, entre em [app.kiba.tools](https://app.kiba.tools), em **Credenciais**.
@@ -109,7 +109,7 @@ O Claude Code e o Cursor guardam o próprio login. Para revogá-lo, entre em [ap
 |---|---|
 | **O macOS diz que não pode abrir o Kiba Installer** | Permita uma vez em **Ajustes do Sistema → Privacidade e Segurança → Abrir Mesmo Assim** (veja o passo 1). |
 | **Meu assistente aparece como «Não instalado»** | O instalador procura o Claude Desktop em `/Applications` ou `~/Applications`, o Cursor em `~/.cursor` e o Claude Code em `~/.claude.json` ou `~/.claude`. Abra o assistente pelo menos uma vez e abra o instalador de novo, ou use a [configuração manual](/conecta-tu-asistente/ides-y-clientes-locales#opción-b--configuración-manual). |
-| **O Claude Desktop não abriu a janela da extensão** | Baixe o `kiba.mcpb` do [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest) e abra-o com um clique duplo, ou adicione-o em **Settings → Extensions**. |
+| **O Claude Desktop não abriu a janela da extensão** | Baixe o `kiba.mcpb` do [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest) e abra-o com um clique duplo. |
 | **As ferramentas da Kiba não aparecem** | Feche o assistente por completo (⌘Q) e abra-o de novo. No Claude Code e no Cursor, confira se você entrou (passo 4). |
 | **«Saldo insuficiente»** | Recarregue em [app.kiba.tools](https://app.kiba.tools), em **Faturamento**. |
 | **O navegador não abre ao usar** | Veja [Solução de problemas de conexão](/recursos/faq#conexión). |

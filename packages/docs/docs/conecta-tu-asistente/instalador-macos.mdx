@@ -98,7 +98,7 @@ El instalador no instala programas adicionales. Hace una copia de respaldo (`*.j
 Abre el instalador, cambia a **Desinstalar**, marca los asistentes y pulsa **Quitar**.
 
 - En Claude Code y Cursor, borra el bloque `mcpServers.kiba`.
-- En Claude Desktop, el instalador te indica quitar la extensión en **Settings → Extensions → Kiba → Uninstall**.
+- En Claude Desktop, quita la extensión. Si Claude Desktop está abierto, te pide cerrarlo del todo (**Claude → Salir de Claude**) y pulsar **Quitar otra vez**.
 - Si ya no queda ningún asistente que use el conector local, borra también el inicio de sesión guardado en `~/.config/kiba/token.json`.
 
 Claude Code y Cursor guardan su propio inicio de sesión. Para revocarlo, entra a [app.kiba.tools](https://app.kiba.tools), en **Credenciales**.
@@ -109,7 +109,7 @@ Claude Code y Cursor guardan su propio inicio de sesión. Para revocarlo, entra 
 |---|---|
 | **macOS dice que no puede abrir Kiba Installer** | Permítelo una vez en **Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente** (ver el paso 1). |
 | **Mi asistente sale «No instalado»** | El instalador busca Claude Desktop en `/Applications` o `~/Applications`, Cursor en `~/.cursor` y Claude Code en `~/.claude.json` o `~/.claude`. Abre el asistente al menos una vez y vuelve a abrir el instalador, o usa la [configuración manual](/conecta-tu-asistente/ides-y-clientes-locales#opción-b--configuración-manual). |
-| **Claude Desktop no abrió la ventana de la extensión** | Descarga `kiba.mcpb` de [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest) y ábrelo con doble clic, o agrégalo en **Settings → Extensions**. |
+| **Claude Desktop no abrió la ventana de la extensión** | Descarga `kiba.mcpb` de [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest) y ábrelo con doble clic. |
 | **Las herramientas de Kiba no aparecen** | Cierra el asistente por completo (⌘Q) y vuelve a abrirlo. En Claude Code y Cursor, revisa que hayas iniciado sesión (paso 4). |
 | **«Saldo insuficiente»** | Recarga en [app.kiba.tools](https://app.kiba.tools), en **Facturación**. |
 | **El navegador no se abre al usarlo** | Ver [Solución de problemas de conexión](/recursos/faq#conexión). |
