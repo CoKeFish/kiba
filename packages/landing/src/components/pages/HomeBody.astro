@@ -1,4 +1,5 @@
 ---
+import { installerUrl } from "../../installers";
 import Hero from "../Hero.astro";
 import HowItWorks from "../HowItWorks.astro";
 import AgentsCatalog from "../AgentsCatalog.tsx";
@@ -12,8 +13,9 @@ const t = useTranslations(lang);
 
 const BACKEND_URL = import.meta.env.PUBLIC_BACKEND_URL || "https://data.kiba.tools";
 const DASHBOARD_URL = import.meta.env.PUBLIC_DASHBOARD_URL || "https://app.kiba.tools";
-// Instalador de un clic (Windows) — kiba MCP en Claude Desktop / Cursor / Claude Code.
-const INSTALLER_URL = "https://github.com/CoKeFish/kiba/releases/latest/download/Kiba-Installer-x64-setup.exe";
+// Instalador de un clic: Windows por defecto; el script del final de Base.astro
+// cambia los enlaces con data-installer-auto al instalador del sistema del visitante.
+const INSTALLER_URL = installerUrl("windows");
 
 const featurePills = [
   t("pills.1"),
@@ -124,6 +126,7 @@ const catalogStrings = {
       >{t("cta.start")}</a>
       <a
         href={INSTALLER_URL}
+        data-installer-auto
         title={t("cta.download_title")}
         data-kb-event="franja final: descargar instalador"
         style="
