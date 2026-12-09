@@ -1,4 +1,5 @@
 ---
+import { installerUrl } from "../installers";
 import "../styles/global.css";
 import "../styles/animations.css";
 import { languages } from "../i18n/ui";
@@ -25,8 +26,9 @@ const {
 } = Astro.props;
 
 const DASHBOARD_URL = import.meta.env.PUBLIC_DASHBOARD_URL || "https://app.kiba.tools";
-// Instalador de un clic (Windows) — kiba MCP en Claude Desktop / Cursor / Claude Code.
-const INSTALLER_URL = "https://github.com/CoKeFish/kiba/releases/latest/download/Kiba-Installer-x64-setup.exe";
+// Instalador de un clic: Windows por defecto; el script del final de Base.astro
+// cambia los enlaces con data-installer-auto al instalador del sistema del visitante.
+const INSTALLER_URL = installerUrl("windows");
 
 // Home localizada (para las anclas del nav) y ruta canónica actual (sin prefijo).
 const home = localizePath("/", lang);
@@ -159,7 +161,7 @@ const umamiWebsiteId = import.meta.env.PUBLIC_UMAMI_WEBSITE_ID;
           ))}
         </div>
         <a href={`${DASHBOARD_URL}/login`} data-kb-event="cabecera: iniciar sesión" class="btn-ghost site-cta--secondary">{t("cta.signin")}</a>
-        <a href={INSTALLER_URL} title={t("cta.download_title")} data-kb-event="cabecera: descargar instalador" class="btn-ghost site-cta--secondary">
+        <a href={INSTALLER_URL} data-installer-auto title={t("cta.download_title")} data-kb-event="cabecera: descargar instalador" class="btn-ghost site-cta--secondary">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
           {t("cta.download")}
         </a>
@@ -205,7 +207,7 @@ const umamiWebsiteId = import.meta.env.PUBLIC_UMAMI_WEBSITE_ID;
       </div>
       <div class="site-menu__ctas">
         <a href={`${DASHBOARD_URL}/login`} data-kb-event="cabecera: iniciar sesión" class="btn-ghost">{t("cta.signin")}</a>
-        <a href={INSTALLER_URL} title={t("cta.download_title")} data-kb-event="cabecera: descargar instalador" class="btn-ghost">
+        <a href={INSTALLER_URL} data-installer-auto title={t("cta.download_title")} data-kb-event="cabecera: descargar instalador" class="btn-ghost">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
           {t("cta.download")}
         </a>
@@ -499,6 +501,21 @@ const umamiWebsiteId = import.meta.env.PUBLIC_UMAMI_WEBSITE_ID;
           });
         }, { threshold: 0.1, rootMargin: "0px 0px -40px 0px" });
         els.forEach((el) => io.observe(el));
+      })();
+    </script>
+    <script is:inline>
+      // Botones «Descargar»: el instalador del sistema del visitante (Windows por defecto).
+      (function () {
+        var ua = navigator.userAgent;
+        var file = /Mac/i.test(ua) && !/iPhone|iPad/i.test(ua)
+          ? "Kiba-Installer-universal.dmg"
+          : /Linux|X11/i.test(ua) && !/Android/i.test(ua)
+            ? "Kiba-Installer-x86_64.AppImage"
+            : null;
+        if (!file) return;
+        document.querySelectorAll("a[data-installer-auto]").forEach(function (a) {
+          a.href = a.href.replace(/[^/]+$/, file);
+        });
       })();
     </script>
   </body>

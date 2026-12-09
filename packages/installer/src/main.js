@@ -173,7 +173,8 @@ function renderSummary(isInstall, results) {
   const notes = [];
   if (failed > 0) notes.push(t(succeeded === 0 ? "note.allfailed" : "note.somefailed"));
   if (pending > 0) notes.push(t("note.pending"));
-  if (succeeded > 0) notes.push(t(isInstall ? "note.install" : "note.uninstall"));
+  // Al quitar, «Kiba se quitó» solo cuando no falta ningún paso.
+  if (succeeded > 0 && (isInstall || pending === 0)) notes.push(t(isInstall ? "note.install" : "note.uninstall"));
 
   const icon = $("done-icon");
   icon.textContent = { ok: "✓", pending: "→", partial: "!", fail: "✗" }[state];
@@ -182,6 +183,9 @@ function renderSummary(isInstall, results) {
   $("done-note").textContent = notes.join(" ");
   // "Open dashboard" solo si algo quedó instalado.
   $("btn-dashboard").style.display = isInstall && succeeded > 0 ? "" : "none";
+  // "Quitar otra vez" cuando hay que cerrar Claude Desktop para terminar de quitar Kiba.
+  const mustRetry = !isInstall && results.some((r) => r.code === "desktop_close_first");
+  $("btn-retry").style.display = mustRetry ? "" : "none";
 }
 
 // Frase de un resultado: primero la propia del cliente (p. ej. cómo iniciar sesión
@@ -243,6 +247,7 @@ document.addEventListener("DOMContentLoaded", () => {
   $("mode-install").addEventListener("click", () => setMode("install"));
   $("mode-uninstall").addEventListener("click", () => setMode("uninstall"));
   $("btn-dashboard").addEventListener("click", () => openUrl(DASHBOARD_URL));
-  $("btn-close").addEventListener("click", () => window.close());
+  $("btn-retry").addEventListener("click", runAction);
+  $("btn-close").addEventListener("click", () => invoke("quit"));
   init();
 });

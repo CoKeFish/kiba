@@ -1,13 +1,12 @@
 ---
 import { getLangFromUrl, useTranslations, localizePath } from "../../i18n/utils";
+import { INSTALLER_OS, INSTALLERS, installerUrl, installerGuideUrl } from "../../installers";
 
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
 
 const DASHBOARD_URL = import.meta.env.PUBLIC_DASHBOARD_URL || "https://app.kiba.tools";
 const GATEWAY_URL = import.meta.env.PUBLIC_GATEWAY_URL || "https://api.kiba.tools";
-// Instalador de un clic (Windows) — kiba MCP en Claude Desktop / Cursor / Claude Code.
-const INSTALLER_URL = "https://github.com/CoKeFish/kiba/releases/latest/download/Kiba-Installer-x64-setup.exe";
 const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
 ---
 
@@ -44,11 +43,20 @@ const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
       <p>
         {t("guide.c1.body.pre")}<strong>{t("guide.c1.body.strong")}</strong>{t("guide.c1.body.post")}
       </p>
-      <a class="guide-btn" href={INSTALLER_URL} title={t("guide.c1.btn_title")} data-kb-event="guía: descargar instalador">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
-        {t("guide.c1.btn")}
-      </a>
-      <p class="guide-note">{t("guide.c1.note")}</p>
+      <div class="guide-btns">
+        {INSTALLER_OS.map((os) => (
+          <a class="guide-btn" href={installerUrl(os)} title={`${t("guide.c1.btn_title")} ${INSTALLERS[os].label}`} data-kb-event={`guía: descargar instalador ${os}`}>
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            {INSTALLERS[os].label}
+          </a>
+        ))}
+      </div>
+      <p class="guide-note">
+        {t("guide.c1.note")}{" "}
+        {INSTALLER_OS.map((os, i) => (
+          <>{i > 0 && " · "}<a href={installerGuideUrl(os, lang)}>{INSTALLERS[os].label}</a></>
+        ))}
+      </p>
     </div>
   </article>
 
