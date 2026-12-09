@@ -151,20 +151,19 @@ jobs:
           tag_name: ${{ github.ref_name }}
           name: Kiba Installer ${{ github.ref_name }}
           body: |
-            One-click installer for Kiba. Connects Claude Code and Cursor to
-            Kiba's remote connector and opens the Kiba extension in Claude
-            Desktop. No Node.js required. The Windows installer and the
-            AppImage need no admin rights.
-            Apunta al gateway de producción vivo.
+            Instalador de un clic de Kiba para Claude Desktop, Cursor y Claude Code. No necesita Node.js ni abrir una terminal.
 
-            Descarga:
-            - **Windows:** Kiba-Installer-x64-setup.exe (o el .msi).
-            - **Linux (x86_64):** Kiba-Installer-x86_64.AppImage (cualquier
-              distribución), Kiba-Installer-amd64.deb (Ubuntu, Debian) o
-              Kiba-Installer-x86_64.rpm (Fedora y derivadas).
-            - **macOS (Apple Silicon e Intel):** Kiba-Installer-universal.dmg.
-            **kiba.mcpb**: la extensión de Claude Desktop sola, para instalarla
-            a mano (Ajustes → Extensiones).
+            **¿Cuál descargo?**
+
+            | Tu computador | Descarga | Guía |
+            |---|---|---|
+            | **Mac** (Apple Silicon o Intel) | [Kiba-Installer-universal.dmg](https://github.com/CoKeFish/kiba/releases/download/${{ github.ref_name }}/Kiba-Installer-universal.dmg) | [macOS](https://docs.kiba.tools/conecta-tu-asistente/instalador-macos) |
+            | **Windows** | [Kiba-Installer-x64-setup.exe](https://github.com/CoKeFish/kiba/releases/download/${{ github.ref_name }}/Kiba-Installer-x64-setup.exe) | [Windows](https://docs.kiba.tools/conecta-tu-asistente/instalador-windows) |
+            | **Linux** (cualquier distribución) | [Kiba-Installer-x86_64.AppImage](https://github.com/CoKeFish/kiba/releases/download/${{ github.ref_name }}/Kiba-Installer-x86_64.AppImage) | [Linux](https://docs.kiba.tools/conecta-tu-asistente/instalador-linux) |
+
+            Los demás archivos son para casos particulares: el `.msi` de Windows para instalar con herramientas de empresa, el `.deb` (Ubuntu, Debian) y el `.rpm` (Fedora) de Linux, y `kiba.mcpb`, la extensión de Claude Desktop sola.
+
+            One-click installer for Kiba (Claude Desktop, Cursor and Claude Code). Pick the file for your computer in the table above; the guides are also in [English](https://docs.kiba.tools/en/conecta-tu-asistente/instalador-macos) and [Portuguese](https://docs.kiba.tools/pt/conecta-tu-asistente/instalador-macos).
           files: |
             dist/Kiba-Installer-x64-setup.exe
             dist/Kiba-Installer-x64.msi
