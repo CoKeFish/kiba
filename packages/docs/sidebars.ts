@@ -37,6 +37,7 @@ const sidebars: SidebarsConfig = {
       doc('conceptos/licencias', 'shield'),
       doc('conceptos/arquitectura', 'layers'),
       doc('conceptos/modelo-de-confianza', 'shield'),
+      doc('conceptos/reputacion', 'activity'),
     ]),
     section('Conecta tu asistente', [
       doc('conecta-tu-asistente/index', 'plug'),
