@@ -882,6 +882,58 @@ async function runInit(): Promise<void> {
       PRIMARY KEY (service, wallet, owner)
     )
   `);
+  // Calificaciones hechas directo en Stellar 8004, sin pasar por Kiba (direct.ts, DR-19). Se
+  // encuentran leyendo los eventos del registro de reputación ('event': con su transacción y la
+  // fecha de su ledger) o, si esos eventos ya no están en el RPC, en el repaso ('sweep': sin
+  // transacción, con la fecha en que Kiba las vio). Solo se guardan las que vienen en el formato
+  // de Kiba; si cuentan o no para el puntaje lo decide la fórmula.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS direct_ratings (
+      agent_id BIGINT NOT NULL,
+      wallet TEXT NOT NULL,
+      feedback_index BIGINT NOT NULL,
+      service TEXT NOT NULL,
+      -- 1 = sirvió (valor 100 en 8004), 0 = no sirvió (valor 0).
+      thumb SMALLINT NOT NULL,
+      -- 'event' | 'sweep'
+      source TEXT NOT NULL,
+      tx_hash TEXT,
+      landed_at BIGINT NOT NULL,
+      seen_at BIGINT NOT NULL,
+      revoked_at BIGINT,
+      chain_checked_at BIGINT,
+      PRIMARY KEY (agent_id, wallet, feedback_index)
+    )
+  `);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_direct_ratings_tx ON direct_ratings(tx_hash) WHERE tx_hash IS NOT NULL`);
+  // Hasta dónde se leyeron los eventos de un contrato: se sigue desde ahí en la pasada siguiente.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS reputation_cursors (
+      name TEXT PRIMARY KEY,
+      cursor TEXT,
+      ledger BIGINT NOT NULL DEFAULT 0,
+      -- Cuándo se notó por última vez que faltaban eventos (el RPC ya no los tenía).
+      gap_at BIGINT,
+      updated_at BIGINT NOT NULL
+    )
+  `);
+  // El repaso de cada identidad: por qué cliente va y cuándo terminó la última vuelta.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS direct_sweeps (
+      agent_id BIGINT PRIMARY KEY,
+      next_start INTEGER NOT NULL DEFAULT 0,
+      swept_at BIGINT
+    )
+  `);
+  // Hasta qué número de calificación de cada wallet sobre cada identidad ya revisó el repaso.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS direct_seen (
+      agent_id BIGINT NOT NULL,
+      wallet TEXT NOT NULL,
+      last_index BIGINT NOT NULL,
+      PRIMARY KEY (agent_id, wallet)
+    )
+  `);
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_usage_batches_service ON usage_batches(service, status)`);
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_usage_refunds_service ON usage_refunds(service, status)`);
 

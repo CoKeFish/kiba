@@ -91,6 +91,7 @@ import {
   runRatingsJob,
 } from './ratings';
 import { runScoreJob, scoreEnabled } from './profile';
+import { directEnabled, runDirectJob } from './direct';
 import { ATTEST_TAG2, attestEnabled, attestationDocument, runAttestJob } from './attest';
 import { catalog, isSearchMode, probeNow, runEntryProbes, withListing } from './catalog';
 import { probeMode } from './listing';
@@ -2094,6 +2095,12 @@ if (usageEnabled()) {
           }
         })
         .catch((err) => console.error('[atestación] job falló:', (err as Error).message));
+      // Lo que otros escribieron directo en 8004 (calificaciones y revocaciones): solo lecturas.
+      await runDirectJob()
+        .then((r) => {
+          if (r.added || r.revoked || r.gap) console.log(`[directas] ${r.added} calificaciones nuevas hechas directo en 8004 y ${r.revoked} revocadas`);
+        })
+        .catch((err) => console.error('[directas] job falló:', (err as Error).message));
       // El puntaje va al final: se calcula con lo que los trabajos anteriores ya dejaron en la cadena.
       await runScoreJob().catch((err) => console.error('[puntaje] job falló:', (err as Error).message));
     })().finally(() => {
@@ -2115,6 +2122,11 @@ if (usageEnabled()) {
     attestEnabled()
       ? `[atestación] activa: al cerrar cada semana se publica la fiabilidad en 8004 con la etiqueta ${ATTEST_TAG2}`
       : '[atestación] inactiva: falta KIBA_8004_IDENTITY_ID o KIBA_8004_REPUTATION_ID, o KIBA_ATTEST=off',
+  );
+  console.log(
+    directEnabled()
+      ? '[directas] activas: se leen los eventos de 8004 para ver calificaciones y revocaciones hechas sin pasar por Kiba'
+      : '[directas] inactivas: faltan KIBA_8004_REPUTATION_ID y KIBA_8004_IDENTITY_ID, o KIBA_DIRECT=off',
   );
   console.log(scoreEnabled() ? '[puntaje] activo: fórmula v1, se recalcula en cada pasada' : '[puntaje] inactivo: falta KIBA_8004_IDENTITY_ID');
 }
