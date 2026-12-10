@@ -882,6 +882,8 @@ async function runInit(): Promise<void> {
       PRIMARY KEY (service, wallet, owner)
     )
   `);
+  // Los datos con los que se calculó cada puntaje, tal como se publican (report.ts, DR-19).
+  await pool.query(`ALTER TABLE service_scores ADD COLUMN IF NOT EXISTS inputs TEXT`);
   // Calificaciones hechas directo en Stellar 8004, sin pasar por Kiba (direct.ts, DR-19). Se
   // encuentran leyendo los eventos del registro de reputación ('event': con su transacción y la
   // fecha de su ledger) o, si esos eventos ya no están en el RPC, en el repaso ('sweep': sin

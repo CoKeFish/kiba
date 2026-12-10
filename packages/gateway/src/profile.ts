@@ -164,6 +164,10 @@ export interface ServiceInputs {
   p95Ms: number | null;
   /** La última atestación de fiabilidad en 8004 sobre esta identidad, de una semana ya cerrada. */
   attested: StoredAttestation | null;
+  /** La calificación vigente de cada wallet, con su número en 8004 y su transacción (para quien quiera comprobarla). */
+  ratings: CurrentRating[];
+  /** Las wallets que no cuentan para este servicio (DR-10), hayan pagado o no. */
+  excluded: string[];
 }
 
 /** Junta todo lo que la fórmula necesita de un servicio para la semana de `now`. */
@@ -288,6 +292,8 @@ export async function collectInputs(service: string, identity: CurrentIdentity, 
       .sort(byId),
     p95Ms: p95?.p95 == null ? null : Math.round(Number(p95.p95)),
     attested: await latestAttestation(identity.agentId, week),
+    ratings,
+    excluded: [...excluded].sort(),
   };
 }
 
@@ -340,6 +346,23 @@ export function isLowQuality(inputs: Pick<ServiceInputs, 'week' | 'since' | 'pay
   );
 }
 
+/**
+ * Los datos con los que se calculó un puntaje, tal como se publican (report.ts, DR-19): lo que
+ * cualquiera puede comprobar en la cadena. No lleva lo que el gateway midió por cuenta de Kiba
+ * (las llamadas vistas): eso entra al puntaje solo a través de la atestación.
+ */
+export interface PublicInputs {
+  since: number;
+  payers: Payer[];
+  ratings: CurrentRating[];
+  excluded: string[];
+  attested: StoredAttestation | null;
+}
+
+export function publicInputs(inputs: ServiceInputs): PublicInputs {
+  return { since: inputs.since, payers: inputs.payers, ratings: inputs.ratings, excluded: inputs.excluded, attested: inputs.attested };
+}
+
 /** El puntaje de un servicio del que todavía no se sabe nada. Sirve para ordenar a los que no tienen puntaje. */
 export const BASE_SCORE = computeScore({ week: 0, since: 0, payers: [], callers: [] }).score;
 
@@ -375,15 +398,28 @@ export async function computeService(service: string, now: number = nowS()): Pro
     .get(service, FORMULA_VERSION, inputs.week)) as { inputs_hash: string } | undefined;
   await db
     .prepare(
-      `INSERT INTO service_scores (service, version, week, agent_id, owner, state, score, profile, inputs_hash, computed_at, changed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO service_scores (service, version, week, agent_id, owner, state, score, profile, inputs_hash, computed_at, changed_at, inputs)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (service, version, week) DO UPDATE SET
          agent_id = EXCLUDED.agent_id, owner = EXCLUDED.owner, state = EXCLUDED.state, score = EXCLUDED.score, profile = EXCLUDED.profile,
-         computed_at = EXCLUDED.computed_at,
+         computed_at = EXCLUDED.computed_at, inputs = EXCLUDED.inputs,
          changed_at = CASE WHEN service_scores.inputs_hash = EXCLUDED.inputs_hash THEN service_scores.changed_at ELSE EXCLUDED.changed_at END,
          inputs_hash = EXCLUDED.inputs_hash`,
     )
-    .run(service, FORMULA_VERSION, inputs.week, identity.agentId, identity.owner, result.state, result.score, JSON.stringify(profile), hash, stamp, stamp);
+    .run(
+      service,
+      FORMULA_VERSION,
+      inputs.week,
+      identity.agentId,
+      identity.owner,
+      result.state,
+      result.score,
+      JSON.stringify(profile),
+      hash,
+      stamp,
+      stamp,
+      JSON.stringify(publicInputs(inputs)),
+    );
   return { result, inputs, changed: before?.inputs_hash !== hash };
 }
 
