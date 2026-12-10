@@ -1,0 +1,50 @@
+name: Contratos
+
+# Tests de los contratos de Soroban. Corre solo cuando cambia un contrato (o este archivo):
+# no es parte del despliegue del stack, los contratos se despliegan a mano.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/contracts-*/**'
+      - '.github/workflows/contracts.yml'
+  pull_request:
+    paths:
+      - 'packages/contracts-*/**'
+      - '.github/workflows/contracts.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # contracts-soroban (registro) queda fuera: no versiona su Cargo.lock y hoy no compila con
+        # dependencias resueltas de cero (soroban-env-host 22 contra rand_core nuevo).
+        contract: [contracts-usage, contracts-payments]
+    defaults:
+      run:
+        working-directory: packages/${{ matrix.contract }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Rust estable con el target de Soroban
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustup target add wasm32v1-none
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            packages/${{ matrix.contract }}/target
+          key: cargo-${{ matrix.contract }}-${{ hashFiles(format('packages/{0}/Cargo.toml', matrix.contract), format('packages/{0}/Cargo.lock', matrix.contract)) }}
+      - name: cargo test
+        run: cargo test
+      # El wasm tiene que compilar para la red, no solo pasar los tests en el host.
+      - name: Compilar a wasm
+        run: cargo build --release --target wasm32v1-none

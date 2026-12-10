@@ -504,6 +504,27 @@
       "cancel": "Cancelar",
       "save": "Guardar",
       "saving": "Guardando…"
+    },
+    "listing": {
+      "listed": "En el catálogo.",
+      "pending": "Kiba está probando tu servicio. Aparece en el catálogo cuando pase la prueba de entrada (tarda alrededor de un minuto).",
+      "not_listed": "Fuera del catálogo:",
+      "failed_but_listed": "No pasó la prueba de entrada:",
+      "reason": {
+        "unreachable": "tu dirección no respondió.",
+        "manifest_mismatch": "tu dirección responde como otro servicio o con otra wallet.",
+        "no_platform_key": "a tu servicio le falta la clave pública de Kiba (KIBA_PLATFORM_PUBLIC_KEY).",
+        "wrong_platform_key": "la clave pública de Kiba que tiene tu servicio no es la correcta.",
+        "unexpected": "tu dirección no respondió como un servicio de Kiba."
+      },
+      "retry_at": "Se vuelve a probar solo a las {{time}}.",
+      "probe_now": "Probar ahora",
+      "probing": "Probando…",
+      "badge_title": "Para el badge «Publicador verificado»:",
+      "check_probe": "prueba de entrada",
+      "check_identity": "identidad en Stellar 8004",
+      "check_wallet": "wallet vinculada",
+      "check_kiba": "verificación de Kiba"
     }
   },
   "publisher_gate": {
@@ -1027,5 +1048,78 @@
   },
   "wallet_sign": {
     "other_wallet": "Conectaste otra wallet. Este servicio se firma con {{address}}."
+  },
+  "ratings": {
+    "title": "¿Te sirvió este servicio?",
+    "hint": "Tu calificación queda pública en Stellar, firmada con tu wallet. No te cuesta nada: Kiba paga la comisión de la red.",
+    "up": "Sí, me sirvió",
+    "down": "No me sirvió",
+    "why_up": "¿Qué fue lo mejor?",
+    "why_down": "¿Qué falló?",
+    "reason": {
+      "accurate": "Respondió bien lo que pedí",
+      "fast": "Fue rápido",
+      "good_value": "Vale lo que cuesta",
+      "wrong": "La respuesta estaba mal",
+      "incomplete": "La respuesta quedó incompleta",
+      "slow": "Tardó demasiado",
+      "not_as_described": "No hace lo que dice su descripción",
+      "overpriced": "Cuesta más de lo que vale"
+    },
+    "submit": "Calificar",
+    "saving": "Guardando…",
+    "signing": "Esperando tu firma…",
+    "sign": "Firmar",
+    "change": "Cambiar",
+    "cancel": "Cancelar",
+    "unsigned": "Sin firmar",
+    "confirming": "Enviada. Se está confirmando en la red…",
+    "rated": "Calificado",
+    "see_tx": "Ver en Stellar",
+    "again_at": "Podrás calificarlo de nuevo el {{date}}.",
+    "last": "Tu última calificación:",
+    "no_wallet": "Para calificar necesitas tu wallet: la calificación la firmas tú.",
+    "no_wallet_cta": "Activar mi wallet",
+    "not_counted": "Quedará publicada, pero todavía no suma al puntaje del servicio: empezará a contar cuando lo uses de nuevo con tu wallet ya vinculada.",
+    "error": {
+      "disabled": "Las calificaciones no están activas en este momento.",
+      "external": "Los servicios externos todavía no se pueden calificar.",
+      "not_published": "Ese servicio ya no está publicado.",
+      "no_identity": "Ese servicio todavía no tiene lista su identidad de reputación. Intenta en unos minutos.",
+      "own_service": "No puedes calificar un servicio que publicaste tú.",
+      "not_paid": "Solo puedes calificar un servicio que hayas pagado al menos una vez.",
+      "no_wallet": "Para calificar necesitas tu wallet: la calificación la firmas tú.",
+      "too_soon": "Ya calificaste este servicio. Podrás hacerlo de nuevo el {{date}}.",
+      "daily_limit": "Llegaste al máximo de calificaciones por día. Podrás calificar de nuevo el {{date}}.",
+      "not_found": "Esta calificación no existe o es de otra cuenta.",
+      "expired": "Esta calificación venció sin firmarse. Vuelve a calificar el servicio.",
+      "in_flight": "Tu firma anterior todavía se está enviando. Espera un momento y vuelve a intentarlo.",
+      "fee_too_high": "La red está pidiendo una comisión más alta de lo normal. Intenta de nuevo más tarde.",
+      "submit_failed": "No se pudo enviar tu firma. Inténtalo de nuevo: se prepara una transacción nueva. (Detalle: {{detail}})"
+    },
+    "page": {
+      "title": "Firma tu calificación",
+      "sign": "Firmar calificación",
+      "expires": "Tienes hasta el {{date}} para firmarla.",
+      "done": "Tu calificación ya está publicada. Si venías de tu asistente, puedes volver a él.",
+      "expired": "Esta calificación venció sin firmarse. Si quieres, vuelve a calificar el servicio.",
+      "not_found": "Esta calificación no existe o es de otra cuenta.",
+      "last_error": "El último intento falló: {{error}}",
+      "status": {
+        "needs_signature": "Sin firmar",
+        "confirmed": "Publicada",
+        "expired": "Vencida"
+      }
+    }
+  },
+  "trust": {
+    "score": "Confianza {{percent}}%",
+    "score_hint": "Probabilidad, calculada con cautela, de que una llamada pagada a este servicio salga bien.",
+    "new": "Nuevo",
+    "new_hint": "Todavía tiene muy pocas llamadas pagadas para juzgarlo.",
+    "low": "Muchas fallas",
+    "low_hint": "Más de la mitad de sus llamadas recientes fallaron o se reembolsaron.",
+    "verified": "Publicador verificado",
+    "verified_hint": "Kiba verificó a quien publica este servicio."
   }
 }

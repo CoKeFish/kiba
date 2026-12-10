@@ -74,20 +74,22 @@ async function callHandler(method: string, params: unknown): Promise<unknown> {
 
 // ─── tools/list ────────────────────────────────────────────────
 
-test('tools/list devuelve los 8 tools del marketplace', async () => {
+test('tools/list devuelve los 10 tools del marketplace', async () => {
   const result = (await callHandler('tools/list', {})) as {
     tools: Array<{ name: string; description: string; inputSchema: unknown }>;
   };
-  assert.equal(result.tools.length, 8);
+  assert.equal(result.tools.length, 10);
   const names = result.tools.map((t) => t.name).sort();
   assert.deepEqual(names, [
     'call_agent',
     'call_url',
     'get_balance',
+    'get_rating',
     'get_result',
     'get_transactions',
     'list_agents',
     'list_results',
+    'rate_service',
     'search_media',
   ]);
 });
@@ -325,4 +327,85 @@ test('list_agents declara `query` como propiedad opcional en su inputSchema', as
     !list.inputSchema.required || !list.inputSchema.required.includes('query'),
     'query no debe ser required',
   );
+});
+
+// ─── tools/call: rate_service y get_rating ─────────────────────
+
+test('rate_service declara service, thumb y reason como obligatorios, con sus valores permitidos', async () => {
+  const result = (await callHandler('tools/list', {})) as {
+    tools: Array<{ name: string; inputSchema: { required?: string[]; properties: Record<string, { enum?: string[] }> } }>;
+  };
+  const rate = result.tools.find((t) => t.name === 'rate_service')!;
+  assert.deepEqual(rate.inputSchema.required, ['service', 'thumb', 'reason']);
+  assert.deepEqual(rate.inputSchema.properties.thumb.enum, ['up', 'down']);
+  assert.equal(rate.inputSchema.properties.reason.enum?.length, 8);
+});
+
+test('rate_service envía POST /v1/ratings y devuelve el enlace para firmar', async () => {
+  postQueue.push(async () => ({
+    data: { ratingId: 'rat_0123456789abcdef01234567', status: 'needs_signature', signUrl: 'https://kiba.tools/app/rate/rat_0123456789abcdef01234567' },
+  }));
+  const result = (await callHandler('tools/call', {
+    name: 'rate_service',
+    arguments: { service: 'translator', thumb: 'up', reason: 'accurate' },
+  })) as { content: Array<{ type: string; text: string }>; isError?: boolean };
+
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/v1\/ratings$/);
+  assert.deepEqual(calls[0].body, { service: 'translator', thumb: 'up', reason: 'accurate', source: 'connector' });
+  assert.equal(calls[0].opts?.headers?.Authorization, 'Bearer tok_test_dummy');
+  assert.notEqual(result.isError, true);
+  const parsed = JSON.parse(result.content[0].text) as { status: string; signUrl: string };
+  assert.equal(parsed.status, 'needs_signature');
+  assert.match(parsed.signUrl, /\/app\/rate\/rat_/);
+});
+
+test('rate_service sin service, thumb o reason: isError y no llama al gateway', async () => {
+  for (const args of [{ thumb: 'up', reason: 'fast' }, { service: 'translator', reason: 'fast' }, { service: 'translator', thumb: 'up' }, {}]) {
+    const result = (await callHandler('tools/call', { name: 'rate_service', arguments: args })) as {
+      content: Array<{ text: string }>;
+      isError?: boolean;
+    };
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /required/);
+  }
+  assert.equal(calls.length, 0);
+});
+
+test('rate_service: el motivo por el que el gateway no deja calificar llega tal cual al asistente', async () => {
+  postQueue.push(async () => {
+    throw Object.assign(new Error('Request failed with status code 400'), {
+      isAxiosError: true,
+      response: { status: 400, data: { error: 'solo puedes calificar un servicio que hayas pagado al menos una vez', code: 'not_paid' } },
+    });
+  });
+  const result = (await callHandler('tools/call', {
+    name: 'rate_service',
+    arguments: { service: 'translator', thumb: 'down', reason: 'wrong' },
+  })) as { content: Array<{ text: string }>; isError?: boolean };
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /solo puedes calificar un servicio que hayas pagado/);
+});
+
+test('get_rating llama GET /v1/ratings/:id con el id URL-encoded', async () => {
+  getQueue.push(async () => ({ data: { ratingId: 'rat_0123456789abcdef01234567', status: 'confirmed', txHash: 'abc' } }));
+  const result = (await callHandler('tools/call', {
+    name: 'get_rating',
+    arguments: { ratingId: 'rat_0123456789abcdef01234567' },
+  })) as { content: Array<{ text: string }> };
+  assert.match(calls[0].url, /\/v1\/ratings\/rat_0123456789abcdef01234567$/);
+  assert.equal((JSON.parse(result.content[0].text) as { status: string }).status, 'confirmed');
+
+  getQueue.push(async () => ({ data: {} }));
+  await callHandler('tools/call', { name: 'get_rating', arguments: { ratingId: '../admin?x=1' } });
+  assert.match(calls[1].url, /\/v1\/ratings\/\.\.%2Fadmin%3Fx%3D1$/);
+});
+
+test('get_rating sin ratingId: isError true', async () => {
+  const result = (await callHandler('tools/call', { name: 'get_rating', arguments: {} })) as {
+    content: Array<{ text: string }>;
+    isError?: boolean;
+  };
+  assert.equal(result.isError, true);
+  assert.match(result.content[0].text, /ratingId required/);
 });

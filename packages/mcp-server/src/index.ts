@@ -198,7 +198,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       {
         name: 'list_agents',
         description:
-          'Descubre servicios del marketplace Kiba. Si pasas `query` (palabra clave o lenguaje natural en cualquier idioma), corre búsqueda híbrida (FTS5 keyword + semántica) y devuelve los servicios más relevantes ordenados por score. Sin `query` devuelve el catálogo entero. Cada servicio trae service, endpoint, descripción, pricePerCall y stats.',
+          'Descubre servicios del marketplace Kiba. Si pasas `query` (palabra clave o lenguaje natural en cualquier idioma), corre búsqueda híbrida (FTS5 keyword + semántica) y devuelve los servicios que corresponden a lo buscado. Sin `query` devuelve el catálogo. La lista ya viene ordenada por relevancia y reputación: primero los servicios con historia, después los nuevos y al final los que terminaron mal para sus clientes; y solo trae servicios cuya dirección pasó la prueba de entrada de Kiba (responde y acepta las llamadas de Kiba). Cada servicio trae service, endpoint, descripción, pricePerCall y stats. Cada servicio de Kiba trae además `reputation`, su perfil de confianza: `score` (de 0 a 1) es la probabilidad, calculada con cautela, de que una llamada pagada salga bien, y es el producto de tres partes que vienen separadas: `reliability` (responde bien), `usefulness` (quienes pagaron lo calificaron útil) y `noClaim` (no termina en reembolso). `reliability.floor` es el valor que Kiba publicó en Stellar 8004 al cerrar la última semana (`reliability.attested: true`, con su transacción en `reliability.attestation`); `reliability.measured` es lo que Kiba lleva medido hasta hoy, que entra al puntaje en el siguiente cierre. `state: "new"` significa que todavía tiene muy pocas llamadas pagadas para juzgarlo; `"unrated"`, que aún no tiene puntaje. `reputation.lowQuality: true` avisa que más de la mitad de sus llamadas recientes fallaron o se reembolsaron: evítalo si hay otra opción. `reputation.publisher.verified: true` es el badge «Publicador verificado»: Kiba verificó a quien lo publica. Para elegir entre servicios parecidos, prefiere el de mayor `reputation.score`.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -302,6 +302,36 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
         description: 'Devuelve las últimas transacciones del usuario en el marketplace.',
         inputSchema: { type: 'object', properties: {} },
       },
+      {
+        name: 'rate_service',
+        description:
+          'Califica un servicio que el usuario ya pagó: pulgar arriba ("up") o abajo ("down"), con un motivo. La calificación queda en Stellar 8004 firmada con la wallet del usuario, así que esta herramienta NO la envía: la deja pendiente y devuelve `signUrl`, un enlace que el usuario abre para firmarla (Kiba paga la comisión). Muéstrale el enlace y, cuando diga que firmó, confirma con get_rating(ratingId). Úsala solo cuando el usuario quiera calificar: ofréceselo después de que haya usado un servicio varias veces o cuando comente si el resultado le sirvió, y pregúntale el motivo en vez de suponerlo. Motivos con "up": accurate (respondió bien lo que pidió), fast (fue rápido), good_value (vale lo que cuesta). Con "down": wrong (la respuesta estaba mal), incomplete (quedó incompleta), slow (tardó demasiado), not_as_described (no hace lo que dice su descripción), overpriced (cuesta más de lo que vale). Se puede calificar cada servicio una vez cada 24 horas; cuenta la última.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            service: { type: 'string', description: 'Identificador del servicio, el mismo que se usó en call_agent.' },
+            thumb: { type: 'string', enum: ['up', 'down'], description: '"up" si le sirvió, "down" si no.' },
+            reason: {
+              type: 'string',
+              enum: ['accurate', 'fast', 'good_value', 'wrong', 'incomplete', 'slow', 'not_as_described', 'overpriced'],
+              description: 'Motivo. Los tres primeros van con "up"; los demás, con "down".',
+            },
+          },
+          required: ['service', 'thumb', 'reason'],
+        },
+      },
+      {
+        name: 'get_rating',
+        description:
+          'Consulta una calificación por su `ratingId`. `status` puede ser `needs_signature` (el usuario todavía no la firma; trae `signUrl`), `confirmed` (ya está en Stellar 8004; trae `txHash` y `explorerUrl` para comprobarla) o `expired` (pasaron 7 días sin firmarla).',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            ratingId: { type: 'string', description: 'El ratingId devuelto por rate_service (rat_...).' },
+          },
+          required: ['ratingId'],
+        },
+      },
     ],
   };
 });
@@ -373,6 +403,22 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
       }
       case 'get_transactions': {
         const data = await gatewayGet('/v1/transactions');
+        return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+      }
+      case 'rate_service': {
+        const { service, thumb, reason } = (args ?? {}) as { service?: string; thumb?: string; reason?: string };
+        if (!service) throw new Error('service required');
+        if (!thumb) throw new Error('thumb required');
+        if (!reason) throw new Error('reason required');
+        // La calificación la firma el usuario con su wallet: el gateway la deja pendiente y
+        // devuelve el enlace (signUrl) donde se firma.
+        const data = await gatewayPost('/v1/ratings', { service, thumb, reason, source: 'connector' });
+        return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+      }
+      case 'get_rating': {
+        const { ratingId } = (args ?? {}) as { ratingId?: string };
+        if (!ratingId) throw new Error('ratingId required');
+        const data = await gatewayGet(`/v1/ratings/${encodeURIComponent(ratingId)}`);
         return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
       }
       default:

@@ -613,6 +613,299 @@ async function runInit(): Promise<void> {
   await pool.query('DROP TABLE IF EXISTS issuer_identities');
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_earnings_escrow ON agent_earnings(escrow_id)`);
 
+  // Reputación (D2 del Instaward 1): reputation.ts y usage.ts.
+  // La llamada de origen de cada ganancia (call_results.id): con ella se calcula el hash de las
+  // llamadas de cada lote on-chain (DR-12). NULL en las ganancias anteriores.
+  await pool.query(`ALTER TABLE agent_earnings ADD COLUMN IF NOT EXISTS call_id TEXT`);
+  // Wallet que pagó, cuando no es un usuario de Kiba (agentes externos por MPP).
+  await pool.query(`ALTER TABLE agent_earnings ADD COLUMN IF NOT EXISTS payer_address TEXT`);
+  // Lote del contrato de uso que ya contó esta ganancia (usage_batches.id): nunca se cuenta dos veces.
+  await pool.query(`ALTER TABLE agent_earnings ADD COLUMN IF NOT EXISTS usage_batch_id BIGINT`);
+  // Observaciones: cada fila es algo que pasó con un servicio y dice algo de su calidad. Solo
+  // crece; el score se calcula siempre a partir de aquí (DR-09).
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS reputation_observations (
+      id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      service TEXT NOT NULL,
+      -- 'gateway' | 'claim' | 'rating'
+      source TEXT NOT NULL,
+      -- 'reliability' | 'usefulness' | 'no_claim'
+      dimension TEXT NOT NULL,
+      -- 1 = buena, 0 = mala
+      outcome SMALLINT NOT NULL,
+      payer_address TEXT,
+      user_id BIGINT,
+      call_id TEXT,
+      latency_ms INTEGER,
+      batch_id TEXT,
+      created_at BIGINT NOT NULL
+    )
+  `);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_observations_service ON reputation_observations(service, dimension, created_at)`);
+  // Una llamada o un reclamo no dejan dos observaciones de la misma dimensión.
+  await pool.query(
+    `CREATE UNIQUE INDEX IF NOT EXISTS idx_observations_once ON reputation_observations(source, dimension, call_id) WHERE call_id IS NOT NULL`,
+  );
+  // Lotes para el contrato de uso: se guardan completos ANTES de enviarlos, así un reintento
+  // manda exactamente lo mismo y el contrato rechaza el repetido (DR-14).
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS usage_batches (
+      id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      -- u64 del contrato, en decimal: tipo, id de la fila de origen y parte.
+      batch_id TEXT NOT NULL UNIQUE,
+      -- 'hold' (earning_holds) | 'pay' (settlements pagadas con pay())
+      kind TEXT NOT NULL,
+      ref_id BIGINT NOT NULL,
+      part INTEGER NOT NULL,
+      service TEXT NOT NULL,
+      -- JSON: [{ client, week, calls, volume }]
+      entries TEXT NOT NULL,
+      calls INTEGER NOT NULL,
+      volume BIGINT NOT NULL,
+      calls_hash TEXT NOT NULL,
+      -- 'pending' | 'sent'
+      status TEXT NOT NULL,
+      tx_hash TEXT,
+      error TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      created_at BIGINT NOT NULL,
+      sent_at BIGINT
+    )
+  `);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_usage_batches_ref ON usage_batches(kind, ref_id)`);
+  // Reembolsos para el contrato de uso: uno por reclamo aceptado.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS usage_refunds (
+      claim_id BIGINT PRIMARY KEY,
+      service TEXT NOT NULL,
+      client TEXT,
+      amount BIGINT NOT NULL,
+      week INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      tx_hash TEXT,
+      error TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      created_at BIGINT NOT NULL,
+      sent_at BIGINT
+    )
+  `);
+  // Identidades de los servicios en Stellar 8004 (identity.ts). Una fila por servicio y dueño:
+  // si el servicio cambia de dueño, la fila anterior queda reemplazada y se crea otra (DR-16).
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS service_identities (
+      id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      service TEXT NOT NULL,
+      -- Wallet dueña del servicio en el registro de Kiba cuando se creó esta identidad.
+      owner TEXT NOT NULL,
+      -- Semana desde la que vale la identidad: la reputación cuenta de ahí en adelante.
+      since INTEGER NOT NULL,
+      -- Parte final de la dirección pública del documento de la identidad (su agent_uri).
+      uri_key TEXT NOT NULL UNIQUE,
+      -- Dirección de Kiba que firmó el registro (la del reporter en ese momento). Si la clave se
+      -- cambia con la identidad sin entregar, solo esa dirección puede transferirla.
+      registrar TEXT,
+      -- agent_id en 8004; vacío hasta que el registro entra en la red.
+      agent_id BIGINT,
+      -- 'pending' → 'registered' → 'transferred' → 'linked'; 'cancelled' si se reemplazó antes de registrarse.
+      status TEXT NOT NULL,
+      -- Cuándo dejó de ser la identidad del servicio (cambió de dueño). Vacío = la vigente.
+      superseded_at BIGINT,
+      -- Registro enviado cuyo resultado todavía no se conoce: la transacción firmada, su hash,
+      -- hasta cuándo puede entrar en la red y cuándo se envió. Evita registrar dos veces.
+      pending_xdr TEXT,
+      pending_hash TEXT,
+      pending_expires BIGINT,
+      pending_sent_at BIGINT,
+      register_tx TEXT,
+      transfer_tx TEXT,
+      link_tx TEXT,
+      error TEXT,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      created_at BIGINT NOT NULL,
+      -- Última vez que se comparó con el registro de Kiba y con el contrato de uso.
+      checked_at BIGINT,
+      -- Última vez que se renovó su vigencia en la red.
+      kept_alive_at BIGINT
+    )
+  `);
+  await pool.query(
+    `CREATE UNIQUE INDEX IF NOT EXISTS uq_service_identities_current ON service_identities(service) WHERE superseded_at IS NULL`,
+  );
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_service_identities_status ON service_identities(status)`);
+  // Calificaciones de los usuarios a los servicios (ratings.ts). La calificación vive en Stellar
+  // 8004, firmada por la wallet del usuario; aquí se guarda su recorrido: pendiente de firma,
+  // confirmada o vencida.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS service_ratings (
+      -- 'rat_' + 24 hexadecimales: va en el enlace para firmar y en el documento público.
+      id TEXT PRIMARY KEY,
+      user_id BIGINT NOT NULL,
+      service TEXT NOT NULL,
+      -- 1 = sirvió (pulgar arriba), 0 = no sirvió.
+      thumb SMALLINT NOT NULL,
+      -- Motivo, de la lista fija de ratings.ts.
+      reason TEXT NOT NULL,
+      -- 'dashboard' | 'connector'
+      source TEXT NOT NULL,
+      -- 'pending' (falta la firma) | 'confirmed' (está en 8004) | 'expired'
+      status TEXT NOT NULL,
+      -- Wallet que firma e identidad de 8004 calificada: las del momento de armar la transacción.
+      wallet TEXT,
+      agent_id BIGINT,
+      -- Clave del documento público del motivo (service_rating_txs.doc_key) de la transacción vigente.
+      doc_key TEXT,
+      -- Transacción armada para firmar (spend_prepared.hash) y cuándo se armó.
+      prepared_hash TEXT,
+      prepared_at BIGINT,
+      -- Transacción que quedó en la red y número de la calificación en 8004.
+      tx_hash TEXT,
+      feedback_index BIGINT,
+      error TEXT,
+      created_at BIGINT NOT NULL,
+      expires_at BIGINT NOT NULL,
+      confirmed_at BIGINT
+    )
+  `);
+  // Una sola calificación pendiente por cuenta y servicio.
+  await pool.query(
+    `CREATE UNIQUE INDEX IF NOT EXISTS uq_service_ratings_open ON service_ratings(user_id, service) WHERE status = 'pending'`,
+  );
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_service_ratings_user ON service_ratings(user_id, status, confirmed_at)`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_service_ratings_service ON service_ratings(service, status)`);
+  // Una transacción de la red no se anota dos veces.
+  await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS uq_service_ratings_tx ON service_ratings(tx_hash) WHERE tx_hash IS NOT NULL`);
+  // Cada transacción que se armó para una calificación, hasta saber si entró en la red. Si el
+  // usuario firma y la respuesta se pierde, por aquí se encuentra: ninguna calificación que esté
+  // en 8004 se queda sin anotar.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS service_rating_txs (
+      -- Hash de la transacción que firma el usuario (spend_prepared.hash).
+      hash TEXT PRIMARY KEY,
+      rating_id TEXT NOT NULL,
+      -- Documento público del motivo, tal como se firmó su hash, y la clave de su dirección.
+      doc_key TEXT NOT NULL UNIQUE,
+      doc TEXT NOT NULL,
+      created_at BIGINT NOT NULL,
+      -- Vacío = todavía no se sabe | 'landed' (entró en la red) | 'dead' (ya no puede entrar)
+      outcome TEXT
+    )
+  `);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_service_rating_txs_open ON service_rating_txs(created_at) WHERE outcome IS NULL`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_service_rating_txs_rating ON service_rating_txs(rating_id)`);
+  // Cuándo cerró el ledger de la transacción de cada calificación: su semana para el puntaje.
+  await pool.query(`ALTER TABLE service_ratings ADD COLUMN IF NOT EXISTS landed_at BIGINT`);
+  // Una calificación se puede revocar en 8004 sin pasar por Kiba: cuándo se vio revocada (deja
+  // de contar) y cuándo se revisó en la red por última vez.
+  await pool.query(`ALTER TABLE service_ratings ADD COLUMN IF NOT EXISTS revoked_at BIGINT`);
+  await pool.query(`ALTER TABLE service_ratings ADD COLUMN IF NOT EXISTS chain_checked_at BIGINT`);
+
+  // Puntaje de reputación de cada servicio (profile.ts), con la versión de la fórmula y la semana
+  // para la que se calculó. Una fila por servicio, versión y semana: queda la historia.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS service_scores (
+      service TEXT NOT NULL,
+      -- Versión de la fórmula (score.ts).
+      version TEXT NOT NULL,
+      -- Semana para la que vale (timestamp / 604800).
+      week INTEGER NOT NULL,
+      -- Identidad de 8004 y dueño a los que corresponde.
+      agent_id BIGINT,
+      owner TEXT,
+      -- 'new' | 'established'
+      state TEXT NOT NULL,
+      score DOUBLE PRECISION NOT NULL,
+      -- JSON: el resultado completo de la fórmula y lo que mide Kiba aparte (p95).
+      profile TEXT NOT NULL,
+      -- sha256 de los datos de entrada: si no cambian, el puntaje no se reescribe.
+      inputs_hash TEXT NOT NULL,
+      -- Última vez que se revisó y última vez que cambió.
+      computed_at BIGINT NOT NULL,
+      changed_at BIGINT NOT NULL,
+      PRIMARY KEY (service, version, week)
+    )
+  `);
+  // Atestaciones semanales de fiabilidad en Stellar 8004 (attest.ts, DR-07). Una fila por
+  // identidad, semana y versión de la fórmula: lo que Kiba publicó (o iba a publicar) al cerrar
+  // esa semana. `give_feedback` agrega una entrada nueva cada vez que entra, así que la
+  // transacción se firma y se guarda aquí ANTES de enviarla (`pending_*`): mientras no se sepa
+  // qué pasó con ella, no se arma otra.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS reliability_attestations (
+      id BIGSERIAL PRIMARY KEY,
+      service TEXT NOT NULL,
+      agent_id BIGINT NOT NULL,
+      -- Semana ya cerrada que resume (timestamp / 604800) y versión de la fórmula.
+      week INTEGER NOT NULL,
+      version TEXT NOT NULL,
+      -- El piso de fiabilidad como entero con 4 decimales (8640 = 0,8640).
+      value INTEGER NOT NULL,
+      -- El documento público con el detalle, tal como se sirve; en 8004 van su enlace y su hash.
+      doc_key TEXT NOT NULL UNIQUE,
+      doc TEXT NOT NULL,
+      doc_hash TEXT NOT NULL,
+      -- 'pending'   por enviar o en camino
+      -- 'confirmed' ya está en 8004
+      -- 'none'      esa semana no había nada que atestar
+      -- 'rejected'  8004 no la acepta (por ejemplo, la identidad es de Kiba)
+      -- 'failed'    se intentó varias veces y no entró
+      -- 'skipped'   no alcanzó a enviarse y ya cerró otra semana
+      status TEXT NOT NULL,
+      -- Dirección que firma y cuántas entradas tenía sobre esta identidad antes de enviar.
+      attester TEXT,
+      index_before BIGINT,
+      pending_xdr TEXT,
+      pending_hash TEXT,
+      pending_expires BIGINT,
+      pending_sent_at BIGINT,
+      tx_hash TEXT,
+      feedback_index BIGINT,
+      -- Intentos (para espaciar los reintentos) y cuántos entraron a la red y fallaron allí.
+      attempts INTEGER NOT NULL DEFAULT 0,
+      chain_failures INTEGER NOT NULL DEFAULT 0,
+      error TEXT,
+      retry_at BIGINT,
+      created_at BIGINT NOT NULL,
+      confirmed_at BIGINT,
+      UNIQUE (agent_id, week, version)
+    )
+  `);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_reliability_attestations_service ON reliability_attestations (service, status, week)`);
+  // Pagadores que no cuentan para un servicio (DR-10): wallets que pagaron desde la misma cuenta
+  // de Kiba que lo publicó. `owner` es la wallet dueña del servicio en ese momento ('' si aún no
+  // tenía identidad): si el servicio cambia de dueño, la marca no pasa al dueño nuevo. Solo crece.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS reputation_exclusions (
+      service TEXT NOT NULL,
+      wallet TEXT NOT NULL,
+      owner TEXT NOT NULL DEFAULT '',
+      created_at BIGINT NOT NULL,
+      PRIMARY KEY (service, wallet, owner)
+    )
+  `);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_usage_batches_service ON usage_batches(service, status)`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_usage_refunds_service ON usage_refunds(service, status)`);
+
+  // Prueba de entrada al catálogo (listing.ts, DR-17): el último resultado de cada servicio, con
+  // la dirección y el dueño que tenía cuando se probó. Si cambian, la prueba se repite.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS service_probes (
+      service TEXT PRIMARY KEY,
+      endpoint TEXT NOT NULL,
+      owner TEXT NOT NULL,
+      -- 'passed' | 'failed'
+      status TEXT NOT NULL,
+      -- Motivo en una palabra cuando falla (ProbeReason) y detalle para diagnóstico interno.
+      reason TEXT,
+      detail TEXT,
+      -- Intentos seguidos con esta dirección y este dueño.
+      attempts INTEGER NOT NULL DEFAULT 1,
+      checked_at BIGINT NOT NULL,
+      passed_at BIGINT,
+      -- Cuándo toca el siguiente intento; vacío si ya pasó.
+      next_at BIGINT
+    )
+  `);
+
   // Backfills idempotentes (no-op en DB fresca; protegen DBs existentes).
   await pool.query(
     `UPDATE api_keys SET expires_at = created_at + 31536000 WHERE expires_at IS NULL`,

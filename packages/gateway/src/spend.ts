@@ -39,7 +39,7 @@ import { db } from './db';
 import { getMasterWallet } from './wallets';
 
 /** Validez de una transacción preparada para que el usuario la firme. */
-const PREPARED_TTL_S = 600;
+export const PREPARED_TTL_S = 600;
 
 // ─── Acceso a la cadena (inyectable en tests) ───────────────────────────────
 
@@ -288,7 +288,9 @@ export type PreparedKind =
   | 'channel_refund'
   | 'agent_register'
   | 'agent_update'
-  | 'agent_deregister';
+  | 'agent_deregister'
+  // Calificación de un servicio en Stellar 8004 (ratings.ts).
+  | 'rating';
 
 /** Lo que pasa después de enviar una transacción preparada de otro módulo (p. ej. el canal). */
 export type PreparedEffect = (a: { userId: number; address: string; meta: Record<string, unknown>; hash: string }) => Promise<void>;

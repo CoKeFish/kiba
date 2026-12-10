@@ -1,5 +1,22 @@
 const BASE = "/api";
-const BACKEND = "/backend";
+
+/**
+ * Error del gateway. Sigue siendo un `Error` con su mensaje; además trae el estado HTTP y, cuando
+ * el gateway lo manda, un código estable (`code`) para mostrar el texto en el idioma del panel.
+ */
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  /** Desde cuándo se puede reintentar (segundos Unix), si el gateway lo dice. */
+  retryAt?: number;
+  constructor(message: string, status: number, code?: string, retryAt?: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+    this.retryAt = retryAt;
+  }
+}
 
 async function request<T>(
   path: string,
@@ -16,11 +33,15 @@ async function request<T>(
   });
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
+    let code: string | undefined;
+    let retryAt: number | undefined;
     try {
       const j = await res.json();
       if (j.error) msg = j.error;
+      if (typeof j.code === "string") code = j.code;
+      if (typeof j.retryAt === "number") retryAt = j.retryAt;
     } catch {}
-    throw new Error(msg);
+    throw new ApiError(msg, res.status, code, retryAt);
   }
   if (res.status === 204) return undefined as T;
   return res.json();
@@ -98,6 +119,23 @@ export const api = {
     request<Claim>(`/v1/admin/claims/${id}/resolve`, { method: "POST", body: JSON.stringify(body) }),
   publisherHolds: () => request<{ enabled: boolean; holds: Hold[] }>("/v1/publisher/holds"),
 
+  // Calificaciones: pulgar arriba o abajo a un servicio, firmado con la wallet del usuario
+  /** Si esta cuenta puede calificar el servicio, y lo que ya calificó. */
+  ratingState: (service: string) => request<RatingState>(`/v1/ratings?service=${encodeURIComponent(service)}`),
+  /** Guarda la calificación; queda pendiente hasta que el usuario la firme. */
+  createRating: (service: string, thumb: Thumb, reason: string) =>
+    request<Rating & { hasWallet: boolean; counts: boolean }>("/v1/ratings", {
+      method: "POST",
+      body: JSON.stringify({ service, thumb, reason }),
+    }),
+  rating: (id: string) => request<Rating>(`/v1/ratings/${encodeURIComponent(id)}`),
+  /** Arma la transacción por firmar. `fresh`: no reutilizar una ya armada (tras un envío fallido). */
+  prepareRating: (id: string, fresh = false) =>
+    request<{ rating: Rating; tx?: PreparedTx; wallet?: { address: string; kind: "privy" | "external" } }>(
+      `/v1/ratings/${encodeURIComponent(id)}/prepare`,
+      { method: "POST", body: JSON.stringify(fresh ? { fresh: true } : {}) },
+    ),
+
   // Depósito retirable: canal de pago del usuario. Lo que firma el usuario se envía con spendSubmit.
   channel: () => request<ChannelStatus>("/v1/channel"),
   channelOpen: (args: { address: string; amount: number; kind: "privy" | "external" }) =>
@@ -138,13 +176,12 @@ export const api = {
   /** Pública: no necesita sesión. */
   verifyLicense: (id: string) => request<LicenseVerification>(`/v1/licenses/${encodeURIComponent(id)}/verify`),
 
-  // Agents (via backend, not gateway — public discovery)
-  agents: () => request<Agent[]>("/agents", {}, BACKEND),
+  // Catálogo, por el gateway: llega ordenado por relevancia y reputación, solo con los servicios
+  // que pasaron la prueba de entrada, y cada uno con su perfil de confianza (`reputation`).
+  agents: () => request<Agent[]>("/v1/agents"),
   searchAgents: (q: string, mode: "keyword" | "semantic" | "hybrid" = "hybrid", limit = 20) =>
     request<{ query: string; mode: string; count: number; results: AgentSearchHit[] }>(
-      `/agents?q=${encodeURIComponent(q)}&mode=${mode}&limit=${limit}`,
-      {},
-      BACKEND,
+      `/v1/agents?q=${encodeURIComponent(q)}&mode=${mode}&limit=${limit}`,
     ),
 
   // Direct call (proxied through gateway, debits balance, opens escrow on-chain, claims)
@@ -167,6 +204,9 @@ export const api = {
   // Servicios publicados. Con wallet propia el gateway devuelve la transacción por firmar
   // (`prepared`): se firma con esa wallet y se envía. Ver lib/wallet-sign.ts.
   myAgents: () => request<MyAgent[]>("/v1/agents/mine"),
+  /** «Probar ahora»: repite la prueba de entrada al catálogo de un servicio propio. */
+  probeAgent: (service: string) =>
+    request<MyAgent>(`/v1/agents/${encodeURIComponent(service)}/probe`, { method: "POST" }),
   registerAgent: (params: {
     service: string;
     pricePerCallLamports: number;
@@ -364,7 +404,7 @@ export type Transaction = {
 
 /** Transacción armada por el gateway para que el usuario la firme. */
 export type PreparedTx = {
-  kind: "trustline" | "withdraw" | "channel_open" | "channel_topup" | "channel_close_start" | "channel_refund";
+  kind: "trustline" | "withdraw" | "channel_open" | "channel_topup" | "channel_close_start" | "channel_refund" | "rating";
   /** Hash (hex) a firmar con Privy `signRawHash`. */
   hash: string;
   /** XDR sin firmar, para wallets externas (Stellar Wallets Kit). */
@@ -399,6 +439,40 @@ export type ExternalService = {
   feeBps: number;
   calls: number;
   createdAt: number;
+};
+
+export type Thumb = "up" | "down";
+
+/** Calificación de un servicio (gateway ratings.ts). Vive en Stellar cuando el usuario la firma. */
+export type Rating = {
+  ratingId: string;
+  service: string;
+  thumb: Thumb;
+  /** Código del motivo (`accurate`, `slow`…); el texto sale de los archivos de idioma. */
+  reason: string;
+  /** `needs_signature`: falta la firma del usuario. `confirmed`: ya está en la red. */
+  status: "needs_signature" | "confirmed" | "expired";
+  txHash: string | null;
+  explorerUrl: string | null;
+  /** Lo último que salió mal al enviarla, si algo salió mal. */
+  error: string | null;
+  createdAt: number;
+  expiresAt: number;
+  confirmedAt: number | null;
+};
+
+/** Lo que la tarjeta «¿Te sirvió?» necesita saber de un servicio para esta cuenta. */
+export type RatingState = {
+  service: string;
+  canRate: boolean;
+  /** Por qué no puede calificar ahora, si no puede. */
+  blocked: { code: string; message: string; retryAt?: number } | null;
+  hasWallet: boolean;
+  /** Falso si su calificación aún no contará para el puntaje del servicio. */
+  counts: boolean;
+  pending: Rating | null;
+  last: Rating | null;
+  reasons: Record<Thumb, { code: string; label: string }[]>;
 };
 
 /** Reclamo de una llamada (gateway retention.ts). Montos en unidades base (1 USDC = 1e7). */
@@ -625,6 +699,38 @@ export type Agent = {
   totalEarned: number;
   createdAt: number;
   source: "chain" | "fallback";
+  /** Perfil de confianza que agrega el gateway. Ausente en los servicios de ejemplo. */
+  reputation?: Reputation;
+};
+
+/** Perfil de confianza de un servicio (lo calcula el gateway con lo que está en la cadena). */
+export type Reputation = {
+  /** unrated = sin puntaje todavía; new = muy pocas llamadas pagadas para juzgarlo. */
+  state: "unrated" | "new" | "established";
+  formulaVersion: string;
+  /** Probabilidad, calculada con cautela, de que una llamada pagada salga bien (0 a 1). */
+  score: number | null;
+  /** Más de la mitad de sus llamadas recientes fallaron o se reembolsaron. */
+  lowQuality?: boolean;
+  publisher: { level: string | null; verified?: boolean };
+};
+
+/** Cómo va la entrada de un servicio propio al catálogo. */
+export type AgentListing = {
+  listed: boolean;
+  probe: "passed" | "failed" | "pending" | "off";
+  reason?: "unreachable" | "manifest_mismatch" | "no_platform_key" | "wrong_platform_key" | "unexpected";
+  checkedAt?: number;
+  nextAt?: number;
+};
+
+/** Lo que hace falta para el badge «Publicador verificado». */
+export type PublisherChecklist = {
+  probe: boolean;
+  identity: boolean;
+  wallet: boolean;
+  level: string | null;
+  verified: boolean;
 };
 
 export type AgentSearchHit = Agent & {
@@ -665,6 +771,10 @@ export type MyAgent = {
   settledLamports?: number;
   settledSol?: number;
   createdAt: number;
+  // Entrada al catálogo, checklist del badge y perfil (opcionales: toleran gateway viejo).
+  listing?: AgentListing;
+  checklist?: PublisherChecklist;
+  reputation?: Reputation;
 };
 
 /** Respuesta de POST /v1/publisher/demo/fund (solo demo, gateway con DEMO_TOOLS=1). */

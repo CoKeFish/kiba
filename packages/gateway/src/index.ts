@@ -78,6 +78,22 @@ import { listAgents, masterWalletPubkey, platformPublicKey } from './proxy';
 import { getLicense, licenseDto, listLicenses, verifyLicense } from './licenses';
 import { searchMedia } from './media';
 import { settleAgent, settleAllDue, MIN_PAYOUT, recordEarning } from './settlement';
+import { runUsageJob, usageEnabled, usageReporterAddress } from './usage';
+import { identityEnabled, registrationDocument, runIdentityJob } from './identity';
+import {
+  RatingError,
+  createRating,
+  feedbackDocument,
+  getRating,
+  prepareRating,
+  ratingState,
+  ratingsEnabled,
+  runRatingsJob,
+} from './ratings';
+import { runScoreJob, scoreEnabled } from './profile';
+import { ATTEST_TAG2, attestEnabled, attestationDocument, runAttestJob } from './attest';
+import { catalog, isSearchMode, probeNow, runEntryProbes, withListing } from './catalog';
+import { probeMode } from './listing';
 import { listUserSettlements, getDailySeries } from './publisher';
 import { enqueueChainTask } from './treasury-queue';
 import { kibaPayEnabled, payForCall, reconcileKibaPays } from './kiba-pay';
@@ -984,8 +1000,17 @@ app.get('/v1/agents', requireAuth, async (req, res) => {
         : Array.isArray(raw) && typeof raw[0] === 'string' && raw[0].trim().length > 0
         ? String(raw[0]).trim()
         : undefined;
-    const agents = await listAgents(q);
-    res.json(agents);
+    const mode = typeof req.query.mode === 'string' ? req.query.mode : undefined;
+    if (q && mode !== undefined && !isSearchMode(mode)) {
+      return res.status(400).json({ error: 'mode must be keyword|semantic|hybrid' });
+    }
+    const limit = typeof req.query.limit === 'string' ? Number(req.query.limit) : undefined;
+    // El catálogo ya ordenado por relevancia y reputación, solo con los servicios que pasaron la
+    // prueba de entrada, y cada uno con su perfil (catalog.ts). La forma es la del backend: una
+    // lista sin búsqueda, y `{ query, mode, count, results }` en una búsqueda.
+    const found = await catalog({ q, mode: isSearchMode(mode) ? mode : undefined, limit });
+    if (found.query) return res.json({ query: found.query, mode: found.mode, count: found.agents.length, results: found.agents });
+    res.json(found.agents);
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
   }
@@ -1257,8 +1282,21 @@ app.get('/v1/publisher/analytics', requireAuth, async (req, res) => {
 
 app.get('/v1/agents/mine', requireAuth, async (req, res) => {
   try {
-    const agents = await listMyAgents(req.bearerUser!.id);
+    // Cada servicio propio sale con su entrada al catálogo, su checklist del badge y su perfil.
+    const agents = await withListing(await listMyAgents(req.bearerUser!.id));
     res.json(agents);
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// «Probar ahora»: repite la prueba de entrada al catálogo de un servicio propio (catalog.ts).
+app.post('/v1/agents/:service/probe', requireAuth, async (req, res) => {
+  try {
+    const service = String(req.params.service).trim();
+    const mine = (await listMyAgents(req.bearerUser!.id)).find((a) => a.service === service);
+    if (!mine) return res.status(404).json({ error: 'ese servicio no existe o no es tuyo' });
+    res.json(await probeNow(mine));
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
   }
@@ -1766,6 +1804,97 @@ app.get('/v1/media/search', requireAuth, async (req, res) => {
   );
 });
 
+// Documento público de la identidad de un servicio en Stellar 8004: es su `agent_uri`.
+app.get('/v1/8004/:key.json', async (req, res) => {
+  try {
+    const doc = await registrationDocument(String(req.params.key));
+    if (!doc) return res.status(404).json({ error: 'identity not found' });
+    res.set('Cache-Control', 'public, max-age=300').json(doc);
+  } catch (err) {
+    console.error('[identidad] documento:', (err as Error).message);
+    res.status(500).json({ error: 'internal error' });
+  }
+});
+
+// Documento público del motivo de una calificación: es su `feedback_uri` en Stellar 8004. Se
+// sirve tal como se guardó, porque su hash viaja en la calificación.
+app.get('/v1/8004/feedback/:key.json', async (req, res) => {
+  try {
+    const doc = await feedbackDocument(String(req.params.key));
+    if (!doc) return res.status(404).json({ error: 'feedback not found' });
+    res.set('Cache-Control', 'public, max-age=300').type('application/json').send(doc);
+  } catch (err) {
+    console.error('[calificaciones] documento:', (err as Error).message);
+    res.status(500).json({ error: 'internal error' });
+  }
+});
+
+// Documento público de una atestación semanal de fiabilidad: es su `feedback_uri` en Stellar 8004.
+// Igual que el anterior, se sirve tal como se guardó porque su hash viaja en la atestación.
+app.get('/v1/8004/reliability/:key.json', async (req, res) => {
+  try {
+    const doc = await attestationDocument(String(req.params.key));
+    if (!doc) return res.status(404).json({ error: 'attestation not found' });
+    res.set('Cache-Control', 'public, max-age=300').type('application/json').send(doc);
+  } catch (err) {
+    console.error('[atestación] documento:', (err as Error).message);
+    res.status(500).json({ error: 'internal error' });
+  }
+});
+
+// ─── Calificaciones de servicios (ratings.ts) ──
+// La transacción que firma el usuario se envía con /v1/spend/submit, igual que las demás.
+
+const ratingRoute =
+  <T>(fn: (userId: number, req: Request) => Promise<T>) =>
+  async (req: Request, res: Response) => {
+    try {
+      res.json(await fn(req.bearerUser!.id, req));
+    } catch (err) {
+      if (err instanceof RatingError) {
+        const status = err.code === 'not_found' ? 404 : err.code === 'disabled' ? 503 : 400;
+        return res.status(status).json({ error: err.message, code: err.code, ...(err.retryAt ? { retryAt: err.retryAt } : {}) });
+      }
+      console.error('[calificaciones]', (err as Error).message);
+      res.status(500).json({ error: 'no se pudo completar la calificación; intenta de nuevo' });
+    }
+  };
+
+/** ¿Puede esta cuenta calificar ese servicio? Con su calificación pendiente y la última. */
+app.get(
+  '/v1/ratings',
+  requireAuth,
+  ratingRoute((id, req) => ratingState(id, String(req.query.service ?? ''))),
+);
+
+/** Guarda una calificación pendiente de firma: `{ service, thumb: "up" | "down", reason }`. */
+app.post(
+  '/v1/ratings',
+  requireAuth,
+  ratingRoute((id, req) => {
+    const b = (req.body ?? {}) as Record<string, unknown>;
+    return createRating(id, {
+      service: String(b.service ?? ''),
+      thumb: b.thumb,
+      reason: b.reason,
+      source: b.source === 'connector' ? 'connector' : 'dashboard',
+    });
+  }),
+);
+
+app.get(
+  '/v1/ratings/:id',
+  requireAuth,
+  ratingRoute((id, req) => getRating(id, String(req.params.id))),
+);
+
+/** Arma la transacción de una calificación pendiente para que el usuario la firme. */
+app.post(
+  '/v1/ratings/:id/prepare',
+  requireAuth,
+  ratingRoute((id, req) => prepareRating(id, String(req.params.id), { fresh: req.body?.fresh === true })),
+);
+
 app.get('/v1/licenses', requireAuth, async (req, res) => {
   const rows = await listLicenses(req.bearerUser!.id, Number(req.query.limit) || 50);
   res.json(rows.map(licenseDto));
@@ -1867,6 +1996,9 @@ void initDb()
         console.warn('[kiba-pay] reconcile:', (err as Error).message),
       );
     }
+    // Prueba de entrada al catálogo: la primera pasada va apenas arranca, para que los servicios
+    // que ya estaban publicados aparezcan cuanto antes.
+    if (probeMode() !== 'off') entryProbeTick();
     app.listen(PORT, '0.0.0.0', () => {
       console.log('╔══════════════════════════════════════════╗');
       console.log('║  Kiba — Gateway                          ║');
@@ -1919,6 +2051,72 @@ if (retentionEnabled()) {
     void runRetentionJob().catch((err) => console.error('[retención] job falló:', (err as Error).message));
   }, RETENTION_JOB_INTERVAL_MS);
   console.log(`[retención] activa: ganancias retenidas en escrow (nuevo ${RETENTION_DAYS.new} d, verificado ${RETENTION_DAYS.verified} d, de confianza ${RETENTION_DAYS.trusted} d)`);
+}
+
+// Prueba de entrada al catálogo (listing.ts): prueba los servicios recién registrados, los que
+// cambiaron de dirección o de dueño y los que fallaron y ya les toca reintento. No depende de la
+// reputación ni de la cadena: solo visita la dirección de cada servicio.
+function entryProbeTick(): void {
+  void runEntryProbes().then((r) => {
+    if (r.probed > 0) console.log(`[entrada] ${r.probed} servicios probados: ${r.passed} pasaron y ${r.failed} no`);
+  });
+}
+if (probeMode() !== 'off') {
+  setInterval(entryProbeTick, Number(process.env.KIBA_ENTRY_PROBE_INTERVAL_MS) || 60_000);
+}
+console.log(
+  probeMode() === 'enforce'
+    ? '[entrada] activa: un servicio aparece en el catálogo cuando pasa la prueba de entrada'
+    : probeMode() === 'observe'
+      ? '[entrada] en observación: se prueba cada servicio pero todos aparecen en el catálogo'
+      : '[entrada] apagada: KIBA_ENTRY_PROBE=off',
+);
+
+// Reputación: lleva al contrato de uso las llamadas pagadas y los reembolsos (usage.ts) y le da a
+// cada servicio su identidad en Stellar 8004 (identity.ts). Los dos trabajos firman con la misma
+// clave, así que corren uno después del otro y nunca dos pasadas a la vez. Después van las
+// calificaciones (ratings.ts), la atestación semanal de fiabilidad (attest.ts, que firma con esa
+// misma clave) y, con todo eso ya en la cadena, el puntaje (profile.ts).
+const USAGE_JOB_INTERVAL_MS = Number(process.env.KIBA_USAGE_JOB_INTERVAL_MS) || 5 * 60_000;
+if (usageEnabled()) {
+  let reputationTick = false;
+  setInterval(() => {
+    if (reputationTick) return;
+    reputationTick = true;
+    void (async () => {
+      await runUsageJob().catch((err) => console.error('[uso] job falló:', (err as Error).message));
+      await runIdentityJob().catch((err) => console.error('[identidad] job falló:', (err as Error).message));
+      await runRatingsJob().catch((err) => console.error('[calificaciones] job falló:', (err as Error).message));
+      await runAttestJob()
+        .then((r) => {
+          if (r.attested || r.rejected || r.failed) {
+            console.log(`[atestación] ${r.attested} publicadas en 8004, ${r.pending} en camino, ${r.rejected} que 8004 no acepta y ${r.failed} con error`);
+          }
+        })
+        .catch((err) => console.error('[atestación] job falló:', (err as Error).message));
+      // El puntaje va al final: se calcula con lo que los trabajos anteriores ya dejaron en la cadena.
+      await runScoreJob().catch((err) => console.error('[puntaje] job falló:', (err as Error).message));
+    })().finally(() => {
+      reputationTick = false;
+    });
+  }, USAGE_JOB_INTERVAL_MS);
+  console.log(`[uso] activo: contrato ${process.env.KIBA_USAGE_CONTRACT_ID}, reporter ${usageReporterAddress() ?? 'con clave inválida'}`);
+  console.log(
+    identityEnabled()
+      ? `[identidad] activa: registro de 8004 ${process.env.KIBA_8004_IDENTITY_ID}`
+      : '[identidad] inactiva: falta KIBA_8004_IDENTITY_ID',
+  );
+  console.log(
+    ratingsEnabled()
+      ? `[calificaciones] activas: registro de reputación de 8004 ${process.env.KIBA_8004_REPUTATION_ID}`
+      : '[calificaciones] inactivas: falta KIBA_8004_REPUTATION_ID',
+  );
+  console.log(
+    attestEnabled()
+      ? `[atestación] activa: al cerrar cada semana se publica la fiabilidad en 8004 con la etiqueta ${ATTEST_TAG2}`
+      : '[atestación] inactiva: falta KIBA_8004_IDENTITY_ID o KIBA_8004_REPUTATION_ID, o KIBA_ATTEST=off',
+  );
+  console.log(scoreEnabled() ? '[puntaje] activo: fórmula v1, se recalcula en cada pasada' : '[puntaje] inactivo: falta KIBA_8004_IDENTITY_ID');
 }
 
 // Liquidación PROGRAMADA (opcional): si SETTLEMENT_INTERVAL_MS está seteado, liquida por lotes

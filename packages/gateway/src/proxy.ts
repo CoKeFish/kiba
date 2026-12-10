@@ -305,6 +305,7 @@ export async function callOnBehalf(args: {
       payTo: quote.payTo,
       lamports,
       paidBy: { userId: args.userId, transactionId: debited.transactionId, paidWith: 'credit' },
+      callId: args.callId,
     });
 
     // Fund per-call: fondea el escrow TW del ciclo del servicio con el monto de ESTA
@@ -399,6 +400,7 @@ export async function callOnBehalf(args: {
       payTo: quote.payTo,
       lamports,
       paidBy: { userId: args.userId, transactionId, paidWith: 'deposit', channelId: hold.channelId },
+      callId: args.callId,
     });
     return {
       result,

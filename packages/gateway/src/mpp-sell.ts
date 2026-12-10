@@ -351,7 +351,7 @@ export async function handleMppSell(req: ExpressRequest, res: ExpressResponse): 
     });
     return;
   }
-  const earningId = await recordEarning({ service, payTo: quote.payTo, lamports: quote.lamports });
+  const earningId = await recordEarning({ service, payTo: quote.payTo, lamports: quote.lamports, payerAddress: payer ?? undefined });
   await db.prepare(`UPDATE mpp_payments SET status = 'served', earning_id = ? WHERE id = ?`).run(earningId, paymentId);
 
   await send(

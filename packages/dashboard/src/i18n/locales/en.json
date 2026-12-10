@@ -504,6 +504,27 @@
       "cancel": "Cancel",
       "save": "Save",
       "saving": "Saving…"
+    },
+    "listing": {
+      "listed": "In the catalog.",
+      "pending": "Kiba is testing your service. It shows up in the catalog once it passes the entry check (about a minute).",
+      "not_listed": "Not in the catalog:",
+      "failed_but_listed": "It did not pass the entry check:",
+      "reason": {
+        "unreachable": "your endpoint did not respond.",
+        "manifest_mismatch": "your endpoint answers as a different service or with a different wallet.",
+        "no_platform_key": "your service is missing Kiba's public key (KIBA_PLATFORM_PUBLIC_KEY).",
+        "wrong_platform_key": "the Kiba public key set on your service is not the right one.",
+        "unexpected": "your endpoint did not answer like a Kiba service."
+      },
+      "retry_at": "It is retried automatically at {{time}}.",
+      "probe_now": "Check now",
+      "probing": "Checking…",
+      "badge_title": "For the \"Verified publisher\" badge:",
+      "check_probe": "entry check",
+      "check_identity": "Stellar 8004 identity",
+      "check_wallet": "linked wallet",
+      "check_kiba": "Kiba verification"
     }
   },
   "publisher_gate": {
@@ -1027,5 +1048,78 @@
   },
   "wallet_sign": {
     "other_wallet": "You connected a different wallet. This service is signed with {{address}}."
+  },
+  "ratings": {
+    "title": "Was this service useful?",
+    "hint": "Your rating is public on Stellar, signed with your wallet. It costs you nothing: Kiba pays the network fee.",
+    "up": "Yes, it helped",
+    "down": "No, it didn't",
+    "why_up": "What was best?",
+    "why_down": "What went wrong?",
+    "reason": {
+      "accurate": "It answered what I asked",
+      "fast": "It was fast",
+      "good_value": "Worth the price",
+      "wrong": "The answer was wrong",
+      "incomplete": "The answer was incomplete",
+      "slow": "It took too long",
+      "not_as_described": "It doesn't do what it says",
+      "overpriced": "It costs more than it's worth"
+    },
+    "submit": "Rate",
+    "saving": "Saving…",
+    "signing": "Waiting for your signature…",
+    "sign": "Sign",
+    "change": "Change",
+    "cancel": "Cancel",
+    "unsigned": "Not signed",
+    "confirming": "Sent. Confirming on the network…",
+    "rated": "Rated",
+    "see_tx": "View on Stellar",
+    "again_at": "You can rate it again on {{date}}.",
+    "last": "Your last rating:",
+    "no_wallet": "To rate you need your wallet: you sign the rating yourself.",
+    "no_wallet_cta": "Set up my wallet",
+    "not_counted": "It will be published, but it doesn't count toward the service's score yet: it will once you use the service again with your wallet linked.",
+    "error": {
+      "disabled": "Ratings aren't available right now.",
+      "external": "External services can't be rated yet.",
+      "not_published": "That service is no longer published.",
+      "no_identity": "That service's reputation identity isn't ready yet. Try again in a few minutes.",
+      "own_service": "You can't rate a service you published.",
+      "not_paid": "You can only rate a service you've paid for at least once.",
+      "no_wallet": "To rate you need your wallet: you sign the rating yourself.",
+      "too_soon": "You already rated this service. You can rate it again on {{date}}.",
+      "daily_limit": "You reached the daily rating limit. You can rate again on {{date}}.",
+      "not_found": "This rating doesn't exist or belongs to another account.",
+      "expired": "This rating expired without being signed. Rate the service again.",
+      "in_flight": "Your previous signature is still being sent. Wait a moment and try again.",
+      "fee_too_high": "The network is asking for a higher fee than usual. Try again later.",
+      "submit_failed": "Your signature couldn't be sent. Try again: a new transaction will be prepared. (Details: {{detail}})"
+    },
+    "page": {
+      "title": "Sign your rating",
+      "sign": "Sign rating",
+      "expires": "You have until {{date}} to sign it.",
+      "done": "Your rating is published. If you came from your assistant, you can go back to it.",
+      "expired": "This rating expired without being signed. You can rate the service again if you like.",
+      "not_found": "This rating doesn't exist or belongs to another account.",
+      "last_error": "The last attempt failed: {{error}}",
+      "status": {
+        "needs_signature": "Not signed",
+        "confirmed": "Published",
+        "expired": "Expired"
+      }
+    }
+  },
+  "trust": {
+    "score": "Trust {{percent}}%",
+    "score_hint": "Cautious estimate of the probability that a paid call to this service goes well.",
+    "new": "New",
+    "new_hint": "It still has too few paid calls to judge.",
+    "low": "Many failures",
+    "low_hint": "More than half of its recent calls failed or were refunded.",
+    "verified": "Verified publisher",
+    "verified_hint": "Kiba verified who publishes this service."
   }
 }

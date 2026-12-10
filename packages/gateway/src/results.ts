@@ -17,6 +17,7 @@ import { callOnBehalf } from './proxy';
 import { attachSettlement, issueLicenseForCall, licenseDto, licenseForCall, referenceOf, type LicenseRow } from './licenses';
 import { fileDto, keepResultFiles, type ResultFileRow } from './files';
 import { lamportsToUsd } from './billing';
+import { observeCall } from './reputation';
 
 export const CALL_WAIT_MS = Number(process.env.CALL_WAIT_MS) || 40_000;
 /** Tope del long-poll de get_result (el cliente MCP también tiene timeout). */
@@ -148,6 +149,10 @@ export async function callAndStore(
       .run(url, id)
       .then(() => attachSettlement(id, url))
       .catch((err: Error) => console.log(`[results] no se pudo guardar el link de ${id}:`, err.message));
+  const startedMs = Date.now();
+  // Reputación: cada llamada deja una observación de fiabilidad (respondió o falló, y cuánto tardó).
+  const observe = (ok: boolean, error?: Error) =>
+    observeCall({ service: args.service, userId: args.userId, callId: id, ok, latencyMs: Date.now() - startedMs, error });
   const task = call({
     userId: args.userId,
     service: args.service,
@@ -158,6 +163,7 @@ export async function callAndStore(
   })
     .then(async (out) => {
       output = out;
+      void observe(true);
       // Los archivos que trae la respuesta (modelo, texturas, audio, medios comprados) se copian a
       // Kiba y sus enlaces se reescriben ANTES de guardar y de responder: lo guardado es lo que se
       // entrega, y no caduca cuando el proveedor borre el original.
@@ -206,6 +212,7 @@ export async function callAndStore(
       // El servicio respondió pero falló el UPDATE: la llamada no es un error para el cliente.
       if (output) return console.log(`[results] no se pudo guardar el resultado de ${id}:`, err);
       failure = err instanceof Error ? err : new Error(String(err));
+      void observe(false, failure);
       await db
         .prepare(`UPDATE call_results SET status = 'error', error = ?, completed_at = ? WHERE id = ?`)
         .run(failure.message, Math.floor(Date.now() / 1000), id)
