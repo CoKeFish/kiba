@@ -1120,6 +1120,7 @@
     "low": "Muchas fallas",
     "low_hint": "Más de la mitad de sus llamadas recientes fallaron o se reembolsaron.",
     "verified": "Publicador verificado",
-    "verified_hint": "Kiba verificó a quien publica este servicio."
+    "verified_hint": "Kiba verificó a quien publica este servicio.",
+    "how": "¿Cómo se calcula?"
   }
 }

@@ -1,6 +1,7 @@
 .trust-chips {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
@@ -34,5 +35,21 @@
 
 .trust-chip--verified {
   background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  color: var(--color-primary);
+}
+
+/* Enlace a la nota pública que explica cómo se calcula el puntaje. */
+.trust-how {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.2;
+  color: var(--color-fg-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+}
+
+.trust-how:hover,
+.trust-how:focus-visible {
   color: var(--color-primary);
 }

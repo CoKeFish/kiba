@@ -1120,6 +1120,7 @@
     "low": "Many failures",
     "low_hint": "More than half of its recent calls failed or were refunded.",
     "verified": "Verified publisher",
-    "verified_hint": "Kiba verified who publishes this service."
+    "verified_hint": "Kiba verified who publishes this service.",
+    "how": "How is it calculated?"
   }
 }
