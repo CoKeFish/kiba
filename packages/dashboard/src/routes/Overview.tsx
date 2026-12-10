@@ -258,7 +258,7 @@ export default function Overview() {
               <BookOpen size={16} />
               {t("overview.help_view_docs")}
             </a>
-            <a href="mailto:support@kiba.dev" className="overview-help-btn" data-kb-event="inicio: contactar soporte">
+            <a href="mailto:admin@kiba.tools" className="overview-help-btn" data-kb-event="inicio: contactar soporte">
               <MessageCircle size={16} />
               {t("overview.help_contact")}
             </a>
