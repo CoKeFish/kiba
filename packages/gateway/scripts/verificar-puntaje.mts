@@ -84,7 +84,7 @@ const TITLE: Record<CheckGroup, string> = {
 
 function print(v: Verification, report: ReputationReport, reads: number): void {
   say();
-  say(`━━ ${v.service} ━━ Confianza ${Math.round(v.reported * 100)} % (${v.reported}) · semana ${report.week} · identidad ${report.identity.agentId} de Stellar 8004`);
+  say(`━━ ${v.service} ━━ Confianza ${Math.round(v.reported * 100)}% (${v.reported}) · semana ${report.week} · identidad ${report.identity.agentId} de Stellar 8004`);
   for (const group of Object.keys(TITLE) as CheckGroup[]) {
     const mine = v.checks.filter((c) => c.group === group);
     if (mine.length === 0) continue;

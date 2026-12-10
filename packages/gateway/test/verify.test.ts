@@ -791,6 +791,48 @@ test('con dos atestaciones, vale la de la semana más reciente ya cerrada', asyn
   assert.match(texts(v.checks, 'mismatch'), new RegExp(`la que vale para esta semana es la de la semana ${W - 1}`));
 });
 
+test('un servicio con 70 semanas de atestaciones (más de un año): coincide, sin falsas alarmas por las viejas', async () => {
+  const a = wallet();
+  await world.publish('clima', wallet());
+  await world.pay('clima', a, W - 1, 5);
+  for (let w = W - 70; w <= W - 1; w++) await world.attest('clima', w, 9000 + (w % 7) * 10);
+  const r = await publishReport('clima');
+  assert.equal(r.inputs.attestations.length, 60, 'el informe lista las 60 más recientes');
+  assert.equal(r.inputs.attestation?.week, W - 1);
+  const v = await verifyReport(r, world, OPTS);
+  assert.equal(v.verdict, 'coincide', texts(v.checks, 'mismatch') + texts(v.checks, 'behind'));
+  assert.equal(v.counts.unverifiable, 0);
+});
+
+test('con historia larga, Kiba esconde la atestación mala más reciente y usa la anterior: se nota', async () => {
+  const a = wallet();
+  await world.publish('clima', wallet());
+  await world.pay('clima', a, W - 1, 5);
+  for (let w = W - 70; w <= W - 2; w++) await world.attest('clima', w, 9500);
+  await world.attest('clima', W - 1, 2000);
+  const r = await publishReport('clima');
+  r.inputs.attestations = r.inputs.attestations.filter((x) => x.week !== W - 1);
+  r.inputs.attestation = { ...r.inputs.attestations[0] };
+  const v = await verifyReport(recalc(r), world, OPTS);
+  assert.notEqual(v.verdict, 'coincide');
+  assert.match(texts(v.checks, 'behind'), /una atestación \(número 70\) que el informe todavía no trae/);
+});
+
+test('Kiba usa una atestación vieja habiendo una más reciente comprobada, aunque otra no se pueda comprobar: no coincide', async () => {
+  const a = wallet();
+  await world.publish('clima', wallet());
+  await world.pay('clima', a, W - 1, 5);
+  const old = await world.attest('clima', W - 4, 9100);
+  await world.attest('clima', W - 2, 9700);
+  await world.attest('clima', W - 1, 4000);
+  world.docs.delete(old.uri); // el documento de la más vieja ya no está
+  const r = await publishReport('clima');
+  r.inputs.attestation = { ...r.inputs.attestations.find((x) => x.week === W - 2)! };
+  const v = await verifyReport(recalc(r), world, OPTS);
+  assert.equal(v.verdict, 'no_coincide');
+  assert.match(texts(v.checks, 'mismatch'), new RegExp(`la que vale para esta semana es la de la semana ${W - 1}`));
+});
+
 test('una atestación publicada antes de que cerrara su semana no vale', async () => {
   const a = wallet();
   await world.publish('clima', wallet());

@@ -167,6 +167,9 @@ function checkFormula(report: ReputationReport, out: Check[]): ScoreResult {
   return result;
 }
 
+/** Cuántas de las últimas entradas de Kiba sobre una identidad se revisan al comprobar la fiabilidad. */
+export const ATTEST_LOOKBACK = 52;
+
 // ─── 2. Los datos contra la cadena ──────────────────────────────────────────
 
 async function checkIdentity(report: ReputationReport, chain: VerifyChain, out: Check[]): Promise<void> {
@@ -216,7 +219,7 @@ async function checkCalls(report: ReputationReport, chain: VerifyChain, out: Che
       });
       continue;
     }
-    wallets++;
+    if (p.weeks.some((w) => w.calls > 0)) wallets++;
     const got = await chain.clientWeeks(report.service, p.wallet, range.from, range.to);
     got.forEach((g, i) => {
       const s = said.get(range.from + i);
@@ -243,7 +246,7 @@ async function checkCalls(report: ReputationReport, chain: VerifyChain, out: Che
   if (out.length === before) {
     const paid = totals.reduce((n, t) => n + t.paidCalls, 0);
     const refunded = totals.reduce((n, t) => n + t.refundedCalls, 0);
-    add('ok', `semanas ${range.from} a ${range.to}: ${paid} llamadas pagadas y ${refunded} reembolsos en el contrato de uso, repartidos entre ${wallets} wallets igual que en el informe, y la suma cuadra con el total de cada semana`);
+    add('ok', `semanas ${range.from} a ${range.to}: ${paid} llamadas pagadas y ${refunded} reembolsos en el contrato de uso, repartidos entre ${wallets} ${wallets === 1 ? 'wallet' : 'wallets'} igual que en el informe, y la suma cuadra con el total de cada semana`);
   }
 }
 
@@ -343,9 +346,9 @@ async function checkRatings(report: ReputationReport, chain: VerifyChain, opts: 
     else add('mismatch', `calificación de ${short(wallet)}: su transacción es de la semana ${week} y el informe la cuenta en la ${r.week}`);
   }
   if (out.length === before) {
-    add('ok', matched === 0 ? 'no hay calificaciones de Kiba vigentes sobre esta identidad en 8004, y el informe tampoco trae ninguna' : `${matched} calificaciones vigentes en 8004, las mismas del informe (wallet, número y pulgar), y la fecha de ${dated} comprobada en su transacción`);
+    add('ok', matched === 0 ? 'no hay calificaciones de Kiba vigentes sobre esta identidad en 8004, y el informe tampoco trae ninguna' : `${matched} ${matched === 1 ? 'calificación vigente' : 'calificaciones vigentes'} en 8004, las mismas del informe (wallet, número y pulgar), y la fecha de ${dated} comprobada en su transacción`);
   } else if (matched > 0) {
-    add('info', `${matched} calificaciones coinciden con 8004 en wallet, número y pulgar; ${dated} con la fecha comprobada en su transacción`);
+    add('info', `${matched} ${matched === 1 ? 'calificación coincide' : 'calificaciones coinciden'} con 8004 en wallet, número y pulgar; ${dated} con la fecha comprobada en su transacción`);
   }
 }
 
@@ -355,14 +358,18 @@ async function checkReliability(report: ReputationReport, chain: VerifyChain, op
   const tag2 = `fiabilidad-v${FORMULA_VERSION}`;
   if (report.attester && report.attester !== opts.attester) add('mismatch', `el informe dice que Kiba atesta con ${short(report.attester)} y la dirección conocida es ${short(opts.attester)}`);
 
-  // Lo que Kiba tiene atestado en 8004 sobre esta identidad.
+  // Lo que Kiba tiene atestado en 8004 sobre esta identidad. Se miran sus últimas
+  // `ATTEST_LOOKBACK` entradas: Kiba atesta una vez por semana y la ventana del puntaje es de 12
+  // semanas, así que ahí está con holgura cualquiera que pueda valer. El informe lista más que eso.
   const last = await chain.lastIndex(agentId, opts.attester);
+  const first = Math.max(1, last - ATTEST_LOOKBACK + 1);
   const onChain = new Map<number, number>();
-  for (let index = Math.max(1, last - 199); index <= last; index++) {
+  for (let index = first; index <= last; index++) {
     const e = await chain.entry(agentId, opts.attester, index);
     if (e && !e.revoked && e.tag1 === 'kiba' && e.tag2 === tag2 && e.decimals === 4) onChain.set(index, Number(e.value));
   }
-  const listed = report.inputs.attestations;
+  // Las del informe que son más viejas que eso ya no pueden valer para esta semana: no se revisan.
+  const listed = report.inputs.attestations.filter((x) => x.index === null || x.index >= first);
   const verified: ReportAttestation[] = [];
   const before = out.length;
   for (const a of listed) {
@@ -438,16 +445,18 @@ async function checkReliability(report: ReputationReport, chain: VerifyChain, op
   const usedOk = used ? verified.some((a) => a.week === used.week && a.value === used.value && same(a.floor, used.floor)) : false;
   if (used && usedOk && expected && expected.week === used.week) {
     add('ok', `el piso de fiabilidad (${used.floor}) es el que Kiba atestó en 8004 para la semana ${used.week}, y su documento es el que se firmó`);
-  } else if (!used && !expected && !doubts) {
-    add('ok', `no hay una atestación de Kiba que valga para esta semana, así que el puntaje usa el piso de un servicio sin datos (${result.reliability.floor})`);
-  } else if (doubts) {
-    if (used && !usedOk) add('unverifiable', `no se pudo comprobar la atestación que el informe usa (semana ${used.week})`);
-  } else if (used && !usedOk) {
-    add('mismatch', `el informe usa una atestación de la semana ${used.week} (${used.floor}) que no está entre las que Kiba tiene en 8004`);
-  } else if (used) {
-    add('mismatch', `el informe usa la atestación de la semana ${used.week}, pero ${expected ? `la que vale para esta semana es la de la semana ${expected.week}` : 'ya no vale para esta semana'}`);
-  } else if (expected) {
+  } else if (expected && !used) {
     add('mismatch', `Kiba atestó la fiabilidad de la semana ${expected.week} (${expected.floor}) y el informe no la usa`);
+  } else if (expected && used && used.week < expected.week) {
+    // Hay una comprobada más reciente que la que usa: da igual lo que no se haya podido comprobar.
+    add('mismatch', `el informe usa la atestación de la semana ${used.week}, pero la que vale para esta semana es la de la semana ${expected.week}`);
+  } else if (!used) {
+    if (!doubts) add('ok', `no hay una atestación de Kiba que valga para esta semana, así que el puntaje usa el piso de un servicio sin datos (${result.reliability.floor})`);
+  } else if (!usedOk) {
+    if (doubts) add('unverifiable', `no se pudo comprobar la atestación que el informe usa (semana ${used.week})`);
+    else add('mismatch', `el informe usa una atestación de la semana ${used.week} (${used.floor}) que no está entre las que Kiba tiene en 8004`);
+  } else {
+    add('mismatch', `el informe usa la atestación de la semana ${used.week}, que no vale para esta semana`);
   }
   add('info', 'la fiabilidad la mide Kiba: lo que se comprueba es que el número del puntaje es el que Kiba publicó en 8004, no la medición');
 }
