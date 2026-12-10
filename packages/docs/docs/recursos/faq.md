@@ -42,7 +42,7 @@ Sí, toda la plataforma es de código abierto. `docker compose up` levanta gatew
 
 ### ¿Dónde reporto un error o pido ayuda?
 
-Errores reproducibles en [GitHub Issues](https://github.com/CoKeFish/kiba/issues). Para ayuda, escribe a `andre.yf` en Discord o a andrelanfor@gmail.com. Ver [Comunidad y soporte](/recursos/soporte).
+Errores reproducibles en [GitHub Issues](https://github.com/CoKeFish/kiba/issues). Para ayuda, escribe a `andre.yf` en Discord o a admin@kiba.tools. Ver [Comunidad y soporte](/recursos/soporte).
 
 ## Conexión
 

@@ -42,7 +42,7 @@ Yes, the whole platform is open source. `docker compose up` starts the gateway, 
 
 ### Where do I report a bug or get help?
 
-Reproducible bugs go to [GitHub Issues](https://github.com/CoKeFish/kiba/issues). For help, message `andre.yf` on Discord or write to andrelanfor@gmail.com. See [Community and support](/recursos/soporte).
+Reproducible bugs go to [GitHub Issues](https://github.com/CoKeFish/kiba/issues). For help, message `andre.yf` on Discord or write to admin@kiba.tools. See [Community and support](/recursos/soporte).
 
 ## Connection {/* #conexión */}
 

@@ -9,7 +9,7 @@ description: "How to reach the Kiba team: Discord, email and GitHub."
 | Channel | For | Contact |
 |---|---|---|
 | **Discord** | Quick questions, help integrating or publishing a service | Message **`andre.yf`** |
-| **Email** | Longer questions, partnerships and security reports | [andrelanfor@gmail.com](mailto:andrelanfor@gmail.com) |
+| **Email** | Longer questions, partnerships and security reports | [admin@kiba.tools](mailto:admin@kiba.tools) |
 | **GitHub Issues** | Reproducible bugs and improvement proposals | [github.com/CoKeFish/kiba/issues](https://github.com/CoKeFish/kiba/issues) |
 
 :::tip[Discord]
@@ -37,7 +37,7 @@ Don't send API keys (`sk_live_…`), wallet secrets (`S…`) or OAuth tokens, ov
 
 ## Security reports {/* #reportes-de-seguridad */}
 
-If you find a vulnerability, write to the [email](mailto:andrelanfor@gmail.com) instead of opening a public issue, so it can be fixed before it's disclosed. See also [Security](/recursos/seguridad).
+If you find a vulnerability, write to the [email](mailto:admin@kiba.tools) instead of opening a public issue, so it can be fixed before it's disclosed. See also [Security](/recursos/seguridad).
 
 ## Platform values for publishers {/* #valores-de-plataforma-para-publishers */}
 
