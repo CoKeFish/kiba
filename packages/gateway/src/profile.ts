@@ -29,6 +29,7 @@ import { createHash } from 'node:crypto';
 import { explorerTxUrl } from './chain';
 import { db } from './db';
 import { identityEnabled } from './identity';
+import { checkDirectRevocations } from './direct';
 import { checkRatingRevocations, fillRatingLedgerTimes } from './ratings';
 import { FORMULA_VERSION, PARAMS, WEEK_SECONDS, computeScore, weekRange, type Caller, type Payer, type ScoreResult } from './score';
 
@@ -117,6 +118,40 @@ export async function excludedWallets(service: string, owner: string): Promise<s
   return [...new Set([owner, ...rows.map((r) => r.wallet)])].sort();
 }
 
+/** La calificación que cuenta de una wallet sobre una identidad, con lo que hace falta para comprobarla en la cadena. */
+export interface CurrentRating {
+  wallet: string;
+  thumb: number;
+  /** Cuándo cerró el ledger de su transacción (o, si no se sabe, cuándo la anotó Kiba), en segundos. */
+  at: number;
+  /** Su número en 8004 entre las de esa wallet sobre esa identidad; null si Kiba no lo pudo leer. */
+  index: number | null;
+  txHash: string | null;
+  /** `kiba`: se hizo por Kiba. `direct`: directo en el contrato. */
+  via: 'kiba' | 'direct';
+}
+
+/**
+ * La calificación vigente de cada wallet sobre la identidad de un servicio: la última confirmada
+ * y no revocada, anterior a `before`. Revocar deja la calificación como si no se hubiera dado:
+ * vuelve a contar la anterior, si hay. Incluye las hechas directo en 8004.
+ */
+export async function currentRatings(service: string, agentId: number, before: number): Promise<CurrentRating[]> {
+  const rows = (await db
+    .prepare(
+      `SELECT DISTINCT ON (wallet) wallet, thumb, at, feedback_index, tx_hash, via FROM (
+         SELECT wallet, thumb, COALESCE(landed_at, confirmed_at) AS at, feedback_index, tx_hash, 'kiba' AS via, id AS tie FROM service_ratings
+         WHERE service = ? AND status = 'confirmed' AND revoked_at IS NULL AND agent_id = ? AND wallet IS NOT NULL
+         UNION ALL
+         SELECT wallet, thumb, landed_at AS at, feedback_index, tx_hash, 'direct' AS via, '' AS tie FROM direct_ratings
+         WHERE agent_id = ? AND revoked_at IS NULL
+       ) x WHERE at < ?
+       ORDER BY wallet, at DESC, feedback_index DESC NULLS LAST, via DESC, tie DESC`,
+    )
+    .all(service, agentId, agentId, before)) as Array<{ wallet: string; thumb: number; at: number | string; feedback_index: number | string | null; tx_hash: string | null; via: 'kiba' | 'direct' }>;
+  return rows.map((r) => ({ wallet: r.wallet, thumb: Number(r.thumb), at: Number(r.at), index: r.feedback_index == null ? null : Number(r.feedback_index), txHash: r.tx_hash, via: r.via }));
+}
+
 export interface ServiceInputs {
   service: string;
   agentId: number;
@@ -129,6 +164,10 @@ export interface ServiceInputs {
   p95Ms: number | null;
   /** La última atestación de fiabilidad en 8004 sobre esta identidad, de una semana ya cerrada. */
   attested: StoredAttestation | null;
+  /** La calificación vigente de cada wallet, con su número en 8004 y su transacción (para quien quiera comprobarla). */
+  ratings: CurrentRating[];
+  /** Las wallets que no cuentan para este servicio (DR-10), hayan pagado o no. */
+  excluded: string[];
 }
 
 /** Junta todo lo que la fórmula necesita de un servicio para la semana de `now`. */
@@ -189,17 +228,12 @@ export async function collectInputs(service: string, identity: CurrentIdentity, 
 
   // Calificaciones: la última confirmada y no revocada de cada wallet sobre la identidad vigente.
   // Revocar deja la calificación como si no se hubiera dado: vuelve a contar la anterior, si hay.
-  const ratings = (await db
-    .prepare(
-      `SELECT DISTINCT ON (wallet) wallet, thumb, COALESCE(landed_at, confirmed_at) AS at FROM service_ratings
-       WHERE service = ? AND status = 'confirmed' AND revoked_at IS NULL AND agent_id = ? AND wallet IS NOT NULL AND COALESCE(landed_at, confirmed_at) < ?
-       ORDER BY wallet, COALESCE(landed_at, confirmed_at) DESC, feedback_index DESC NULLS LAST, id DESC`,
-    )
-    .all(service, identity.agentId, (week + 1) * WEEK_SECONDS)) as Array<{ wallet: string; thumb: number; at: number | string }>;
+  // Cuentan igual las hechas por Kiba y las hechas directo en 8004 (direct.ts).
+  const ratings = await currentRatings(service, identity.agentId, (week + 1) * WEEK_SECONDS);
   for (const r of ratings) {
     let p = payers.get(r.wallet);
     if (!p) payers.set(r.wallet, (p = { weeks: new Map(), rating: null }));
-    p.rating = { week: weekOf(Number(r.at)), up: Number(r.thumb) === 1 };
+    p.rating = { week: weekOf(r.at), up: r.thumb === 1 };
   }
 
   // Fiabilidad: lo que vio el gateway, por cuenta de Kiba (o por wallet si no hay cuenta).
@@ -258,6 +292,8 @@ export async function collectInputs(service: string, identity: CurrentIdentity, 
       .sort(byId),
     p95Ms: p95?.p95 == null ? null : Math.round(Number(p95.p95)),
     attested: await latestAttestation(identity.agentId, week),
+    ratings,
+    excluded: [...excluded].sort(),
   };
 }
 
@@ -310,6 +346,23 @@ export function isLowQuality(inputs: Pick<ServiceInputs, 'week' | 'since' | 'pay
   );
 }
 
+/**
+ * Los datos con los que se calculó un puntaje, tal como se publican (report.ts, DR-19): lo que
+ * cualquiera puede comprobar en la cadena. No lleva lo que el gateway midió por cuenta de Kiba
+ * (las llamadas vistas): eso entra al puntaje solo a través de la atestación.
+ */
+export interface PublicInputs {
+  since: number;
+  payers: Payer[];
+  ratings: CurrentRating[];
+  excluded: string[];
+  attested: StoredAttestation | null;
+}
+
+export function publicInputs(inputs: ServiceInputs): PublicInputs {
+  return { since: inputs.since, payers: inputs.payers, ratings: inputs.ratings, excluded: inputs.excluded, attested: inputs.attested };
+}
+
 /** El puntaje de un servicio del que todavía no se sabe nada. Sirve para ordenar a los que no tienen puntaje. */
 export const BASE_SCORE = computeScore({ week: 0, since: 0, payers: [], callers: [] }).score;
 
@@ -345,15 +398,28 @@ export async function computeService(service: string, now: number = nowS()): Pro
     .get(service, FORMULA_VERSION, inputs.week)) as { inputs_hash: string } | undefined;
   await db
     .prepare(
-      `INSERT INTO service_scores (service, version, week, agent_id, owner, state, score, profile, inputs_hash, computed_at, changed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO service_scores (service, version, week, agent_id, owner, state, score, profile, inputs_hash, computed_at, changed_at, inputs)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (service, version, week) DO UPDATE SET
          agent_id = EXCLUDED.agent_id, owner = EXCLUDED.owner, state = EXCLUDED.state, score = EXCLUDED.score, profile = EXCLUDED.profile,
-         computed_at = EXCLUDED.computed_at,
+         computed_at = EXCLUDED.computed_at, inputs = EXCLUDED.inputs,
          changed_at = CASE WHEN service_scores.inputs_hash = EXCLUDED.inputs_hash THEN service_scores.changed_at ELSE EXCLUDED.changed_at END,
          inputs_hash = EXCLUDED.inputs_hash`,
     )
-    .run(service, FORMULA_VERSION, inputs.week, identity.agentId, identity.owner, result.state, result.score, JSON.stringify(profile), hash, stamp, stamp);
+    .run(
+      service,
+      FORMULA_VERSION,
+      inputs.week,
+      identity.agentId,
+      identity.owner,
+      result.state,
+      result.score,
+      JSON.stringify(profile),
+      hash,
+      stamp,
+      stamp,
+      JSON.stringify(publicInputs(inputs)),
+    );
   return { result, inputs, changed: before?.inputs_hash !== hash };
 }
 
@@ -377,6 +443,10 @@ export async function runScoreJob(now: number = nowS()): Promise<{ computed: num
       console.log('[puntaje] no se revisaron las calificaciones revocadas:', err.message);
       return [] as string[];
     });
+    const revokedDirect = await checkDirectRevocations().catch((err: Error) => {
+      console.log('[puntaje] no se revisaron las calificaciones directas revocadas:', err.message);
+      return [] as string[];
+    });
     const rows = (await db
       .prepare(
         `SELECT i.service FROM service_identities i
@@ -389,12 +459,13 @@ export async function runScoreJob(now: number = nowS()): Promise<{ computed: num
              OR EXISTS (SELECT 1 FROM usage_batches b WHERE b.service = i.service AND b.status = 'sent' AND b.sent_at >= s.computed_at - ${RECHECK_SECONDS})
              OR EXISTS (SELECT 1 FROM usage_refunds r WHERE r.service = i.service AND r.status = 'sent' AND r.sent_at >= s.computed_at - ${RECHECK_SECONDS})
              OR EXISTS (SELECT 1 FROM service_ratings g WHERE g.service = i.service AND g.status = 'confirmed' AND (g.confirmed_at >= s.computed_at - ${RECHECK_SECONDS} OR g.revoked_at >= s.computed_at - ${RECHECK_SECONDS}))
+             OR EXISTS (SELECT 1 FROM direct_ratings d WHERE d.agent_id = i.agent_id AND (d.seen_at >= s.computed_at - ${RECHECK_SECONDS} OR d.revoked_at >= s.computed_at - ${RECHECK_SECONDS}))
              OR EXISTS (SELECT 1 FROM reputation_observations o WHERE o.service = i.service AND o.dimension = 'reliability' AND o.created_at >= s.computed_at - ${RECHECK_SECONDS})
              OR EXISTS (SELECT 1 FROM reputation_exclusions x WHERE x.service = i.service AND x.created_at >= s.computed_at - ${RECHECK_SECONDS})
              OR EXISTS (SELECT 1 FROM reliability_attestations a WHERE a.agent_id = i.agent_id AND a.status = 'confirmed' AND a.confirmed_at >= s.computed_at - ${RECHECK_SECONDS}))
          ORDER BY s.computed_at NULLS FIRST, i.service LIMIT ?`,
       )
-      .all(FORMULA_VERSION, weekOf(now), [...redated, ...revoked], nowS() - REFRESH_SECONDS, maxPerRun())) as Array<{ service: string }>;
+      .all(FORMULA_VERSION, weekOf(now), [...redated, ...revoked, ...revokedDirect], nowS() - REFRESH_SECONDS, maxPerRun())) as Array<{ service: string }>;
     for (const r of rows) {
       try {
         const done = await computeService(r.service, now);
