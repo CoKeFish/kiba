@@ -6,7 +6,7 @@ Kiba mueve dinero de usuarios y publicadores, así que los reportes de seguridad
 
 ## Cómo reportar una vulnerabilidad
 
-**No abras un issue público.** Escribe a [andrelanfor@gmail.com](mailto:andrelanfor@gmail.com) con el asunto `Seguridad Kiba`.
+**No abras un issue público.** Escribe a [admin@kiba.tools](mailto:admin@kiba.tools) con el asunto `Seguridad Kiba`.
 
 Incluye lo que tengas de esta lista:
 
@@ -71,7 +71,7 @@ Kiba handles money for users and publishers, so security reports take priority o
 
 ## Reporting a vulnerability
 
-**Do not open a public issue.** Email [andrelanfor@gmail.com](mailto:andrelanfor@gmail.com) with the subject `Kiba security`.
+**Do not open a public issue.** Email [admin@kiba.tools](mailto:admin@kiba.tools) with the subject `Kiba security`.
 
 Please include the affected component and version or commit (`GET https://api.kiba.tools/health` returns the deployed commit), what an attacker can do and what they need, steps to reproduce or a proof of concept, and whether you have shared it with anyone else.
 
