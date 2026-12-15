@@ -105,7 +105,7 @@ In Cursor the block is the same, without the `"type"` line. If you had the older
 Open the installer, switch to **Uninstall**, select the assistants and click **Remove**.
 
 - In Claude Code and Cursor, it deletes the `mcpServers.kiba` block.
-- In Claude Desktop, the installer tells you to remove the extension in **Settings → Extensions → Kiba → Uninstall**.
+- In Claude Desktop, it removes the extension. If Claude Desktop is open, it asks you to quit it completely and click **Remove again**.
 - If no assistant uses the local connector anymore, it also deletes the saved sign-in at `%USERPROFILE%\.config\kiba\token.json`.
 
 Claude Code and Cursor keep their own sign-in. To revoke it, go to [app.kiba.tools](https://app.kiba.tools), under **Credentials**.
@@ -115,7 +115,7 @@ Claude Code and Cursor keep their own sign-in. To revoke it, go to [app.kiba.too
 | Problem | Solution |
 |---|---|
 | **My assistant shows "Not installed"** | The installer looks for each assistant in its standard folder. Open the assistant at least once and reopen the installer, or use the [manual setup](/conecta-tu-asistente/ides-y-clientes-locales#opción-b--configuración-manual). |
-| **Claude Desktop didn't open the extension window** | Download `kiba.mcpb` from [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest) and open it with Claude Desktop, or add it in **Settings → Extensions**. |
+| **Claude Desktop didn't open the extension window** | Download `kiba.mcpb` from [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest) and open it with Claude Desktop. |
 | **Kiba's tools don't show up** | Quit the assistant completely (also from the system tray) and open it again. In Claude Code and Cursor, check that you signed in (step 4). |
 | **"Insufficient balance"** | Top up at [app.kiba.tools](https://app.kiba.tools), under **Billing**. |
 | **The browser doesn't open when I use it** | See [Connection troubleshooting](/recursos/faq#conexión). |
@@ -124,7 +124,7 @@ Claude Code and Cursor keep their own sign-in. To revoke it, go to [app.kiba.too
 
 Both install the same thing and open with a double-click. Use the **`.exe`** if you're installing it yourself; the **`.msi`** is useful if your IT team distributes software with Windows deployment tools.
 
-The Claude Desktop extension is also published on its own, as `kiba.mcpb`, on [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest). To install it by hand, open it with Claude Desktop or add it in **Settings → Extensions**.
+The Claude Desktop extension is also published on its own, as `kiba.mcpb`, on [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest). To install it by hand, open it with Claude Desktop.
 
 ## Not on Windows?
 

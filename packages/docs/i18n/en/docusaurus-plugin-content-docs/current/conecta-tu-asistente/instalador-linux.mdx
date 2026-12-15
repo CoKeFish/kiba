@@ -94,7 +94,7 @@ The installer doesn't install extra programs. It backs up (`*.json.bak`) every f
 Open the installer, switch to **Uninstall**, select the assistants and click **Remove**.
 
 - In Claude Code and Cursor, it deletes the `mcpServers.kiba` block.
-- In Claude Desktop, the installer tells you to remove the extension in **Settings → Extensions → Kiba → Uninstall**.
+- In Claude Desktop, it removes the extension. If Claude Desktop is open, it asks you to quit it completely and click **Remove again**.
 - If no assistant uses the local connector anymore, it also deletes the saved sign-in at `~/.config/kiba/token.json`.
 
 Claude Code and Cursor keep their own sign-in. To revoke it, go to [app.kiba.tools](https://app.kiba.tools), under **Credentials**.
@@ -105,7 +105,7 @@ Claude Code and Cursor keep their own sign-in. To revoke it, go to [app.kiba.too
 |---|---|
 | **The `.AppImage` won't open** | Ubuntu 22.04 and later lack FUSE 2: install `libfuse2` (on Ubuntu 24.04, `libfuse2t64`), or use the `.deb`. |
 | **My assistant shows "Not installed"** | The installer looks for Cursor in `~/.cursor`, Claude Code in `~/.claude.json` or `~/.claude`, and Claude Desktop by its `claude-desktop` command. Open the assistant at least once and reopen the installer, or use the [manual setup](/conecta-tu-asistente/ides-y-clientes-locales#opción-b--configuración-manual). |
-| **Claude Desktop didn't open the extension window** | Download `kiba.mcpb` from [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest) and add it in **Settings → Extensions**. |
+| **Claude Desktop didn't open the extension window** | Download `kiba.mcpb` from [GitHub Releases](https://github.com/CoKeFish/kiba/releases/latest) and open it with `claude-desktop kiba.mcpb`. |
 | **Kiba's tools don't show up** | Quit the assistant completely and open it again. In Claude Code and Cursor, check that you signed in (step 4). |
 | **"Insufficient balance"** | Top up at [app.kiba.tools](https://app.kiba.tools), under **Billing**. |
 | **The browser doesn't open when I use it** | See [Connection troubleshooting](/recursos/faq#conexión). |

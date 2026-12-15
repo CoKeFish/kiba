@@ -176,10 +176,16 @@ real logo, drop your own 1024×1024 PNG over `app-icon.png` and re-run
 3. The result says that one step is left: clicking **Install** in Claude
    Desktop.
 
-Uninstall removes an old `npx` entry if there is one. Claude Desktop keeps its
-extensions in its own registry, which the installer does not edit while the
-app may be running: the result tells the user to remove Kiba in **Settings →
-Extensions**.
+Uninstall removes an old `npx` entry if there is one, and then the extension,
+the way Claude Desktop does it: the Kiba entry in `extensions-installations.json`
+(with a `.bak` copy), `Claude Extensions/<id>/` and
+`Claude Extensions Settings/<id>.json`. It only does this with Claude Desktop
+closed, because the running app keeps the registry in memory. If Claude Desktop
+is open (found by the path of its program, since Claude Code is also
+`claude.exe` on Windows), the result asks the user to quit it and shows a
+**Remove again** button. Tested on Claude Desktop 18.35363.2 for Linux: after
+removing those files with the app closed, it starts with no extensions and does
+not write the entry back.
 
 ## How the JSON injection works
 

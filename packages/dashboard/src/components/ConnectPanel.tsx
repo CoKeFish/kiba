@@ -16,9 +16,29 @@ const MCP_URL =
 /** Base del gateway (sin /mcp) para el adaptador stdio `kiba-mcp` (KIBA_URL). */
 const GATEWAY_BASE = MCP_URL.replace(/\/mcp\/?$/, "");
 
-/** Instalador de un clic (Windows) publicado en los releases del repo. */
-const INSTALLER_URL =
-  "https://github.com/CoKeFish/kiba/releases/latest/download/Kiba-Installer-x64-setup.exe";
+/** Instalador de un clic, publicado en los releases del repo con nombres fijos. */
+type InstallerOs = "windows" | "macos" | "linux";
+const INSTALLERS: Record<InstallerOs, { label: string; file: string }> = {
+  windows: { label: "Windows", file: "Kiba-Installer-x64-setup.exe" },
+  macos: { label: "macOS", file: "Kiba-Installer-universal.dmg" },
+  linux: { label: "Linux", file: "Kiba-Installer-x86_64.AppImage" },
+};
+const installerUrl = (os: InstallerOs) =>
+  `https://github.com/CoKeFish/kiba/releases/latest/download/${INSTALLERS[os].file}`;
+
+/** Guía de instalación de cada sistema, en el idioma del panel. */
+function installerGuideUrl(os: InstallerOs, lang: string) {
+  const prefix = lang.startsWith("en") ? "en/" : lang.startsWith("pt") ? "pt/" : "";
+  return `https://docs.kiba.tools/${prefix}conecta-tu-asistente/instalador-${os}`;
+}
+
+/** Sistema del visitante, para ofrecerle primero su instalador. */
+function detectInstallerOs(): InstallerOs {
+  const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
+  if (/Mac/i.test(ua) && !/iPhone|iPad/i.test(ua)) return "macos";
+  if (/Linux|X11/i.test(ua) && !/Android/i.test(ua)) return "linux";
+  return "windows";
+}
 
 const INSTALL_CONFIG = JSON.stringify(
   {
@@ -126,7 +146,9 @@ function StepCard({
  * - completo: las dos opciones con pasos.
  */
 export function ConnectPanel({ compact = false }: { compact?: boolean }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const os = detectInstallerOs();
+  const otherOs = (Object.keys(INSTALLERS) as InstallerOs[]).filter((o) => o !== os);
   if (compact) {
     return (
       <section className="connect-banner">
@@ -189,14 +211,33 @@ export function ConnectPanel({ compact = false }: { compact?: boolean }) {
           </p>
           <a
             className="connect-download-btn"
-            href={INSTALLER_URL}
+            href={installerUrl(os)}
             target="_blank"
             rel="noopener noreferrer"
-            data-kb-event="conectar: descargar instalador"
+            data-kb-event={`conectar: descargar instalador ${os}`}
           >
-            <Download size={16} /> {t("connect.panel.download_btn")}
+            <Download size={16} /> {t("connect.panel.download_btn", { os: INSTALLERS[os].label })}
           </a>
-          <p className="connect-download-note">{t("connect.panel.download_note")}</p>
+          <p className="connect-download-note">
+            {t("connect.panel.other_systems")}{" "}
+            {otherOs.map((o, i) => (
+              <span key={o}>
+                {i > 0 && " · "}
+                <a
+                  href={installerUrl(o)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-kb-event={`conectar: descargar instalador ${o}`}
+                >
+                  {INSTALLERS[o].label}
+                </a>
+              </span>
+            ))}
+            {" · "}
+            <a href={installerGuideUrl(os, i18n.language)} target="_blank" rel="noopener noreferrer">
+              {t("connect.panel.installer_guide")}
+            </a>
+          </p>
         </div>
 
         <p className="connect-or">{t("connect.panel.or_manual")}</p>
