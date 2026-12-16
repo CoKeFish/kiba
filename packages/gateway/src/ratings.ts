@@ -435,8 +435,9 @@ export interface CreatedRating extends RatingDto {
 function nextStep(hasWallet: boolean, counts: boolean): string {
   const steps = [
     hasWallet
-      ? 'La calificación quedó guardada, pero todavía no está en la red: el usuario tiene que abrir signUrl y firmarla con su wallet. Kiba paga la comisión.'
-      : 'La calificación quedó guardada, pero el usuario todavía no tiene una wallet vinculada a su cuenta de Kiba. Tiene que abrir signUrl: ahí se le indica cómo vincularla y después firma la calificación. Kiba paga la comisión.',
+      ? 'La calificación quedó guardada, pero todavía no está en la red: el usuario tiene que abrir signUrl y firmarla con su wallet.'
+      : 'La calificación quedó guardada, pero el usuario todavía no tiene una wallet vinculada a su cuenta de Kiba. Tiene que abrir signUrl: ahí se le indica cómo vincularla y después firma la calificación.',
+    'La firma demuestra que la calificación es suya: nadie puede calificar por él, ni siquiera Kiba. No le cuesta nada: si su wallet muestra una comisión, la paga Kiba.',
   ];
   if (hasWallet && !counts) {
     steps.push('Sus llamadas anteriores a este servicio se registraron antes de que vinculara su wallet, así que la calificación empezará a contar en la reputación cuando haga una llamada pagada con la wallet ya vinculada.');

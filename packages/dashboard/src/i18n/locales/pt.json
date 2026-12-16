@@ -1052,7 +1052,7 @@
   },
   "ratings": {
     "title": "Este serviço foi útil?",
-    "hint": "Sua avaliação fica pública na Stellar, assinada com a sua wallet. Não custa nada: a Kiba paga a taxa da rede.",
+    "hint": "Para publicar sua avaliação na Stellar, assine com a sua wallet. Assim fica comprovado que ela é sua: ninguém pode avaliar por você, nem mesmo a Kiba. Não cobramos nada: se a sua wallet mostrar uma taxa, quem paga é a Kiba.",
     "up": "Sim, ajudou",
     "down": "Não ajudou",
     "why_up": "O que foi melhor?",

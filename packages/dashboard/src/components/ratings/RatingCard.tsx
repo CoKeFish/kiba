@@ -259,7 +259,10 @@ export function RatingCard({ service }: { service: string }) {
           <h3 className="text-base font-semibold" style={{ fontFamily: "var(--font-display)" }}>
             {t("ratings.title")}
           </h3>
-          <p className="text-sm text-[var(--color-fg-muted)]">{t("ratings.hint")}</p>
+          {/* Explica por qué se firma: sobra si ya se publicó, se está enviando o no se puede calificar. */}
+          {!rated && !confirming && !st.blocked && (
+            <p className="text-sm text-[var(--color-fg-muted)]">{t("ratings.hint")}</p>
+          )}
         </div>
         {body}
         {acting && !st.counts && <p className="text-xs text-[var(--color-fg-muted)]">{t("ratings.not_counted")}</p>}
