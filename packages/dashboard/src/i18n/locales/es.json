@@ -1052,7 +1052,7 @@
   },
   "ratings": {
     "title": "¿Te sirvió este servicio?",
-    "hint": "Tu calificación queda pública en Stellar, firmada con tu wallet. No te cuesta nada: Kiba paga la comisión de la red.",
+    "hint": "Para publicar tu calificación en Stellar, fírmala con tu wallet. Así se comprueba que es tuya: nadie puede calificar por ti, ni siquiera Kiba. No te cobramos nada: si tu wallet muestra una comisión, la paga Kiba.",
     "up": "Sí, me sirvió",
     "down": "No me sirvió",
     "why_up": "¿Qué fue lo mejor?",

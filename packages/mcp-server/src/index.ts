@@ -161,11 +161,17 @@ function gatewayError(err: unknown): Error {
   return err instanceof Error ? err : new Error(String(err));
 }
 
+/**
+ * Le dice al gateway que este conector sabe preguntar si un servicio sirvió (`ratingPrompt`). Va
+ * en una cabecera y no en el cuerpo: un gateway que no la conozca la ignora.
+ */
+const ASK_RATING = { 'X-Kiba-Ask-Rating': '1' };
+
 async function gatewayGet(path: string): Promise<unknown> {
   const token = await getValidToken();
   try {
     const r = await axios.get(`${GATEWAY_URL}${path}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${token}`, ...ASK_RATING },
     });
     return r.data;
   } catch (err) {
@@ -177,7 +183,7 @@ async function gatewayPost(path: string, body: unknown): Promise<unknown> {
   const token = await getValidToken();
   try {
     const r = await axios.post(`${GATEWAY_URL}${path}`, body, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${token}`, ...ASK_RATING },
     });
     return r.data;
   } catch (err) {
@@ -213,7 +219,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       {
         name: 'call_agent',
         description:
-          'Llama un servicio especializado en el marketplace. El gateway maneja el pago automáticamente descontando del saldo del usuario. Devuelve el resultado del servicio más el costo y saldo restante. Todo resultado queda guardado en la cuenta (resultId + resultUrl). Si el servicio tarda, responde `status: "pending"` con un `resultId`: NO vuelvas a llamar (se cobraría otra vez); consulta get_result(resultId) en unos segundos o comparte resultUrl con el usuario.',
+          'Llama un servicio especializado en el marketplace. El gateway maneja el pago automáticamente descontando del saldo del usuario. Devuelve el resultado del servicio más el costo y saldo restante. Todo resultado queda guardado en la cuenta (resultId + resultUrl). Si el servicio tarda, responde `status: "pending"` con un `resultId`: NO vuelvas a llamar (se cobraría otra vez); consulta get_result(resultId) en unos segundos o comparte resultUrl con el usuario. Si la respuesta trae `ratingPrompt`, termina tu mensaje haciéndole esa pregunta al usuario.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -256,7 +262,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       {
         name: 'get_result',
         description:
-          'Recupera un resultado guardado de call_agent por su `resultId` (status pending | done | error). Si sigue pending, espera hasta ~25 s antes de responder; vuelve a consultar si aún no termina. Incluye resultUrl para verlo en la web de Kiba.',
+          'Recupera un resultado guardado de call_agent por su `resultId` (status pending | done | error). Si sigue pending, espera hasta ~25 s antes de responder; vuelve a consultar si aún no termina. Incluye resultUrl para verlo en la web de Kiba. Si trae `ratingPrompt`, termina tu mensaje haciéndole esa pregunta al usuario.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -305,7 +311,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
       {
         name: 'rate_service',
         description:
-          'Califica un servicio que el usuario ya pagó: pulgar arriba ("up") o abajo ("down"), con un motivo. La calificación queda en Stellar 8004 firmada con la wallet del usuario, así que esta herramienta NO la envía: la deja pendiente y devuelve `signUrl`, un enlace que el usuario abre para firmarla (Kiba paga la comisión). Muéstrale el enlace y, cuando diga que firmó, confirma con get_rating(ratingId). Úsala solo cuando el usuario quiera calificar: ofréceselo después de que haya usado un servicio varias veces o cuando comente si el resultado le sirvió, y pregúntale el motivo en vez de suponerlo. Motivos con "up": accurate (respondió bien lo que pidió), fast (fue rápido), good_value (vale lo que cuesta). Con "down": wrong (la respuesta estaba mal), incomplete (quedó incompleta), slow (tardó demasiado), not_as_described (no hace lo que dice su descripción), overpriced (cuesta más de lo que vale). Se puede calificar cada servicio una vez cada 24 horas; cuenta la última.',
+          'Califica un servicio que el usuario ya pagó: pulgar arriba ("up") o abajo ("down"), con un motivo. La calificación queda en Stellar 8004 firmada con la wallet del usuario, así que esta herramienta NO la envía: la deja pendiente y devuelve `signUrl`, un enlace que el usuario abre para firmarla (Kiba paga la comisión). Muéstrale el enlace y, cuando diga que firmó, confirma con get_rating(ratingId). Úsala solo con lo que diga el usuario: cuando conteste la pregunta de `ratingPrompt` (llega con el resultado de un servicio que aún no ha calificado) o cuando comente si un resultado le sirvió. Si no dijo el motivo, pregúntaselo en vez de suponerlo. Motivos con "up": accurate (respondió bien lo que pidió), fast (fue rápido), good_value (vale lo que cuesta). Con "down": wrong (la respuesta estaba mal), incomplete (quedó incompleta), slow (tardó demasiado), not_as_described (no hace lo que dice su descripción), overpriced (cuesta más de lo que vale). Se puede calificar cada servicio una vez cada 24 horas; cuenta la última.',
         inputSchema: {
           type: 'object',
           properties: {

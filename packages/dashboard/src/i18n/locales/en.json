@@ -1052,7 +1052,7 @@
   },
   "ratings": {
     "title": "Was this service useful?",
-    "hint": "Your rating is public on Stellar, signed with your wallet. It costs you nothing: Kiba pays the network fee.",
+    "hint": "To publish your rating on Stellar, sign it with your wallet. That proves it's yours: nobody can rate for you, not even Kiba. We don't charge you anything: if your wallet shows a fee, Kiba pays it.",
     "up": "Yes, it helped",
     "down": "No, it didn't",
     "why_up": "What was best?",

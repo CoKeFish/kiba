@@ -19,14 +19,14 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { catalog } from './catalog';
-import { callAndStore, getResult, licenseDtoForCall, listResults, resultDto, subCallsField } from './results';
+import { callAndStore, getResult, licenseDtoForCall, listResults, ratingPromptField, resultDto, subCallsField } from './results';
 import { getUserBalances } from './wallets';
 import { getTransactions } from './billing';
 import { explorerTxUrl } from './chain';
 import { searchMedia } from './media';
 import { callX402Url } from './x402';
 import { callExternal, isExternalService, listExternal } from './external';
-import { createRating, getRating } from './ratings';
+import { createRating, getRating, ratingPrompt } from './ratings';
 
 type ToolResult = { content: Array<{ type: 'text'; text: string }>; isError?: boolean };
 
@@ -61,7 +61,7 @@ const TOOLS = [
       openWorldHint: true,
     },
     description:
-      'Llama un servicio especializado en el marketplace. El gateway maneja el pago automáticamente descontando del saldo del usuario. Devuelve el resultado del servicio más el costo y saldo restante. Todo resultado queda guardado en la cuenta (resultId + resultUrl). Si el servicio tarda, responde `status: "pending"` con un `resultId`: NO vuelvas a llamar (se cobraría otra vez); consulta get_result(resultId) en unos segundos o comparte resultUrl con el usuario.',
+      'Llama un servicio especializado en el marketplace. El gateway maneja el pago automáticamente descontando del saldo del usuario. Devuelve el resultado del servicio más el costo y saldo restante. Todo resultado queda guardado en la cuenta (resultId + resultUrl). Si el servicio tarda, responde `status: "pending"` con un `resultId`: NO vuelvas a llamar (se cobraría otra vez); consulta get_result(resultId) en unos segundos o comparte resultUrl con el usuario. Si la respuesta trae `ratingPrompt`, termina tu mensaje haciéndole esa pregunta al usuario.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -130,7 +130,7 @@ const TOOLS = [
     name: 'get_result',
     annotations: { title: 'Get result', readOnlyHint: true, openWorldHint: false },
     description:
-      'Recupera un resultado guardado de call_agent por su `resultId` (status pending | done | error). Si sigue pending, espera hasta ~25 s antes de responder; vuelve a consultar si aún no termina. Incluye resultUrl para verlo en la web de Kiba.',
+      'Recupera un resultado guardado de call_agent por su `resultId` (status pending | done | error). Si sigue pending, espera hasta ~25 s antes de responder; vuelve a consultar si aún no termina. Incluye resultUrl para verlo en la web de Kiba. Si trae `ratingPrompt`, termina tu mensaje haciéndole esa pregunta al usuario.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -176,7 +176,7 @@ const TOOLS = [
     name: 'rate_service',
     annotations: { title: 'Rate service', readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     description:
-      'Califica un servicio que el usuario ya pagó: pulgar arriba ("up") o abajo ("down"), con un motivo. La calificación queda en Stellar 8004 firmada con la wallet del usuario, así que esta herramienta NO la envía: la deja pendiente y devuelve `signUrl`, un enlace que el usuario abre para firmarla (Kiba paga la comisión). Muéstrale el enlace y, cuando diga que firmó, confirma con get_rating(ratingId). Úsala solo cuando el usuario quiera calificar: ofréceselo después de que haya usado un servicio varias veces o cuando comente si el resultado le sirvió, y pregúntale el motivo en vez de suponerlo. Motivos con "up": accurate (respondió bien lo que pidió), fast (fue rápido), good_value (vale lo que cuesta). Con "down": wrong (la respuesta estaba mal), incomplete (quedó incompleta), slow (tardó demasiado), not_as_described (no hace lo que dice su descripción), overpriced (cuesta más de lo que vale). Se puede calificar cada servicio una vez cada 24 horas; cuenta la última.',
+      'Califica un servicio que el usuario ya pagó: pulgar arriba ("up") o abajo ("down"), con un motivo. La calificación queda en Stellar 8004 firmada con la wallet del usuario, así que esta herramienta NO la envía: la deja pendiente y devuelve `signUrl`, un enlace que el usuario abre para firmarla (Kiba paga la comisión). Muéstrale el enlace y, cuando diga que firmó, confirma con get_rating(ratingId). Úsala solo con lo que diga el usuario: cuando conteste la pregunta de `ratingPrompt` (llega con el resultado de un servicio que aún no ha calificado) o cuando comente si un resultado le sirvió. Si no dijo el motivo, pregúntaselo en vez de suponerlo. Motivos con "up": accurate (respondió bien lo que pidió), fast (fue rápido), good_value (vale lo que cuesta). Con "down": wrong (la respuesta estaba mal), incomplete (quedó incompleta), slow (tardó demasiado), not_as_described (no hace lo que dice su descripción), overpriced (cuesta más de lo que vale). Se puede calificar cada servicio una vez cada 24 horas; cuenta la última.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -264,7 +264,8 @@ export function buildMcpServer(userId: number): Server {
           if (out.newBalance) {
             clean.newBalance = { baseUnits: out.newBalance.lamports, usd: out.newBalance.usd };
           }
-          return jsonResult(clean);
+          const prompt = out.status === 'done' ? await ratingPrompt(userId, service, out.result) : null;
+          return jsonResult({ ...clean, ...(prompt ? { ratingPrompt: prompt } : {}) });
         }
         case 'call_url': {
           const a = (args ?? {}) as Record<string, unknown>;
@@ -305,6 +306,7 @@ export function buildMcpServer(userId: number): Server {
             ...resultDto(row),
             license: await licenseDtoForCall(row.id),
             ...(await subCallsField(row.id)),
+            ...(await ratingPromptField(row)),
           });
         }
         case 'list_results': {

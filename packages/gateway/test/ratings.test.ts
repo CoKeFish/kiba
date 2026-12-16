@@ -288,6 +288,8 @@ test('quien pagó un servicio puede calificarlo: queda pendiente, con un enlace 
   assert.equal(r.hasWallet, true);
   assert.equal(r.counts, true);
   assert.match(r.nextStep, /abrir signUrl y firmarla con su wallet/);
+  assert.match(r.nextStep, /nadie puede calificar por él, ni siquiera Kiba/, 'explica por qué se firma');
+  assert.match(r.nextStep, /si su wallet muestra una comisión, la paga Kiba/, 'aclara que no le cuesta');
   assert.doesNotMatch(r.nextStep, /empezará a contar/);
   assert.equal(net.builds, 0, 'crear no arma ninguna transacción');
   assert.equal(net.sent.length, 0);
@@ -301,6 +303,8 @@ test('sin wallet vinculada se puede dejar pendiente, pero no se arma nada para f
   assert.equal(r.hasWallet, false);
   assert.equal(r.counts, false);
   assert.match(r.nextStep, /todavía no tiene una wallet vinculada/);
+  assert.match(r.nextStep, /nadie puede calificar por él, ni siquiera Kiba/, 'también se explica a quien aún no tiene wallet');
+  assert.match(r.nextStep, /si su wallet muestra una comisión, la paga Kiba/);
   const err = await fails(prepareRating(sinWallet, r.ratingId), 'no_wallet');
   assert.match(err.message, /vincular tu wallet/);
   assert.equal(net.builds, 0);
