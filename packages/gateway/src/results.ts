@@ -18,6 +18,7 @@ import { attachSettlement, issueLicenseForCall, licenseDto, licenseForCall, refe
 import { fileDto, keepResultFiles, type ResultFileRow } from './files';
 import { lamportsToUsd } from './billing';
 import { observeCall } from './reputation';
+import { ratingPrompt, type RatingPrompt } from './ratings';
 
 export const CALL_WAIT_MS = Number(process.env.CALL_WAIT_MS) || 40_000;
 /** Tope del long-poll de get_result (el cliente MCP también tiene timeout). */
@@ -349,6 +350,22 @@ export async function licenseDtoForCall(callId: string): Promise<Record<string, 
 }
 
 /** DTO común a MCP y REST. `full: false` omite el cuerpo (listados). */
+/**
+ * La pregunta «¿te sirvió?» de un resultado que el asistente consultó después (ratings.ts). Las
+ * llamadas que un servicio le hace a otro no la llevan: ahí no hay nadie que conteste.
+ */
+export async function ratingPromptField(row: CallResultRow): Promise<{ ratingPrompt?: RatingPrompt }> {
+  if (row.status !== 'done' || row.parent_id) return {};
+  let result: unknown = null;
+  try {
+    result = JSON.parse(row.result ?? 'null');
+  } catch {
+    /* no es JSON: no puede ser un trabajo en curso */
+  }
+  const prompt = await ratingPrompt(Number(row.user_id), row.service, result, Number(row.completed_at ?? 0));
+  return prompt ? { ratingPrompt: prompt } : {};
+}
+
 export function resultDto(row: CallResultRow, full = true): Record<string, unknown> {
   const parse = (s: string | null) => {
     if (s == null) return undefined;

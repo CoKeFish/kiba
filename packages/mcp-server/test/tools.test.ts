@@ -184,6 +184,29 @@ test('call_agent envía POST /v1/call con service+payload', async () => {
   assert.equal(parsed.mode, 'virtual');
 });
 
+test('call_agent y get_result piden la pregunta de calificar por cabecera y la entregan tal cual', async () => {
+  const ratingPrompt = { service: 'translator', question: '¿Te sirvió el resultado de translator?', howTo: 'pregunta', reasons: { up: {}, down: {} } };
+  postQueue.push(async () => ({ data: { status: 'done', result: { translated: 'hola' }, ratingPrompt } }));
+  getQueue.push(async () => ({ data: { status: 'done', resultId: 'res_1', ratingPrompt } }));
+  const viaCall = (await callHandler('tools/call', { name: 'call_agent', arguments: { service: 'translator', payload: {} } })) as {
+    content: Array<{ text: string }>;
+  };
+  const viaResult = (await callHandler('tools/call', { name: 'get_result', arguments: { resultId: 'res_1' } })) as {
+    content: Array<{ text: string }>;
+  };
+  assert.deepEqual(calls.map((c) => c.opts?.headers?.['X-Kiba-Ask-Rating']), ['1', '1']);
+  // En el cuerpo no: un gateway anterior rechaza los campos que no conoce.
+  assert.deepEqual(Object.keys(calls[0].body as object).sort(), ['payload', 'service', 'waitMs']);
+  for (const r of [viaCall, viaResult]) assert.deepEqual(JSON.parse(r.content[0].text).ratingPrompt, ratingPrompt);
+});
+
+test('las herramientas le explican al asistente qué hacer con la pregunta de calificar', async () => {
+  const { tools } = (await callHandler('tools/list', {})) as { tools: Array<{ name: string; description: string }> };
+  for (const name of ['call_agent', 'get_result', 'rate_service']) {
+    assert.match(tools.find((t) => t.name === name)!.description, /ratingPrompt/, name);
+  }
+});
+
 test('call_agent sin service: isError true con mensaje "service required"', async () => {
   const result = (await callHandler('tools/call', {
     name: 'call_agent',

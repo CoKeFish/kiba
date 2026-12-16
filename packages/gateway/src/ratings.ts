@@ -48,6 +48,12 @@ const PENDING_TTL_S = 7 * 86_400;
 const MAX_FEE_XLM = Number(process.env.KIBA_RATING_MAX_FEE_XLM) || 1;
 /** Una transacción armada se reutiliza mientras le quede al menos este tiempo de validez. */
 const REUSE_MIN_LEFT_S = 120;
+/** Tiempo mínimo entre dos preguntas a la misma cuenta: un pedido que usa varios servicios trae una sola. */
+const PROMPT_GAP_S = 600;
+/** Lo que la respuesta de una llamada espera por la pregunta, como mucho. */
+const PROMPT_WAIT_MS = 2_000;
+/** Un resultado que se consulta más tarde que esto ya no trae la pregunta. */
+const PROMPT_MAX_AGE_S = 3600;
 
 /** Formato de la calificación en 8004: 100 = sirvió, 0 = no sirvió. */
 const VALUE_UP = 100n;
@@ -517,6 +523,82 @@ export async function createRating(userId: number, input: CreateRatingInput, ret
   const row = (await loadRow(id))!;
   const counts = wallet ? await countsFor(userId, input.service, wallet.address) : false;
   return { ...dto(row), hasWallet: Boolean(wallet), counts, nextStep: nextStep(Boolean(wallet), counts) };
+}
+
+// ─── Preguntar desde el asistente ───────────────────────────────────────────
+
+/** Lo que acompaña a la respuesta de una llamada para que el asistente pregunte si sirvió. */
+export interface RatingPrompt {
+  service: string;
+  question: string;
+  /** Qué hace el asistente con la pregunta y con lo que conteste el usuario. */
+  howTo: string;
+  reasons: Record<Thumb, Record<string, string>>;
+}
+
+/** Un trabajo largo que el servicio todavía no termina (p. ej. un modelo 3D): aún no hay qué calificar. */
+function stillWorking(result: unknown): boolean {
+  const r = result as { taskId?: unknown; status?: unknown } | null;
+  return typeof r?.taskId === 'string' && typeof r.status === 'string' && /^(pending|queued|in[_ -]?progress|processing|running)$/i.test(r.status);
+}
+
+/** `p`, o un error si tarda más de `ms`. */
+async function within<T>(p: Promise<T>, ms: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    return await Promise.race([
+      p,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error(`sin respuesta en ${ms} ms`)), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * La pregunta «¿te sirvió?» para la respuesta de una llamada hecha desde un asistente, o null si
+ * no toca hacerla. Se hace una sola vez por cuenta y servicio, conteste o no, y solo a quien puede
+ * calificar y no lo ha hecho. Va igual sea cual sea la respuesta del servicio: preguntar solo
+ * cuando sale bien inflaría los puntajes.
+ *
+ * Nunca lanza ni demora la llamada más de PROMPT_WAIT_MS: la respuesta del servicio va primero.
+ */
+export async function ratingPrompt(userId: number, service: string, result: unknown, completedAt = nowS()): Promise<RatingPrompt | null> {
+  try {
+    const now = nowS();
+    if (!ratingsEnabled() || stillWorking(result) || now - completedAt > PROMPT_MAX_AGE_S) return null;
+    const done = await db
+      .prepare(
+        `SELECT 1 FROM service_rating_prompts WHERE user_id = ? AND service = ?
+         UNION ALL SELECT 1 FROM service_ratings WHERE user_id = ? AND service = ? AND status IN ('pending', 'confirmed') LIMIT 1`,
+      )
+      .get(userId, service, userId, service);
+    if (done) return null;
+    const wallet = await linkedWallet(userId);
+    await within(eligibility(userId, service, wallet?.address ?? null), PROMPT_WAIT_MS);
+    // Con varias llamadas a la vez, solo una se lleva el turno.
+    const turn = await db
+      .prepare('UPDATE users SET rating_prompted_at = ? WHERE id = ? AND (rating_prompted_at IS NULL OR rating_prompted_at <= ?) RETURNING id')
+      .get(now, userId, now - PROMPT_GAP_S);
+    if (!turn) return null;
+    const first = await db
+      .prepare('INSERT INTO service_rating_prompts (user_id, service, asked_at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING RETURNING service')
+      .get(userId, service, now);
+    if (!first) return null;
+  } catch (err) {
+    if (!(err instanceof RatingError)) console.log(`[calificaciones] sin pregunta para ${service}:`, (err as Error).message);
+    return null;
+  }
+  const labels = (codes: readonly string[]) => Object.fromEntries(codes.map((code) => [code, REASON_LABELS[code]]));
+  return {
+    service,
+    question: `¿Te sirvió el resultado de ${service}? Dime si fue bueno o malo y por qué.`,
+    howTo:
+      'Después de darle el resultado al usuario, termina tu respuesta con esta pregunta, en su idioma. Cuando conteste, llama a rate_service con el motivo de `reasons` que corresponda a lo que dijo (si no dijo por qué, pregúntaselo) y dale el enlace signUrl para que firme y la publique. Califica solo con lo que diga el usuario: no contestes por él ni le sugieras una nota. Si no contesta o no quiere, no insistas.',
+    reasons: { up: labels(RATING_REASONS.up), down: labels(RATING_REASONS.down) },
+  };
 }
 
 // ─── Armar para firmar ──────────────────────────────────────────────────────

@@ -18,6 +18,7 @@ import {
   getResult,
   licenseDtoForCall,
   listResults,
+  ratingPromptField,
   relatedResults,
   resolveParentCall,
   resultDto,
@@ -86,6 +87,7 @@ import {
   feedbackDocument,
   getRating,
   prepareRating,
+  ratingPrompt,
   ratingState,
   ratingsEnabled,
   runRatingsJob,
@@ -1374,6 +1376,9 @@ app.delete('/v1/agents/:service', requireAuth, async (req, res) => {
   }
 });
 
+/** ¿Pide la pregunta de calificar? La cabecera la manda el conector kiba-mcp, no el panel ni el SDK. */
+const asksRating = (req: Request) => req.get('x-kiba-ask-rating') === '1' && !req.get('x-kiba-parent-call');
+
 app.post('/v1/call', requireAuth, async (req, res) => {
   const { service, payload } = req.body ?? {};
   if (!service) return res.status(400).json({ error: 'service required' });
@@ -1415,7 +1420,10 @@ app.post('/v1/call', requireAuth, async (req, res) => {
       // Un servicio que paga a otro mientras sirve una llamada (ctx.kiba del SDK) la señala aquí.
       parentId: await resolveParentCall(req.get('x-kiba-parent-call')),
     });
-    res.json(result);
+    // La pregunta «¿te sirvió?» solo va a los asistentes que saben hacerla (kiba-mcp).
+    const prompt =
+      asksRating(req) && result.status === 'done' ? await ratingPrompt(req.bearerUser!.id, service, result.result) : null;
+    res.json({ ...result, ...(prompt ? { ratingPrompt: prompt } : {}) });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'unknown error';
     res.status(500).json({ error: msg });
@@ -1779,6 +1787,7 @@ app.get('/v1/results/:id', requireAuth, async (req, res) => {
     related: await Promise.all(
       related.map(async (r) => ({ ...resultDto(r), files: (await filesForResult(r.id)).map(fileDto) })),
     ),
+    ...(asksRating(req) ? await ratingPromptField(row) : {}),
   });
 });
 

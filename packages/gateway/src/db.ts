@@ -798,6 +798,17 @@ async function runInit(): Promise<void> {
   // de contar) y cuándo se revisó en la red por última vez.
   await pool.query(`ALTER TABLE service_ratings ADD COLUMN IF NOT EXISTS revoked_at BIGINT`);
   await pool.query(`ALTER TABLE service_ratings ADD COLUMN IF NOT EXISTS chain_checked_at BIGINT`);
+  // A quién se le preguntó ya, desde su asistente, si un servicio le sirvió: una vez por cuenta y
+  // servicio, conteste o no. `rating_prompted_at` espacia las preguntas de una misma cuenta.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS service_rating_prompts (
+      user_id BIGINT NOT NULL,
+      service TEXT NOT NULL,
+      asked_at BIGINT NOT NULL,
+      PRIMARY KEY (user_id, service)
+    )
+  `);
+  await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS rating_prompted_at BIGINT`);
 
   // Puntaje de reputación de cada servicio (profile.ts), con la versión de la fórmula y la semana
   // para la que se calculó. Una fila por servicio, versión y semana: queda la historia.
