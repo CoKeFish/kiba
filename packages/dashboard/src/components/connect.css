@@ -41,7 +41,7 @@
   align-self: flex-start;
   padding: 10px 14px;
   border-radius: 16px 16px 16px 4px;
-  border: 2px solid var(--c-ink);
+  border: 1px solid var(--color-border);
   background: var(--tone-soft);
   font-size: 16px;
   line-height: 1.4;

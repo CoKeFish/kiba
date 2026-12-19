@@ -41,7 +41,7 @@
   list-style: disc;
   border-radius: 14px;
   background: var(--color-bg-card);
-  border: 1.5px solid color-mix(in srgb, var(--c-ink) 14%, transparent);
+  border: 1px solid var(--color-border);
   font-size: 15px;
   color: var(--color-fg-muted);
   display: flex;
@@ -66,5 +66,5 @@
 .set-assistants .k-empty__title {
   font-size: 18px;
 }
-.set-reveals li::marker { color: var(--c-ink); }
+.set-reveals li::marker { color: var(--color-primary); }
 .k-panel--tone .k-toggle-row__title { font-family: var(--font-display); font-size: 22px; font-weight: 800; }

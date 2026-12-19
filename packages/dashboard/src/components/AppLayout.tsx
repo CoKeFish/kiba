@@ -67,8 +67,8 @@ export function AppLayout() {
     <>
       <Link
         to="/app/billing"
-        className="k-panel k-panel--sticker k-panel--tone k-tone-green"
-        style={{ display: "block", padding: "12px 16px", textDecoration: "none", color: "inherit", boxShadow: "var(--sticker-shadow-sm)" }}
+        className="k-panel k-panel--tone k-tone-green"
+        style={{ display: "block", padding: "12px 16px", textDecoration: "none", color: "inherit" }}
       >
         <span style={{ fontSize: 14, fontWeight: 600, color: "var(--color-fg-muted)" }}>{t("home.balance")}</span>
         <span style={{ display: "block", fontFamily: "var(--font-display)", fontWeight: 800, fontSize: 24, lineHeight: 1.15 }}>

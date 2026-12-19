@@ -1,7 +1,7 @@
 /* Estilos propios de la web de desarrollador, sobre el kit k-* compartido.
    Solo tokens del sistema (styles/globals.css de @kiba/shared). */
 
-/* ── Inicio: lo ganado es la cifra protagonista (héroe pegatina) ─────── */
+/* ── Inicio: lo ganado es la cifra protagonista (héroe destacado) ────── */
 .dev-earn { align-items: start; }
 .dev-earn__label { margin: 0; font-family: var(--font-display); font-size: 19px; font-weight: 700; color: var(--c-ink); }
 .dev-earn__value {
@@ -25,7 +25,7 @@
 .dev-earn__stat {
   padding: 12px 14px;
   border-radius: 16px;
-  border: 2px solid var(--c-ink);
+  border: 1px solid var(--color-border);
   background: var(--color-bg-card);
 }
 .dev-earn__stat dt { font-size: 14px; color: var(--color-fg-muted); }
@@ -76,7 +76,7 @@
 .dev-form__actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
 .dev-form input[type="number"] { max-width: 220px; }
 
-/* Precios rápidos: fichas pegatina, la elegida se levanta */
+/* Precios rápidos: fichas; la elegida toma el acento */
 .dev-presets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 760px) { .dev-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .dev-preset {
@@ -87,19 +87,19 @@
   text-align: left;
   padding: 12px 14px;
   border-radius: 16px;
-  border: 2px solid color-mix(in srgb, var(--c-ink) 18%, transparent);
+  border: 1.5px solid var(--color-border-strong);
   background: var(--color-bg-card);
   color: var(--color-fg);
   font-family: var(--font-sans);
   cursor: pointer;
-  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
 }
-.dev-preset:hover { border-color: var(--c-ink); }
+.dev-preset:hover { border-color: var(--color-brand); }
 .dev-preset[aria-pressed="true"] {
-  border-color: var(--c-ink);
-  background: var(--tone-soft);
-  box-shadow: var(--sticker-shadow-sm);
-  transform: translate(-1px, -1px);
+  border-color: var(--color-brand);
+  background: var(--color-primary-soft);
+  box-shadow: var(--ring);
 }
 .dev-preset__title { margin: 0; font-size: 15px; font-weight: 700; }
 .dev-preset__price {
@@ -122,7 +122,7 @@
 /* ── Lista de servicios: cada uno con su personaje ────────────────────── */
 .dev-services {
   display: flex; flex-direction: column; margin: 6px 20px 18px;
-  border: var(--sticker-border); border-radius: 16px; box-shadow: var(--sticker-shadow-sm);
+  border: 1px solid var(--color-border); border-radius: 16px;
   background: var(--color-bg-card); overflow: hidden;
 }
 .dev-services--grid {
@@ -132,7 +132,7 @@
 @media (max-width: 860px) { .dev-services--grid { grid-template-columns: minmax(0, 1fr); } }
 .dev-service { display: flex; gap: 16px; align-items: flex-start; padding: 18px 24px; border-top: 1px solid var(--color-border); }
 .dev-service:first-child { border-top: none; }
-.dev-services--grid .dev-service { border: var(--sticker-border); border-radius: 18px; box-shadow: var(--sticker-shadow-sm); background: var(--color-bg-card); }
+.dev-services--grid .dev-service { border: 1px solid var(--color-border); border-radius: 18px; box-shadow: var(--shadow-1); background: var(--color-bg-card); }
 .dev-service__mascot { width: 52px; height: 52px; object-fit: contain; flex-shrink: 0; }
 .dev-service__body { flex: 1; min-width: 0; }
 .dev-service__top { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
@@ -163,24 +163,23 @@
 
 /* ── Publicar: lista de pasos y consejos ──────────────────────────────── */
 .dev-tips { margin: 0; padding-left: 20px; list-style: disc; display: flex; flex-direction: column; gap: 10px; font-size: 16px; color: var(--color-fg); }
-.dev-tips li::marker { color: var(--c-ink); }
+.dev-tips li::marker { color: var(--color-primary); }
 
-/* ── Precios: cómo funciona (tres fichas pegatina) ────────────────────── */
+/* ── Precios: cómo funciona (tres fichas teñidas con su color) ────────── */
 .dev-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 900px) { .dev-facts { grid-template-columns: minmax(0, 1fr); } }
 .dev-fact {
   padding: 18px 18px 20px;
   border-radius: 18px;
-  border: 2px solid var(--c-ink);
+  border: 1px solid var(--tone-line);
   background: var(--tone-soft);
 }
 .dev-fact__icon {
   width: 44px;
   height: 44px;
   border-radius: 14px;
-  border: 2px solid var(--c-ink);
-  background: var(--tone);
-  color: var(--c-ink);
+  background: color-mix(in srgb, var(--tone) 22%, white);
+  color: var(--tone-ink);
   display: grid;
   place-items: center;
 }
@@ -193,16 +192,16 @@
 .dev-share { display: flex; align-items: center; gap: 10px; width: 190px; min-width: 0; flex-shrink: 0; }
 .dev-share__track {
   flex: 1;
-  height: 12px;
+  height: 10px;
   border-radius: 999px;
-  border: 2px solid var(--c-ink);
-  background: var(--color-bg-card);
+  background: var(--color-bg-sunken);
+  box-shadow: inset 0 0 0 1px var(--color-border);
   overflow: hidden;
 }
-.dev-share__fill { height: 100%; background: var(--share-color, var(--color-brand)); }
+.dev-share__fill { height: 100%; border-radius: 999px; background: var(--share-color, var(--color-brand)); }
 .dev-share .k-hint { width: 42px; text-align: right; font-family: var(--font-display); font-weight: 700; color: var(--c-ink); }
 @media (max-width: 640px) { .dev-share { width: 100px; } }
-.dev-dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--c-ink); flex-shrink: 0; }
+.dev-dot { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1); flex-shrink: 0; }
 
 /* ── Cobros ───────────────────────────────────────────────────────────── */
 .dev-wallet {
@@ -210,15 +209,13 @@
   align-items: center;
   gap: 6px;
   padding: 8px 8px 8px 16px;
-  border-radius: 14px;
-  border: 2px solid var(--c-ink);
-  background: var(--c-ink);
-  color: #f0edfa;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-sunken);
+  color: var(--color-fg);
   font-family: var(--font-mono);
-  font-size: 15px;
+  font-size: 14px;
 }
-.dev-wallet .k-btn--ghost { color: #f0edfa; }
-.dev-wallet .k-btn--ghost:hover:not(:disabled) { background: rgb(255 255 255 / 0.12); color: #fff; }
 .dev-wallet + .dev-wallet { margin-top: 8px; }
 .dev-wallet span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dev-payout-actions { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 20px; }
@@ -246,7 +243,7 @@
   gap: 8px;
   padding: 14px;
   border-radius: 16px;
-  border: 2px solid var(--c-ink);
+  border: 1px solid var(--tone-line);
   background: var(--tone-soft);
 }
 .dev-gate__benefits .dev-fact__icon { width: 40px; height: 40px; }
@@ -269,14 +266,14 @@
   width: 56px;
   height: 56px;
   border-radius: 50%;
-  border: 2px solid var(--c-ink);
+  border: 1.5px solid var(--color-border-strong);
   cursor: grab;
   touch-action: none;
   display: grid;
   place-items: center;
   color: var(--c-ink);
   background: var(--c-yellow);
-  box-shadow: var(--sticker-shadow-sm);
+  box-shadow: var(--shadow-2);
 }
 .dev-fab:hover { background: #ffe27a; }
 .dev-fab-panel {
@@ -284,8 +281,8 @@
   z-index: 9998;
   width: 300px;
   padding: 16px;
-  border: var(--sticker-border);
-  box-shadow: var(--sticker-shadow);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-3);
 }
 .dev-fab-panel__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
 .dev-fab-panel__links { display: flex; flex-direction: column; gap: 1px; margin-bottom: 12px; }

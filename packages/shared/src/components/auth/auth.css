@@ -72,7 +72,7 @@
   font-size: 18px;
   color: var(--color-fg);
 }
-.auth-brand__points li::marker { color: var(--c-ink); }
+.auth-brand__points li::marker { color: var(--color-primary); }
 .auth-brand__cast {
   position: relative;
   flex: 1;

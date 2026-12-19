@@ -66,7 +66,7 @@ export function Panel({
   children?: ReactNode;
   /** Cuerpo sin relleno lateral (para listas y tablas de borde a borde). */
   flush?: boolean;
-  /** Protagonista de la página: contorno de tinta y sombra dura. */
+  /** Protagonista de la página: borde de acento y resplandor (como la tarjeta destacada de la landing). */
   sticker?: boolean;
   /** Fondo con el color de la sección. */
   tinted?: boolean;

@@ -55,7 +55,7 @@
   gap: 10px;
   padding: 16px;
   border-radius: 14px;
-  border: 1.5px solid color-mix(in srgb, var(--c-ink) 14%, transparent);
+  border: 1px solid var(--color-border);
 }
 .wallet-box--row { flex-direction: row; align-items: flex-start; gap: 16px; }
 .wallet-box__col { display: flex; flex-direction: column; gap: 8px; min-width: 0; align-items: flex-start; }
@@ -67,7 +67,7 @@
 
 .wallet-charges {
   list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; font-size: 15px;
-  border: var(--sticker-border); border-radius: 16px; box-shadow: var(--sticker-shadow-sm);
+  border: 1px solid var(--color-border); border-radius: 16px;
   background: var(--color-bg-card); overflow: hidden;
 }
 .wallet-charges li { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 10px 16px; }

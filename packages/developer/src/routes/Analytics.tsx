@@ -26,7 +26,8 @@ export default function PublisherAnalytics() {
   const { t } = useTranslation();
   const barColor = useToken("--c-green", "#4fb94f");
   const ink = useToken("--c-ink", "#1e1830");
-  const grid = useToken("--color-bg-sunken", "#eef2f6");
+  const grid = useToken("--color-bg-sunken", "#f8fafc");
+  const axis = useToken("--paper-400", "#e2e8f0");
   const { data, isLoading } = useQuery({
     queryKey: ["publisher-overview"],
     queryFn: api.publisherOverview,
@@ -83,7 +84,7 @@ export default function PublisherAnalytics() {
                 <XAxis
                   dataKey="label"
                   tickLine={false}
-                  axisLine={{ stroke: ink, strokeWidth: 2 }}
+                  axisLine={{ stroke: axis }}
                   tick={{ fontSize: 13, fill: ink }}
                   interval="preserveStartEnd"
                   minTickGap={16}
@@ -91,13 +92,13 @@ export default function PublisherAnalytics() {
                 <YAxis allowDecimals={false} tickLine={false} axisLine={false} tick={{ fontSize: 13, fill: ink }} />
                 <Tooltip
                   cursor={{ fill: grid }}
-                  contentStyle={{ borderRadius: 12, border: `2px solid ${ink}`, boxShadow: `3px 3px 0 ${ink}`, fontSize: 14 }}
+                  contentStyle={{ borderRadius: 12, border: "1px solid var(--color-border)", boxShadow: "var(--shadow-2)", fontSize: 14 }}
                   formatter={(value: number, _name, item) => [
                     `${value.toLocaleString()} · ${formatUsd((item.payload as { earned_usd: number }).earned_usd)}`,
                     t("dev.analytics.calls"),
                   ]}
                 />
-                <Bar dataKey="calls" fill={barColor} stroke={ink} strokeWidth={2} radius={[6, 6, 0, 0]} maxBarSize={30} />
+                <Bar dataKey="calls" fill={barColor} radius={[6, 6, 0, 0]} maxBarSize={30} />
               </BarChart>
             </ResponsiveContainer>
           </div>

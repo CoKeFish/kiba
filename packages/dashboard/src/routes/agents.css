@@ -14,14 +14,13 @@
   left: 18px;
   top: 50%;
   transform: translateY(-50%);
-  color: var(--c-ink);
+  color: var(--color-fg-subtle);
   pointer-events: none;
 }
 .svc-search__field .k-input {
   padding-left: 50px;
-  height: 58px;
-  font-size: 19px;
-  border-color: var(--c-ink);
+  height: 56px;
+  font-size: 18px;
 }
 .svc-suggest {
   display: flex;
@@ -33,24 +32,26 @@
 }
 .svc-suggest__chip {
   height: 34px;
-  padding: 1px 14px 0;
+  padding: 0 14px;
   border-radius: 999px;
-  border: 2px solid color-mix(in srgb, var(--c-ink) 25%, transparent);
+  border: 1.5px solid var(--color-border-strong);
   background: var(--color-bg-card);
-  font-family: var(--font-display);
-  font-size: 15px;
+  font-family: var(--font-sans);
+  font-size: 14px;
   font-weight: 700;
-  color: var(--c-ink);
+  color: var(--color-fg);
   cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
 }
-.svc-suggest__chip:hover { border-color: var(--c-ink); }
+.svc-suggest__chip:hover { border-color: var(--color-brand); background: var(--color-accent); }
 
 .svc-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 20px;
 }
-/* Tarjeta con la franja del color de su personaje, como la lista de la landing. */
+/* Tarjeta con la franja del color de su personaje; al pasar se levanta con
+   resplandor, como las tarjetas de servicios de la landing. */
 .svc-card {
   position: relative;
   display: flex;
@@ -58,9 +59,8 @@
   gap: 12px;
   padding: 20px 22px 20px 28px;
   overflow: hidden;
-  border: var(--sticker-border);
-  box-shadow: var(--sticker-shadow-sm);
-  transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  transition: transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out);
 }
 .svc-card::before {
   content: "";
@@ -68,13 +68,13 @@
   left: 0;
   top: 0;
   bottom: 0;
-  width: 8px;
+  width: 6px;
   background: var(--tone);
 }
 .svc-card:hover {
-  border-color: var(--c-ink);
-  box-shadow: var(--sticker-shadow);
-  transform: translate(-2px, -2px);
+  border-color: color-mix(in srgb, var(--color-brand) 45%, transparent);
+  box-shadow: var(--glow-md);
+  transform: translateY(-4px);
 }
 @media (prefers-reduced-motion: reduce) { .svc-card { transition: none; } .svc-card:hover { transform: none; } }
 .svc-card__top {
@@ -88,8 +88,7 @@
   flex-shrink: 0;
   display: grid;
   place-items: center;
-  border-radius: 18px;
-  border: 2px solid var(--c-ink);
+  border-radius: 16px;
   background: var(--tone-soft);
 }
 .svc-card__mascot img {
