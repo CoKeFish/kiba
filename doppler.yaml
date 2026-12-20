@@ -1,0 +1,10 @@
+setup:
+  - project: kiba
+    config: loc
+    path: .
+  - project: kiba
+    config: web
+    path: packages/dashboard
+  - project: kiba
+    config: web
+    path: packages/landing
