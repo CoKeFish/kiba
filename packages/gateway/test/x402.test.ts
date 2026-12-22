@@ -19,6 +19,7 @@ import type { PaymentRequirements, SchemeNetworkClient } from '@x402/core/types'
 import { USDC_TESTNET_ADDRESS } from '@x402/stellar';
 import { db, initDb, pool } from '../src/db';
 import { getBalance } from '../src/billing';
+import { setDailyLimit } from '../src/limits';
 import { assertAllowedUrl, callX402Url, pickStellarRequirements, setX402Scheme, X402_NETWORK } from '../src/x402';
 
 /** Esquema de pago simulado: firma "algo" sin tocar la cadena y anota qué se le pidió. */
@@ -199,7 +200,13 @@ test('precio por encima de maxUsd: no cobra ni firma', async () => {
   await assert.rejects(callX402Url({ userId: uid, url: `${base}/caro` }), /límite es 1 USD/);
   assert.equal(await getBalance(uid), 50_000_000);
   assert.equal(signed.length, 0);
-  // Con autorización explícita sí paga.
+  // Con autorización explícita ya no lo frena el tope por llamada, pero sí el límite diario de
+  // la cuenta (1 USD por defecto), también sin cobrar ni firmar.
+  await assert.rejects(callX402Url({ userId: uid, url: `${base}/caro`, maxUsd: 3 }), /límite diario insuficiente/);
+  assert.equal(await getBalance(uid), 50_000_000);
+  assert.equal(signed.length, 0);
+  // Con autorización explícita y un límite diario que lo permite, sí paga.
+  await setDailyLimit(uid, 50_000_000);
   const out = await callX402Url({ userId: uid, url: `${base}/caro`, maxUsd: 3 });
   assert.equal(out.paid, true);
   assert.equal(out.cost.lamports, 25_000_000);
