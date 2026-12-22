@@ -29,11 +29,9 @@ import {
   authenticate,
   createUser,
   getUser,
-  getUserByToken,
   setAutoSettle,
   setPublisher,
   signJwt,
-  verifyJwt,
 } from './auth';
 import {
   authorizeSession,
@@ -66,6 +64,9 @@ import {
   removeExternal,
 } from './external';
 import { assertTopupAllowed, creditStatus, expireCredits, getBalance, getTransactions, lamportsToUsd, topup } from './billing';
+import { defaultLimitLamports, fmtUsd, limitMode } from './limits';
+import { loadSession, requireAuth } from './http-auth';
+import { mountLimitRoutes, sendLimitError } from './limits-http';
 import {
   getPaymentProvider,
   getProvider,
@@ -152,7 +153,6 @@ import {
 } from './agents';
 import {
   createApiKey,
-  getUserByApiKey,
   listApiKeys,
   listOAuthConnections,
   revokeApiKey,
@@ -237,69 +237,12 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
 // ─── Session middleware ───────────────────────────────────────
-interface SessionUser {
-  id: number;
-  email: string;
-}
-declare global {
-  namespace Express {
-    interface Request {
-      user?: SessionUser;
-      bearerUser?: { id: number; email: string };
-    }
-  }
-}
-
-function loadSession(req: Request, _res: Response, next: NextFunction) {
-  const cookie = req.cookies?.session;
-  if (!cookie) return next();
-  const payload = verifyJwt<SessionUser>(cookie);
-  if (payload) req.user = { id: payload.id, email: payload.email };
-  next();
-}
-
 function requireSession(req: Request, res: Response, next: NextFunction) {
   if (!req.user) {
     const next_url = req.originalUrl;
     return res.redirect(`/login?next=${encodeURIComponent(next_url)}`);
   }
   next();
-}
-
-/**
- * Auth middleware that accepts EITHER:
- *   - Session cookie (set on /login, used by the dashboard)
- *   - Bearer token (OAuth-issued or API key, used by MCP/SDK clients)
- *
- * Populates req.bearerUser so downstream handlers don't care which path was used.
- */
-async function requireAuth(req: Request, res: Response, next: NextFunction) {
-  // 1. Session cookie (loadSession ran first via app.use)
-  if (req.user) {
-    req.bearerUser = { id: req.user.id, email: req.user.email };
-    return next();
-  }
-  // 2. Bearer token
-  try {
-    const auth = req.header('Authorization');
-    if (auth?.startsWith('Bearer ')) {
-      const token = auth.slice(7);
-      // Try OAuth-issued tokens first
-      let user = await getUserByToken(token);
-      // Then try API keys (sk_live_*)
-      if (!user) {
-        const apiUser = await getUserByApiKey(token);
-        if (apiUser) user = await getUser(apiUser.id);
-      }
-      if (user) {
-        req.bearerUser = { id: user.id, email: user.email };
-        return next();
-      }
-    }
-    res.status(401).json({ error: 'authentication required' });
-  } catch (e) {
-    res.status(500).json({ error: (e as Error).message });
-  }
 }
 
 function wantsJson(req: Request): boolean {
@@ -943,6 +886,9 @@ app.get('/v1/me', requireAuth, async (req, res) => {
   });
 });
 
+// ─── Límite diario de gasto (limits.ts): GET y PUT /v1/limits ───────────────
+mountLimitRoutes(app);
+
 app.get('/v1/balance', requireAuth, async (req, res) => {
   // Primero los créditos: al consultarlos se vence lo que ya caducó.
   const credit = await creditStatus(req.bearerUser!.id);
@@ -1404,6 +1350,7 @@ app.post('/v1/call', requireAuth, async (req, res) => {
       });
       return res.json(out);
     } catch (err) {
+      if (sendLimitError(err, res)) return;
       return res.status(502).json({ error: err instanceof Error ? err.message : 'unknown error' });
     }
   }
@@ -1425,6 +1372,8 @@ app.post('/v1/call', requireAuth, async (req, res) => {
       asksRating(req) && result.status === 'done' ? await ratingPrompt(req.bearerUser!.id, service, result.result) : null;
     res.json({ ...result, ...(prompt ? { ratingPrompt: prompt } : {}) });
   } catch (err) {
+    // La cuenta llegó a su límite diario: no se cobró nada. 429 con los números del límite.
+    if (sendLimitError(err, res)) return;
     const msg = err instanceof Error ? err.message : 'unknown error';
     res.status(500).json({ error: msg });
   }
@@ -1454,6 +1403,7 @@ app.post('/v1/x402/call', requireAuth, async (req, res) => {
     });
     res.json(out);
   } catch (err) {
+    if (sendLimitError(err, res)) return;
     const msg = err instanceof Error ? err.message : 'unknown error';
     res.status(502).json({ error: msg });
   }
@@ -2043,6 +1993,7 @@ void initDb()
       );
       console.log(`  DB: Postgres`);
       console.log(`  asset=${ASSET}`);
+      console.log(`  límite diario: modo ${limitMode()}, por defecto ${fmtUsd(defaultLimitLamports())} USD por cuenta`);
     });
   })
   .catch((err) => {
