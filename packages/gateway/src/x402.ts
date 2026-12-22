@@ -41,6 +41,7 @@ import { assertAllowedUrl } from './net-guard';
 import { enqueueChainTask } from './treasury-queue';
 import { isMppChallenge, mppAuthorization, readMppQuote, readMppReceipt } from './mpp';
 import { resultUrl } from './results';
+import { chargeAmount, confirmSpend, releaseSpend, reserveSpend, type SpendReservation } from './limits';
 
 /** Red x402 (CAIP-2) derivada de STELLAR_NETWORK, igual que el resto del gateway. */
 export const X402_NETWORK: `stellar:${string}` =
@@ -291,7 +292,7 @@ export async function probePaidUrl(url: string, method = 'GET', body?: unknown):
   }
   const required = httpClient().getPaymentRequiredResponse((n) => first.headers.get(n), first.body);
   const accept = pickStellarRequirements(required.accepts ?? []);
-  return { kind: 'x402', lamports: Number(BigInt(accept.amount)), network: accept.network, payTo: accept.payTo };
+  return { kind: 'x402', lamports: chargeAmount(accept.amount, `la API ${u.host}`), network: accept.network, payTo: accept.payTo };
 }
 
 // ─── entrada principal ─────────────────────────────────────────────────────
@@ -350,7 +351,14 @@ export async function callX402Url(args: X402CallArgs): Promise<X402CallResult> {
     throw err;
   }
   // `price` es lo que cobra la API; `lamports`, lo que paga el usuario (precio más comisión).
-  const price = Number(BigInt(accept.amount));
+  // Tiene que ser un entero que no sea negativo; si no, la llamada no se paga.
+  let price: number;
+  try {
+    price = chargeAmount(accept.amount, `la API ${u.host}`);
+  } catch (err) {
+    await closeResult(resultId, { error: (err as Error).message });
+    throw err;
+  }
   const fee = args.feeBps ? Math.ceil((price * args.feeBps) / 10_000) : 0;
   const lamports = price + fee;
   const capLamports = usdToLamports(maxUsd);
@@ -358,6 +366,16 @@ export async function callX402Url(args: X402CallArgs): Promise<X402CallResult> {
     const msg = `la API cobra ${lamportsToUsd(lamports).toFixed(4)} USD por esta llamada y el límite es ${maxUsd} USD; repite con maxUsd para autorizarlo`;
     await closeResult(resultId, { error: msg });
     throw new Error(msg);
+  }
+
+  // Límite diario (limits.ts): lo que paga el usuario se aparta del día ANTES de cobrar. Si no
+  // cabe, lanza y la llamada termina aquí, sin cobro. Desde aquí el cupo sigue al dinero.
+  let cap: SpendReservation | null;
+  try {
+    cap = await reserveSpend({ userId: args.userId, lamports, service, callId: resultId });
+  } catch (err) {
+    await closeResult(resultId, { error: (err as Error).message });
+    throw err;
   }
 
   // 3. Cobro al usuario: crédito primero, si no su depósito.
@@ -377,6 +395,7 @@ export async function callX402Url(args: X402CallArgs): Promise<X402CallResult> {
   if (virtual >= lamports) {
     const d = await debit({ userId: args.userId, lamports, service, metadata: meta });
     if (!d.ok) {
+      await releaseSpend(cap);
       await closeResult(resultId, { error: d.error });
       throw new Error(`debit failed: ${d.error}`);
     }
@@ -389,16 +408,20 @@ export async function callX402Url(args: X402CallArgs): Promise<X402CallResult> {
     left = hold.left;
   } else if (hold.reason === 'insufficient') {
     const msg = `depósito insuficiente: la API cobra ${lamportsToUsd(lamports).toFixed(4)} USD y quedan ${lamportsToUsd(hold.available).toFixed(4)} USD; recarga el depósito`;
+    await releaseSpend(cap);
     await closeResult(resultId, { error: msg });
     throw new Error(msg);
   } else {
     const msg = `saldo insuficiente: la API cobra ${lamportsToUsd(lamports).toFixed(4)} USD y tienes ${lamportsToUsd(virtual).toFixed(4)} USD`;
+    await releaseSpend(cap);
     await closeResult(resultId, { error: msg });
     throw new Error(msg);
   }
   const refund = async (reason: string) => {
     if (paidWith === 'credit') await refundCredit(args.userId, lamports, service, reason);
     else if (hold.ok) await releaseChannel(hold);
+    // El dinero volvió: lo apartado del día también.
+    await releaseSpend(cap);
   };
 
   // 4. Firma de la treasury + llamada pagada.
@@ -454,6 +477,9 @@ export async function callX402Url(args: X402CallArgs): Promise<X402CallResult> {
     await closeResult(resultId, { error: msg });
     throw new Error(msg);
   }
+
+  // Pagada y sin devolución (también si la API cobró y respondió error): queda como gasto del día.
+  await confirmSpend(cap, paidWith === 'credit' ? 'credit' : 'deposit');
 
   const explorerUrl = txHash ? explorerTxUrl(txHash) : undefined;
   if (txHash && debitTxId != null) await attachSignature(debitTxId, txHash).catch(() => undefined);

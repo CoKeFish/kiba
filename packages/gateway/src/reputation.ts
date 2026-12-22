@@ -8,6 +8,7 @@
  * Anotar una observación nunca hace fallar la llamada que la origina.
  */
 import { db } from './db';
+import { LIMIT_MESSAGE_PREFIX, SpendLimitError } from './limits';
 
 export type ObservationSource = 'gateway' | 'claim' | 'rating';
 export type ObservationDimension = 'reliability' | 'usefulness' | 'no_claim';
@@ -60,6 +61,8 @@ export async function recordObservation(o: Observation): Promise<boolean> {
 const NOT_THE_SERVICE = [/^saldo insuficiente/i, /^depósito insuficiente/i, /^debit failed/i];
 
 export function isServiceFault(err: Error): boolean {
+  // Tampoco es culpa del servicio que la cuenta haya llegado a su límite diario (limits.ts).
+  if (err instanceof SpendLimitError || err.message.startsWith(LIMIT_MESSAGE_PREFIX)) return false;
   return !NOT_THE_SERVICE.some((re) => re.test(err.message));
 }
 
