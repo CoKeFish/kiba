@@ -47,6 +47,8 @@ interface FakeService {
   /** Lo que cotiza, tal cual viaja en `amount` (los servicios reales mandan un entero en texto). */
   amount: unknown;
   behave?: 'ok' | 'fail';
+  /** El servicio no responde cuando se le pregunta el precio. */
+  quoteDown?: boolean;
   delayMs?: number;
   /** Lo que el servicio hace mientras sirve (por ejemplo, pagarle a otro servicio). */
   serve?: (callId: string | undefined) => Promise<unknown>;
@@ -93,6 +95,7 @@ async function agentHandler(req: IncomingMessage, res: ServerResponse) {
     if (!svc) return json(res, 404, { error: 'not found' });
     if (!req.headers[PLATFORM_CERT_HEADER.toLowerCase()]) {
       // Sin certificado de llamada es la pregunta del precio: responde 402 con la cotización.
+      if (svc.quoteDown) return json(res, 503, { error: 'servicio no disponible' });
       quoted.push(name);
       return json(res, 402, { amount: svc.amount, payTo: PAY_TO, asset: 'USDC', service: name, nonce: String(quoted.length), expiresAt: nowS() + 300 });
     }
@@ -1129,4 +1132,68 @@ test('si no se puede anotar que la llamada quedó cobrada, la llamada sale bien 
   assert.equal((await limitStatus(u)).spentLamports, USD(0.6), 'lo cobrado cuenta aunque no se pudo confirmar');
   await stoppedAtLimit(call(u, 'reloj'));
   assert.equal(await credits(u), USD(4.4));
+});
+
+// ─── Escenarios del plan que faltaban por probar (17, 57, 61 y 62) ───────────────────────────
+
+test('el mismo día con créditos, con depósito y con una API externa: todo suma a un solo límite', async () => {
+  const u = await user(USD(0.3)); // créditos para una sola llamada
+  await deposit(u, USD(5));
+  services.set('reloj', { amount: String(USD(0.3)) });
+  sellerPrice = String(USD(0.3));
+  const a = await call(u, 'reloj');
+  assert.equal(a.status === 'done' && a.paidWith, 'credit');
+  const b = await call(u, 'reloj');
+  assert.equal(b.status === 'done' && b.paidWith, 'wallet');
+  assert.equal((await callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 })).paidWith, 'wallet');
+  // 0,90 gastados entre las tres formas: ni otro servicio ni otra API externa de 0,30 caben ya.
+  await stoppedAtLimit(call(u, 'reloj'));
+  await stoppedAtLimit(callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 }));
+  assert.equal(await chargedTo(u), USD(0.9));
+  assert.deepEqual((await reservations(u)).filter((r) => r.status === 'confirmed').map((r) => r.paid_with), ['credit', 'deposit', 'deposit']);
+});
+
+test('una llamada rechazada por límite no deja ganancia para el publicador ni pregunta de calificar', async () => {
+  const u = await user(USD(5));
+  services.set('reloj', { amount: String(USD(0.6)) });
+  assert.equal((await call(u, 'reloj')).status, 'done');
+  for (let i = 0; i < 5; i++) await stoppedAtLimit(call(u, 'reloj'));
+  const stopped = await tool(u, 'call_agent', { service: 'reloj', payload: {} });
+  assert.equal(stopped.isError, true);
+  assert.doesNotMatch(stopped.text, /ratingPrompt/);
+  const earned = (await db.prepare(`SELECT COUNT(*)::int AS n FROM agent_earnings WHERE service = 'reloj'`).get()) as { n: number };
+  assert.equal(earned.n, 1, 'el publicador solo gana por la llamada que se sirvió');
+  const holds = (await db.prepare(`SELECT COUNT(*)::int AS n FROM earning_holds`).get()) as { n: number };
+  assert.equal(holds.n, 0);
+  assert.equal(servedBy('reloj'), 1);
+  // Cada intento rechazado sí le pregunta el precio al servicio (no es un cobro; está declarado).
+  assert.equal(quoted.filter((q) => q === 'reloj').length, 7);
+});
+
+test('si el servicio cambia de precio entre una llamada y otra, cada una se mide con su precio de ese momento', async () => {
+  const u = await user(USD(5));
+  const svc: FakeService = { amount: String(USD(0.3)) };
+  services.set('reloj', svc);
+  await call(u, 'reloj');
+  svc.amount = String(USD(0.8)); // ahora cuesta 0,80: con 0,30 gastados ya no cabe
+  const err = await stoppedAtLimit(call(u, 'reloj'));
+  assert.equal(err.priceLamports, USD(0.8));
+  svc.amount = String(USD(0.7)); // 0,70 sí cabe exacto
+  await call(u, 'reloj');
+  svc.amount = String(USD(0.0000001)); // y ya no cabe ni la unidad más pequeña
+  await stoppedAtLimit(call(u, 'reloj'));
+  assert.equal(await chargedTo(u), USD(1));
+});
+
+test('si el servicio no responde cuando se le pregunta el precio, no se aparta cupo ni se cobra', async () => {
+  const u = await user(USD(5));
+  services.set('caido', { amount: String(USD(0.3)), quoteDown: true });
+  for (let i = 0; i < 3; i++) {
+    const err = await failsWith(call(u, 'caido'), /./);
+    assert.ok(!(err instanceof SpendLimitError));
+  }
+  await failsWith(call(u, 'no-existe'), /./);
+  assert.equal((await reservations(u)).length, 0);
+  assert.equal(await credits(u), USD(5));
+  assert.equal(servedBy('caido'), 0);
 });
