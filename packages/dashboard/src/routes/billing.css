@@ -100,6 +100,143 @@
   color: var(--c-purple);
 }
 
+/* Límite diario de gasto */
+.billing-limit {
+  margin-top: 14px;
+  padding: 20px 22px 22px;
+}
+
+.billing-limit__today {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-fg);
+  margin: 0 0 8px;
+}
+
+.billing-limit__bar {
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c-purple) 12%, white);
+  overflow: hidden;
+}
+
+.billing-limit__bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--c-purple);
+  transition: width var(--dur-fast) var(--ease-out);
+}
+
+.billing-limit__note {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-fg-muted);
+  margin: 6px 0 0;
+}
+
+.billing-limit__note--strong {
+  color: var(--color-fg);
+  font-weight: 600;
+}
+
+.billing-limit__form {
+  margin-top: 16px;
+}
+
+.billing-limit__label {
+  display: block;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--color-fg-muted);
+  margin-bottom: 6px;
+}
+
+.billing-limit__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.billing-limit__input {
+  flex: 1 1 120px;
+  min-width: 0;
+  max-width: 200px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: #fff;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--color-fg);
+  outline: none;
+}
+
+.billing-limit__input:focus {
+  border-color: var(--color-primary);
+}
+
+.billing-limit__save {
+  height: 36px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 999px;
+  background: var(--color-primary);
+  color: #fff;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.billing-limit__save:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.billing-limit .billing-alert {
+  margin: 10px 0 0;
+}
+
+/* Botón de texto: se ve como .billing-link, pero puede partirse en dos líneas en móvil. */
+.billing-limit .billing-limit__reset {
+  margin-top: 10px;
+  padding: 0;
+  border: none;
+  background: none;
+  white-space: normal;
+  text-align: left;
+  cursor: pointer;
+}
+
+.billing-limit .billing-limit__reset:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
+.billing-limit__notes {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+  display: grid;
+  gap: 4px;
+}
+
+.billing-limit__notes .billing-limit__note {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .billing-limit__bar-fill {
+    transition: none;
+  }
+}
+
 .billing-tip {
   margin-top: 14px;
   padding: 14px 16px 14px 72px;

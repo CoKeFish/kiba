@@ -183,7 +183,21 @@
     "badge_topup": "recarga",
     "status_completed": "Concluída",
     "credit_cap": "Os créditos são um pré-pagamento: até {{cap}} por conta, sem saque nem transferência.",
-    "credit_expiry": "{{amount}} vencem em {{date}}."
+    "credit_expiry": "{{amount}} vencem em {{date}}.",
+    "limit_title": "Limite diário de gasto",
+    "limit_body": "O máximo que seus assistentes e serviços podem gastar desta conta em um dia. A Kiba confere antes de cada cobrança.",
+    "limit_today": "Hoje: {{spent}} de {{limit}}",
+    "limit_resets": "Renova às {{time}} (00:00 UTC)",
+    "limit_label": "Limite por dia (USD)",
+    "limit_save": "Salvar",
+    "limit_saving": "Salvando…",
+    "limit_saved": "Limite salvo.",
+    "limit_reset_default": "Voltar ao valor padrão ({{amount}})",
+    "limit_only_you": "Só você pode alterá-lo, neste painel. Um assistente não pode.",
+    "limit_zero_note": "Com o limite em 0, nenhuma chamada é paga.",
+    "limit_not_enforced": "Neste ambiente o limite não está sendo aplicado.",
+    "limit_err_invalid": "Digite um número entre 0 e {{max}}.",
+    "limit_err_load": "Não foi possível carregar o limite diário."
   },
   "payments": {
     "breb": {
