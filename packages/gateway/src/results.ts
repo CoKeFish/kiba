@@ -161,6 +161,7 @@ export async function callAndStore(
     onExplorerUrl,
     onBeforePay,
     callId: id,
+    subCall: Boolean(args.parentId),
   })
     .then(async (out) => {
       output = out;

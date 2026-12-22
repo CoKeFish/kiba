@@ -7,7 +7,7 @@ import { TRUNCATE_SQL } from './_setup-env';
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { db, initDb, pool } from '../src/db';
+import { db, initDb, pool, withTransaction } from '../src/db';
 import {
   DAILY_LIMIT_MAX_USD,
   LIMIT_MESSAGE_PREFIX,
@@ -17,6 +17,7 @@ import {
   confirmSpend,
   dayResetsAt,
   defaultLimitLamports,
+  defaultLimitProblem,
   fmtUsd,
   limitErrorBody,
   limitMode,
@@ -495,4 +496,125 @@ test('una cuenta con gasto anterior al límite empieza el día en cero', async (
     .run(u, -USD(0.9), NOON - 60);
   assert.equal(await spent(u), 0);
   await reserve(u, 1);
+});
+
+// ─── Hallazgos de la revisión del 2026-12-22 ────────────────────────────────
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+test('un límite más fino que siete decimales se rechaza: no se guarda como 0 ni se redondea', () => {
+  // 0.00000000001 se guardaba como 0 (la cuenta dejaba de poder pagar) y 5.00000000001 como 5.
+  for (const bad of [1e-8, 1e-11, 1e-300, Number.MIN_VALUE, 5.00000000001, 0.12345678, 999.99999999, 1e-7 + 1e-12]) {
+    assert.throws(() => parseLimitUsd(bad), LimitInputError, `debía rechazar ${bad}`);
+  }
+  // -0 es 0, y nunca sale -0.
+  assert.ok(Object.is(parseLimitUsd(-0), 0));
+  assert.ok(Object.is(parseLimitUsd(0), 0));
+});
+
+test('todo valor con siete decimales o menos se guarda exacto, unidad por unidad', () => {
+  // 3000 valores repartidos por todo el rango, con una secuencia fija (no depende del azar).
+  let x = 123456789;
+  const next = () => (x = (x * 1103515245 + 12345) % 2147483648);
+  const cases = [1, 2, 3, 7, 9, 10, 11, 99, 9_999_999, 10_000_000, 10_000_001, 2_900_000, 3_000_000, 7_000_000, 9_999_999_999, 10_000_000_000];
+  for (let i = 0; i < 3000; i++) cases.push((next() * 4657 + next()) % 10_000_000_001);
+  for (const units of cases) {
+    // El número como lo escribe una persona o lo manda el panel: con punto y hasta siete decimales.
+    const text = `${Math.floor(units / 1e7)}.${String(units % 1e7).padStart(7, '0')}`;
+    assert.equal(parseLimitUsd(Number(text)), units, `${text} USD`);
+    assert.equal(parseLimitUsd(JSON.parse(text) as number), units, `${text} USD por JSON`);
+  }
+});
+
+test('chargeAmount: -0 es 0, los ceros a la izquierda no engañan y un bigint enorme se rechaza', () => {
+  assert.ok(Object.is(chargeAmount(-0, 'x'), 0) || chargeAmount(-0, 'x') === 0);
+  assert.equal(chargeAmount('0100', 'x'), 100);
+  assert.equal(chargeAmount('0000000', 'x'), 0);
+  assert.equal(chargeAmount(BigInt(Number.MAX_SAFE_INTEGER), 'x'), Number.MAX_SAFE_INTEGER);
+  for (const bad of [BigInt(Number.MAX_SAFE_INTEGER) + 1n, 2n ** 64n, String(Number.MAX_SAFE_INTEGER + 2), Number.MAX_SAFE_INTEGER + 2]) {
+    assert.throws(() => chargeAmount(bad, 'x'), /^Error: precio inválido/, `debía rechazar ${String(bad)}`);
+  }
+});
+
+test('un valor por defecto inválido en el entorno se avisa al arrancar; uno válido o ausente, no', () => {
+  for (const bad of ['2000', '5,00', 'abc', '-1', 'Infinity']) {
+    process.env.DAILY_LIMIT_DEFAULT_USD = bad;
+    const problem = defaultLimitProblem();
+    assert.ok(problem, `tenía que avisar con ${bad}`);
+    assert.ok(problem.includes(`"${bad}"`) && problem.includes('se usa 1 USD'), problem);
+    assert.equal(defaultLimitLamports(), USD(1));
+  }
+  for (const ok of ['0', '0.5', '1000', ' 3 ', '', '   ']) {
+    process.env.DAILY_LIMIT_DEFAULT_USD = ok;
+    assert.equal(defaultLimitProblem(), null, `no tenía que avisar con ${JSON.stringify(ok)}`);
+  }
+  delete process.env.DAILY_LIMIT_DEFAULT_USD;
+  assert.equal(defaultLimitProblem(), null);
+});
+
+test('rechazo de una llamada entre servicios: dice que el límite es del publicador y no lleva sus cifras', async () => {
+  const pub = await user('publicador@x.com', 1);
+  await confirmSpend(await reserve(pub, 0.8), 'credit');
+  const sub = (usd: number) => reserveSpend({ userId: pub, lamports: USD(usd), service: 'hija', subCall: true, now: NOON });
+
+  const reached = await sub(0.4).then(() => null, (e: unknown) => e);
+  assert.ok(reached instanceof SpendLimitError);
+  assert.equal(reached.subCall, true);
+  assert.equal(reached.code, 'daily_limit_reached');
+  assert.equal(
+    reached.message,
+    'límite diario del publicador: este servicio no pudo pagar a otro servicio que necesita, porque la cuenta de su publicador llegó a su límite diario de gasto, que vuelve a cero a las 00:00 UTC. Esa llamada entre servicios no se cobró. No es el límite de la cuenta de quien pidió la llamada. Solo el publicador del servicio puede cambiarlo, desde el panel de Kiba.',
+  );
+  // Las cifras de la cuenta del publicador van solo en el cuerpo, que recibe su servicio.
+  const body = limitErrorBody(reached);
+  assert.equal(body.limitUsd, 1);
+  assert.equal(body.spentUsd, 0.8);
+  assert.equal(body.remainingUsd, 0.2);
+  assert.equal(body.priceUsd, 0.4);
+
+  const over = await sub(3).then(() => null, (e: unknown) => e);
+  assert.ok(over instanceof SpendLimitError);
+  assert.equal(over.code, 'price_over_daily_limit');
+  await setDailyLimit(pub, 0);
+  const zero = await sub(0.1).then(() => null, (e: unknown) => e);
+  assert.ok(zero instanceof SpendLimitError);
+  for (const err of [reached, over, zero]) {
+    assert.ok(err.message.startsWith(`${LIMIT_MESSAGE_PREFIX} del publicador: `));
+    // Ningún monto: ni el límite, ni lo gastado, ni lo que queda, ni el precio.
+    assert.doesNotMatch(err.message.replace('00:00 UTC', ''), /\d/, err.message);
+    assert.match(err.message, /No es el límite de la cuenta de quien pidió la llamada/);
+  }
+  for (const err of [over, zero]) assert.match(err.message, /no alcanza para esa llamada/);
+
+  // La misma cuenta, cuando llama ella (su dueño o su asistente), sí ve sus cifras.
+  await setDailyLimit(pub, USD(1));
+  const own = await reserve(pub, 0.4).then(() => null, (e: unknown) => e);
+  assert.ok(own instanceof SpendLimitError);
+  assert.equal(own.subCall, false);
+  assert.match(own.message, /^límite diario alcanzado: esta llamada cuesta 0\.40 USD y hoy quedan 0\.20 USD del límite de 1\.00 USD/);
+});
+
+test('una llamada que espera su turno se cuenta con la hora en que entra, no con la hora en que llegó', async () => {
+  // A las 23:59:59 UTC una llamada puede quedarse esperando a otra de la misma cuenta y entrar ya
+  // pasada la medianoche: tiene que contar en el día nuevo. Aquí otra transacción retiene la fila
+  // de la cuenta 2,2 s y se comprueba que la hora anotada es la de después de la espera.
+  const u = await user('espera@x.com', 1);
+  let releasedAtMs = 0;
+  const holder = withTransaction(async (tx) => {
+    await tx.prepare('SELECT id FROM users WHERE id = ? FOR UPDATE').get(u);
+    await sleep(2200);
+    releasedAtMs = Date.now();
+  });
+  await sleep(250); // la fila ya está retenida
+  const arrivedAtMs = Date.now();
+  const r = await reserveSpend({ userId: u, lamports: USD(0.1), service: 'svc' }); // sin `now`: el reloj de verdad
+  await holder;
+  assert.ok(r);
+  assert.ok(Date.now() - arrivedAtMs >= 1500, 'la llamada tenía que esperar a que se soltara la fila');
+  const row = (await db.prepare('SELECT day, created_at FROM spend_reservations WHERE id = ?').get(r.id)) as { day: number; created_at: number };
+  assert.ok(
+    Number(row.created_at) >= Math.floor(releasedAtMs / 1000),
+    `se anotó con la hora de llegada (${row.created_at}) y no con la de entrada (${Math.floor(releasedAtMs / 1000)})`,
+  );
+  assert.equal(Number(row.day), utcDay(Number(row.created_at)));
 });

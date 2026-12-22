@@ -26,7 +26,8 @@ declare global {
 
 export function loadSession(req: Request, _res: Response, next: NextFunction) {
   const cookie = req.cookies?.session;
-  if (!cookie) return next();
+  // cookie-parser convierte un valor `j:{…}` en un objeto: eso no es una sesión.
+  if (typeof cookie !== 'string' || !cookie) return next();
   const payload = verifyJwt<SessionUser>(cookie);
   if (payload) req.user = { id: payload.id, email: payload.email };
   next();

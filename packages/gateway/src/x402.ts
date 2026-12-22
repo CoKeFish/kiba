@@ -372,7 +372,13 @@ export async function callX402Url(args: X402CallArgs): Promise<X402CallResult> {
   // cabe, lanza y la llamada termina aquí, sin cobro. Desde aquí el cupo sigue al dinero.
   let cap: SpendReservation | null;
   try {
-    cap = await reserveSpend({ userId: args.userId, lamports, service, callId: resultId });
+    cap = await reserveSpend({
+      userId: args.userId,
+      lamports,
+      service,
+      callId: resultId,
+      subCall: Boolean(args.parentId),
+    });
   } catch (err) {
     await closeResult(resultId, { error: (err as Error).message });
     throw err;
@@ -391,7 +397,14 @@ export async function callX402Url(args: X402CallArgs): Promise<X402CallResult> {
   let hold: ChannelReserve = { ok: false, reason: 'none', available: 0 };
   let debitTxId: number | undefined;
   let left: number;
-  const virtual = await getBalance(args.userId);
+  let virtual: number;
+  try {
+    virtual = await getBalance(args.userId);
+  } catch (err) {
+    await releaseSpend(cap); // todavía no se cobró nada
+    await closeResult(resultId, { error: (err as Error).message });
+    throw err;
+  }
   if (virtual >= lamports) {
     const d = await debit({ userId: args.userId, lamports, service, metadata: meta });
     if (!d.ok) {

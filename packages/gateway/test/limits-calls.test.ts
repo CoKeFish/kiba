@@ -34,7 +34,7 @@ import { MPP_NETWORK, mppCurrency, setMppPayer } from '../src/mpp';
 import type { MppCharger } from '../src/mpp-sell';
 import { setChannelChain } from '../src/channel';
 import { buildMcpServer } from '../src/mcp';
-import { SpendLimitError, limitStatus, setDailyLimit, utcDay, type SpendLimitCode } from '../src/limits';
+import { SpendLimitError, limitErrorBody, limitStatus, setDailyLimit, utcDay, type SpendLimitCode } from '../src/limits';
 
 const USD = (n: number) => Math.round(n * 1e7);
 const PAY_TO = 'GB3JDWCQJCWMJ3IILWIGDTQJJC5567PGVEVXSCVPEQOTDN64VJBDQBYX';
@@ -124,7 +124,7 @@ let seller: Server;
 let sellerBase: string;
 /** Precio de la API en unidades base y qué hace al recibir el pago. */
 let sellerPrice: unknown = '100000';
-let sellerOnPaid: 'settle' | 'fail' | 'settle-then-error' = 'settle';
+let sellerOnPaid: 'settle' | 'fail' | 'settle-then-error' | 'garbage-receipt' | 'garbage-receipt-error' = 'settle';
 let sellerFree = false;
 let sellerPaid = 0;
 
@@ -149,6 +149,9 @@ async function sellerHandler(req: IncomingMessage, res: ServerResponse) {
   }
   sellerPaid++;
   if (sellerOnPaid === 'fail') return json(res, 500, { error: 'boom' });
+  // Un recibo que no se puede leer: ni base64 ni JSON.
+  if (sellerOnPaid === 'garbage-receipt') return json(res, 200, { ok: true }, { 'payment-response': '%%% esto no es un recibo %%%' });
+  if (sellerOnPaid === 'garbage-receipt-error') return json(res, 500, { error: 'boom' }, { 'payment-response': '%%% esto no es un recibo %%%' });
   const payload = decodePaymentSignatureHeader(String(sig));
   const settled = {
     'payment-response': encodePaymentResponseHeader({ success: true, transaction: 'deadbeef'.repeat(8), network: payload.accepted.network, payer: 'GPAYER' }),
@@ -165,6 +168,7 @@ let mppBase: string;
 let mppPaid = 0;
 /** Precio de la API de MPP, en USDC. */
 let mppPrice = '0.3';
+let mppOnPaid: 'settle' | 'fail' = 'settle';
 
 function mppChallenge(amount: string, currency: string) {
   const mppx = MppxServer.create({
@@ -183,6 +187,7 @@ async function mppHandler(req: IncomingMessage, res: ServerResponse) {
     return void res.end(await r.challenge.text());
   }
   mppPaid++;
+  if (mppOnPaid === 'fail') return json(res, 500, { error: 'la API no aceptó el pago' });
   const receipt = Receipt.serialize(
     Receipt.from({ method: 'stellar', reference: 'feedbeef'.repeat(8), status: 'success', timestamp: new Date().toISOString() } as never),
   );
@@ -230,6 +235,7 @@ beforeEach(async () => {
   sellerPaid = 0;
   mppPaid = 0;
   mppPrice = '0.3';
+  mppOnPaid = 'settle';
   setMppPayer(async () => 'Payment credencial-de-prueba');
   delete process.env.DAILY_LIMIT_MODE;
   delete process.env.DAILY_LIMIT_DEFAULT_USD;
@@ -342,6 +348,30 @@ async function settle<T>(ps: Array<Promise<T>>): Promise<{ ok: T[]; limit: Spend
   }
   return { ok, limit, other };
 }
+
+/**
+ * Mientras dure `fn`, la base de datos falla en las consultas cuyo SQL cumpla `match` (las que van
+ * fuera de una transacción). No se sustituye ninguna función del gateway: falla la base.
+ */
+async function withDbFailure<T>(match: (sql: string) => boolean, fn: () => Promise<T>): Promise<T> {
+  const real = db.prepare;
+  let hits = 0;
+  const boom = async () => {
+    throw new Error('la base de datos no respondió (fallo inyectado por la prueba)');
+  };
+  db.prepare = ((sql: string) => {
+    if (!match(sql)) return real(sql);
+    hits++;
+    return { get: boom, all: boom, run: boom };
+  }) as typeof db.prepare;
+  try {
+    return await fn();
+  } finally {
+    db.prepare = real;
+    assert.ok(hits > 0, 'el fallo inyectado nunca se usó: la prueba no probó nada');
+  }
+}
+const READS_BALANCE = (sql: string) => sql.startsWith('SELECT balance_lamports FROM users WHERE id = ?');
 
 /** Lo que hace Claude: llamar una herramienta del conector de Kiba. */
 async function tool(userId: number, name: string, args: Record<string, unknown>): Promise<{ isError: boolean; text: string }> {
@@ -636,9 +666,12 @@ test('API externa (x402): un asistente en bucle se detiene en el límite y la te
   assert.equal(sellerPaid, 3, 'a la API solo le llegaron 3 llamadas pagadas');
   assert.deepEqual((await reservations(u)).map((r) => [r.status, r.amount, r.paid_with]), Array(3).fill(['confirmed', USD(0.3), 'credit']));
   // Cada intento rechazado queda guardado como llamada con error, con el motivo.
-  const last = (await db.prepare(`SELECT status, error FROM call_results WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 1`).get(u)) as { status: string; error: string };
-  assert.equal(last.status, 'error');
-  assert.match(last.error, /^límite diario alcanzado/);
+  const saved = (await db.prepare(`SELECT status, error FROM call_results WHERE user_id = ?`).all(u)) as Array<{ status: string; error: string | null }>;
+  assert.equal(saved.filter((r) => r.status === 'done').length, 3);
+  const rejected = saved.filter((r) => r.status === 'error');
+  assert.equal(rejected.length, 26);
+  for (const r of rejected) assert.match(r.error ?? '', /^límite diario alcanzado/);
+  assert.equal(saved.length, 29, 'ninguna llamada quedó pendiente');
 });
 
 test('API externa (x402) pagada del depósito: mismo límite', async () => {
@@ -759,10 +792,14 @@ test('servicio que paga a otro: lo que paga cuenta contra el límite de SU cuent
     amount: String(USD(0.2)),
     // Mientras sirve, el servicio madre le paga a otro servicio con su propia cuenta.
     serve: async (callId) => {
-      const sub = await call(pub, 'hija', callId);
+      const sub = await call(pub, 'hija', callId).catch((err) => {
+        lastSubError = err;
+        throw err;
+      });
       return { ok: true, sub: sub.status };
     },
   });
+  let lastSubError: unknown;
 
   // Dos llamadas del usuario: el publicador paga dos hijas (0,8 de su 1 USD).
   await call(u, 'madre');
@@ -771,7 +808,22 @@ test('servicio que paga a otro: lo que paga cuenta contra el límite de SU cuent
   assert.equal((await limitStatus(pub)).spentLamports, USD(0.8), 'al publicador le cuentan las hijas');
 
   // Tercera: la hija ya no cabe en el límite del publicador. La madre falla y al usuario se le devuelve.
-  await failsWith(call(u, 'madre'), /límite diario alcanzado/);
+  // Lo que lee el usuario (y su asistente) dice de quién es el límite y no trae las cifras de la
+  // cuenta del publicador: ni su límite, ni lo que lleva gastado, ni lo que le queda.
+  const seen = await failsWith(call(u, 'madre'), /límite diario del publicador/);
+  assert.equal(
+    seen.message,
+    "platform-signed call to 'madre' failed: límite diario del publicador: este servicio no pudo pagar a otro servicio que necesita, porque la cuenta de su publicador llegó a su límite diario de gasto, que vuelve a cero a las 00:00 UTC. Esa llamada entre servicios no se cobró. No es el límite de la cuenta de quien pidió la llamada. Solo el publicador del servicio puede cambiarlo, desde el panel de Kiba.",
+  );
+  assert.doesNotMatch(seen.message, /0\.80|0\.20|1\.00|0\.40|app\/billing/);
+  assert.ok(!(seen instanceof SpendLimitError), 'al usuario no le llega un rechazo por SU límite: por HTTP es un error del servicio, no un 429');
+  // El servicio del publicador sí recibió el rechazo con sus cifras, en el cuerpo de la respuesta.
+  assert.ok(lastSubError instanceof SpendLimitError);
+  assert.equal(lastSubError.subCall, true);
+  assert.deepEqual(
+    [limitErrorBody(lastSubError).code, limitErrorBody(lastSubError).limitUsd, limitErrorBody(lastSubError).spentUsd, limitErrorBody(lastSubError).priceUsd],
+    ['daily_limit_reached', 1, 0.8, 0.4],
+  );
   assert.equal(servedBy('hija'), 2, 'la tercera hija nunca se sirvió ni se cobró');
   assert.equal(await credits(pub), USD(5) - USD(0.8));
   assert.equal(await credits(u), USD(5) - USD(0.4), 'al usuario no se le cobró la llamada que falló');
@@ -783,6 +835,20 @@ test('servicio que paga a otro: lo que paga cuenta contra el límite de SU cuent
   // Y el rechazo no le baja la reputación a la hija.
   const bad = (await db.prepare(`SELECT COUNT(*)::int AS n FROM reputation_observations WHERE service = 'hija' AND outcome = 0`).get()) as { n: number };
   assert.equal(bad.n, 0);
+  // A la madre sí se le anota el fallo: el usuario pidió un servicio y no lo recibió. Mantener el
+  // límite de su cuenta a la altura de lo que sus servicios pagan es cosa del publicador.
+  await sleep(150);
+  const madre = (await db.prepare(`SELECT COUNT(*)::int AS n FROM reputation_observations WHERE service = 'madre' AND outcome = 0`).get()) as { n: number };
+  assert.equal(madre.n, 1);
+  // En la cuenta del publicador, la llamada hija rechazada queda guardada con el mismo texto.
+  const row = (await db.prepare(`SELECT error FROM call_results WHERE service = 'hija' AND status = 'error'`).get()) as { error: string };
+  assert.match(row.error, /^límite diario del publicador: /);
+
+  // La misma cuenta del publicador, cuando llama ella (su dueño o su asistente, sin llamada madre),
+  // ve el rechazo de siempre, con sus cifras.
+  const own = await stoppedAtLimit(call(pub, 'hija'));
+  assert.equal(own.subCall, false);
+  assert.match(own.message, /^límite diario alcanzado: esta llamada cuesta 0\.40 USD y hoy quedan 0\.20 USD del límite de 1\.00 USD/);
 });
 
 test('servicio que paga a una API externa: también cuenta contra la cuenta del servicio', async () => {
@@ -798,7 +864,8 @@ test('servicio que paga a una API externa: también cuenta contra la cuenta del 
   });
   await call(u, 'madre');
   await call(u, 'madre');
-  await failsWith(call(u, 'madre'), /límite diario alcanzado/);
+  const seen = await failsWith(call(u, 'madre'), /límite diario del publicador: este servicio no pudo pagar/);
+  assert.doesNotMatch(seen.message, /0\.90|0\.10|1\.00|0\.45/);
   assert.equal((await limitStatus(pub)).spentLamports, USD(0.9));
   assert.equal((await limitStatus(u)).spentLamports, USD(0.2));
   assert.equal(sellerPaid, 2);
@@ -932,4 +999,134 @@ test('con otro valor por defecto (variable de entorno) las cuentas sin límite p
   const err = await stoppedAtLimit(call(u, 'reloj'));
   assert.equal(err.limitLamports, USD(0.5));
   assert.equal(await credits(u), USD(4.7));
+});
+
+// ═══ Hallazgos de la revisión del 2026-12-22 ═════════════════════════════════════════════════
+
+test('API externa (x402) pagada del depósito: si la API rechaza el pago, lo apartado vuelve al depósito y el cupo al día', async () => {
+  const u = await user(0);
+  await deposit(u, USD(5));
+  sellerPrice = String(USD(0.4));
+  sellerOnPaid = 'fail';
+  for (let i = 0; i < 6; i++) await failsWith(callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 }), /rechazó la llamada pagada \(500\)/);
+  assert.equal(await depositSpent(u), 0);
+  assert.equal((await limitStatus(u)).spentLamports, 0);
+  assert.deepEqual([...new Set((await reservations(u)).map((r) => r.status))], ['released']);
+  sellerOnPaid = 'settle';
+  assert.equal((await callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 })).paidWith, 'wallet');
+  assert.equal(await depositSpent(u), USD(0.4));
+});
+
+test('API externa (x402): un recibo que no se puede leer no deja la llamada a medias', async () => {
+  const u = await user(USD(5));
+  sellerPrice = String(USD(0.4));
+  // La API respondió bien y mandó un recibo corrupto: se cobra y cuenta, como cualquier respuesta buena.
+  sellerOnPaid = 'garbage-receipt';
+  const out = await callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 });
+  assert.equal(out.paid, true);
+  assert.equal(await credits(u), USD(4.6));
+  assert.equal((await limitStatus(u)).spentLamports, USD(0.4));
+  // La API respondió con error y un recibo corrupto: no hay prueba de cobro, se devuelve.
+  sellerOnPaid = 'garbage-receipt-error';
+  await failsWith(callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 }), /rechazó la llamada pagada \(500\)/);
+  assert.equal(await credits(u), USD(4.6));
+  assert.equal((await limitStatus(u)).spentLamports, USD(0.4));
+  const pending = (await db.prepare(`SELECT COUNT(*)::int AS n FROM call_results WHERE user_id = ? AND status = 'pending'`).get(u)) as { n: number };
+  assert.equal(pending.n, 0, 'no queda ninguna llamada sin cerrar');
+});
+
+test('API externa (MPP): si la API rechaza el pago, se devuelve el dinero y el cupo', async () => {
+  const u = await user(USD(5));
+  mppPrice = '0.4';
+  mppOnPaid = 'fail';
+  for (let i = 0; i < 5; i++) await failsWith(callX402Url({ userId: u, url: `${mppBase}/datos`, maxUsd: 1 }), /rechazó la llamada pagada \(500\)/);
+  assert.equal(await credits(u), USD(5));
+  assert.equal((await limitStatus(u)).spentLamports, 0);
+  mppOnPaid = 'settle';
+  assert.equal((await callX402Url({ userId: u, url: `${mppBase}/datos`, maxUsd: 1 })).paid, true);
+  assert.equal(await chargedTo(u), USD(0.4));
+});
+
+test('API externa (MPP) pagada del depósito: mismo límite', async () => {
+  const u = await user(0);
+  await deposit(u, USD(5));
+  mppPrice = '0.3';
+  for (let i = 0; i < 3; i++) assert.equal((await callX402Url({ userId: u, url: `${mppBase}/datos`, maxUsd: 1 })).paidWith, 'wallet');
+  await stoppedAtLimit(callX402Url({ userId: u, url: `${mppBase}/datos`, maxUsd: 1 }));
+  assert.equal(await depositSpent(u), USD(0.9));
+  assert.equal(mppPaid, 3);
+  assert.deepEqual((await reservations(u)).map((r) => r.paid_with), ['deposit', 'deposit', 'deposit']);
+});
+
+test('modo observe con depósito y con API externa: tampoco rechaza y lo cobrado queda anotado', async () => {
+  process.env.DAILY_LIMIT_MODE = 'observe';
+  checkBooks = false; // en este modo se cobra por encima del límite a propósito
+  const u = await user(0);
+  await deposit(u, USD(5));
+  services.set('reloj', { amount: String(USD(0.6)) });
+  for (let i = 0; i < 2; i++) assert.equal((await call(u, 'reloj')).status, 'done');
+  sellerPrice = String(USD(0.6));
+  for (let i = 0; i < 2; i++) assert.equal((await callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 })).paidWith, 'wallet');
+  assert.equal(await depositSpent(u), USD(2.4));
+  assert.equal((await limitStatus(u)).spentLamports, USD(2.4));
+  assert.deepEqual((await reservations(u)).map((r) => [r.status, r.paid_with]), Array(4).fill(['confirmed', 'deposit']));
+});
+
+// ─── La base de datos falla a mitad de una llamada ───────────────────────────────────────────
+
+test('si la base falla justo después de apartar el cupo, antes de cobrar, el cupo se suelta (servicio de Kiba)', async () => {
+  const u = await user(USD(5));
+  services.set('reloj', { amount: String(USD(0.6)) });
+  await withDbFailure(READS_BALANCE, () => failsWith(call(u, 'reloj'), /fallo inyectado/));
+  assert.equal(servedBy('reloj'), 0, 'el servicio no llegó a recibir la llamada');
+  assert.equal(await credits(u), USD(5));
+  assert.deepEqual((await reservations(u)).map((r) => r.status), ['released']);
+  assert.equal((await limitStatus(u)).spentLamports, 0);
+  // La cuenta puede pagar esa misma llamada el mismo día: no se quedó sin cupo por el fallo.
+  assert.equal((await call(u, 'reloj')).status, 'done');
+});
+
+test('si la base falla justo después de apartar el cupo, antes de cobrar, el cupo se suelta (API externa)', async () => {
+  const u = await user(USD(5));
+  sellerPrice = String(USD(0.6));
+  await withDbFailure(READS_BALANCE, () => failsWith(callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 }), /fallo inyectado/));
+  assert.equal(signedPayments.length, 0, 'la tesorería no firmó nada');
+  assert.equal(await credits(u), USD(5));
+  assert.deepEqual((await reservations(u)).map((r) => r.status), ['released']);
+  const row = (await db.prepare(`SELECT status FROM call_results WHERE user_id = ?`).get(u)) as { status: string };
+  assert.equal(row.status, 'error', 'la llamada queda cerrada, no pendiente');
+  assert.equal((await callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 })).paid, true);
+});
+
+test('si no se puede anotar que el cupo se soltó, la llamada falla con su error de verdad y el cupo sigue contando (de más, nunca de menos)', async () => {
+  checkBooks = false; // aquí lo contado queda, a propósito, por encima de lo cobrado
+  const u = await user(USD(5));
+  services.set('roto', { amount: String(USD(0.6)), behave: 'fail' });
+  services.set('reloj', { amount: String(USD(0.6)) });
+  await withDbFailure(
+    (sql) => sql.includes('UPDATE spend_reservations') && sql.includes(`'released'`),
+    () => failsWith(call(u, 'roto'), /el servicio falló/),
+  );
+  assert.equal(await credits(u), USD(5), 'el dinero sí se devolvió');
+  assert.deepEqual((await reservations(u)).map((r) => r.status), ['held']);
+  assert.equal((await limitStatus(u)).spentLamports, USD(0.6));
+  // Con 0,60 contados de más, otra de 0,60 ya no cabe hoy: el fallo nunca abre el límite.
+  await stoppedAtLimit(call(u, 'reloj'));
+  assert.equal(await credits(u), USD(5));
+});
+
+test('si no se puede anotar que la llamada quedó cobrada, la llamada sale bien y su precio sigue contando', async () => {
+  checkBooks = false; // la fila queda apartada en vez de confirmada; cuenta igual
+  const u = await user(USD(5));
+  services.set('reloj', { amount: String(USD(0.6)) });
+  const out = await withDbFailure(
+    (sql) => sql.includes('UPDATE spend_reservations') && sql.includes(`'confirmed'`),
+    () => call(u, 'reloj'),
+  );
+  assert.equal(out.status, 'done');
+  assert.equal(await credits(u), USD(4.4));
+  assert.deepEqual((await reservations(u)).map((r) => r.status), ['held']);
+  assert.equal((await limitStatus(u)).spentLamports, USD(0.6), 'lo cobrado cuenta aunque no se pudo confirmar');
+  await stoppedAtLimit(call(u, 'reloj'));
+  assert.equal(await credits(u), USD(4.4));
 });

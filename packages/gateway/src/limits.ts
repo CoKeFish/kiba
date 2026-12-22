@@ -62,12 +62,26 @@ export function limitMode(): LimitMode {
   return v === 'off' ? 'off' : v === 'observe' ? 'observe' : 'enforce';
 }
 
+/** Lo que dice DAILY_LIMIT_DEFAULT_USD: el valor en USD, o por qué no vale. */
+function defaultFromEnv(): { usd: number; problem: string | null } {
+  const raw = process.env.DAILY_LIMIT_DEFAULT_USD;
+  if (raw === undefined || raw.trim() === '') return { usd: DAILY_LIMIT_FALLBACK_USD, problem: null };
+  const n = Number(raw);
+  if (Number.isFinite(n) && n >= 0 && n <= DAILY_LIMIT_MAX_USD) return { usd: n, problem: null };
+  return {
+    usd: DAILY_LIMIT_FALLBACK_USD,
+    problem: `DAILY_LIMIT_DEFAULT_USD="${raw}" no es un número entre 0 y ${DAILY_LIMIT_MAX_USD} (con punto decimal): se usa ${DAILY_LIMIT_FALLBACK_USD} USD por cuenta`,
+  };
+}
+
 /** Límite de una cuenta que no fijó el suyo. Un valor inválido en el entorno no deja la cuenta sin límite. */
 export function defaultLimitLamports(): number {
-  const raw = process.env.DAILY_LIMIT_DEFAULT_USD;
-  const n = Number(raw);
-  const ok = raw !== undefined && raw.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= DAILY_LIMIT_MAX_USD;
-  return toLamports(ok ? n : DAILY_LIMIT_FALLBACK_USD);
+  return toLamports(defaultFromEnv().usd);
+}
+
+/** Si DAILY_LIMIT_DEFAULT_USD está puesto y no vale, el aviso para quien arranca el servidor; si no, null. */
+export function defaultLimitProblem(): string | null {
+  return defaultFromEnv().problem;
 }
 
 /** Día (UTC) de un instante: días enteros desde 1970-01-01. */
@@ -98,11 +112,22 @@ export class SpendLimitError extends Error {
   readonly priceLamports: number;
   /** Cuándo vuelve a cero el gasto del día (segundos Unix). */
   readonly resetsAt: number;
+  /** true si la llamada la hacía un servicio con la cuenta de su publicador (ver `reserveSpend`). */
+  readonly subCall: boolean;
 
-  constructor(a: { limitLamports: number; spentLamports: number; priceLamports: number; resetsAt: number; now: number }) {
+  constructor(a: {
+    limitLamports: number;
+    spentLamports: number;
+    priceLamports: number;
+    resetsAt: number;
+    now: number;
+    subCall?: boolean;
+  }) {
     const over = a.priceLamports > a.limitLamports;
-    super(limitMessage({ ...a, over }));
+    const subCall = a.subCall === true;
+    super(limitMessage({ ...a, over, subCall }));
     this.name = 'SpendLimitError';
+    this.subCall = subCall;
     this.code = over ? 'price_over_daily_limit' : 'daily_limit_reached';
     this.limitLamports = a.limitLamports;
     this.spentLamports = a.spentLamports;
@@ -130,7 +155,19 @@ function limitMessage(a: {
   resetsAt: number;
   now: number;
   over: boolean;
+  subCall: boolean;
 }): string {
+  if (a.subCall) {
+    // La llamada la hacía un servicio, con la cuenta de su publicador, mientras atendía a otra
+    // persona. El servicio suele devolver este texto tal cual y acaba delante de esa persona: por
+    // eso dice de quién es el límite y no lleva las cifras de la cuenta del publicador (las cifras
+    // van en el cuerpo de la respuesta, que solo recibe el servicio).
+    const why =
+      a.over || a.limitLamports === 0
+        ? 'tiene un límite diario de gasto que no alcanza para esa llamada'
+        : 'llegó a su límite diario de gasto, que vuelve a cero a las 00:00 UTC';
+    return `${LIMIT_MESSAGE_PREFIX} del publicador: este servicio no pudo pagar a otro servicio que necesita, porque la cuenta de su publicador ${why}. Esa llamada entre servicios no se cobró. No es el límite de la cuenta de quien pidió la llamada. Solo el publicador del servicio puede cambiarlo, desde el panel de Kiba.`;
+  }
   const where = `Solo el dueño de la cuenta puede cambiarlo, desde el panel de Kiba (${DASHBOARD_URL}/app/billing); un asistente no puede.`;
   if (a.limitLamports === 0) {
     return `${LIMIT_MESSAGE_PREFIX} en 0 USD: esta cuenta no puede pagar llamadas ahora. No se cobró nada. ${where}`;
@@ -214,6 +251,11 @@ export async function reserveSpend(args: {
   service: string;
   callId?: string | null;
   connectionId?: string | null;
+  /**
+   * La llamada la hace un servicio, con la cuenta de su publicador, mientras atiende a otra
+   * persona. El límite es el mismo; cambia el texto del rechazo, que puede llegarle a esa persona.
+   */
+  subCall?: boolean;
   /** Tests: el instante en que se aparta (segundos Unix). */
   now?: number;
 }): Promise<SpendReservation | null> {
@@ -224,14 +266,16 @@ export async function reserveSpend(args: {
     throw new Error(`monto inválido para el límite diario: ${lamports}`);
   }
   if (lamports === 0) return null;
-  const now = args.now ?? nowS();
-  const day = utcDay(now);
 
   return withTransaction(async (tx) => {
     const user = (await tx
       .prepare('SELECT daily_limit_lamports FROM users WHERE id = ? FOR NO KEY UPDATE')
       .get(userId)) as { daily_limit_lamports: number | null } | undefined;
     if (!user) throw new Error('user not found');
+    // La hora se mira con la fila ya tomada. Una llamada que esperó su turno hasta pasada la
+    // medianoche UTC cuenta en el día en que de verdad entra, no en el día en que llegó.
+    const now = args.now ?? nowS();
+    const day = utcDay(now);
     const limit = user.daily_limit_lamports == null ? defaultLimitLamports() : Number(user.daily_limit_lamports);
     const spent = await spentOn(tx, userId, day);
     if (spent + lamports > limit) {
@@ -241,6 +285,7 @@ export async function reserveSpend(args: {
         priceLamports: lamports,
         resetsAt: dayResetsAt(day),
         now,
+        subCall: args.subCall,
       });
       if (mode === 'enforce') throw err;
       console.log(`[límite] modo observe, no se rechaza: usuario ${userId}, ${args.service}: ${err.message}`);
@@ -327,11 +372,16 @@ export function parseLimitUsd(value: unknown): number | null {
   }
   if (value < 0) throw new LimitInputError('el límite diario no puede ser negativo');
   if (value > DAILY_LIMIT_MAX_USD) throw new LimitInputError(`el límite diario no puede pasar de ${DAILY_LIMIT_MAX_USD} USD`);
-  const units = (value / ASSET_USD_RATE) * BASE_UNITS_PER_TOKEN;
-  if (Math.abs(units - Math.round(units)) > 1e-4) {
+  // Siete decimales como mucho: el número tiene que ser el mismo después de redondearlo a siete.
+  // Sin tolerancias: con una, 0.00000000001 se guardaba como 0 y dejaba la cuenta sin poder pagar.
+  if (Number(value.toFixed(7)) !== value) {
     throw new LimitInputError('el límite diario admite siete decimales como mucho');
   }
-  return Math.round(units);
+  const units = toLamports(value);
+  if (value > 0 && units === 0) {
+    throw new LimitInputError('el límite diario es demasiado pequeño: escribe 0 para no pagar ninguna llamada');
+  }
+  return units || 0; // nunca -0
 }
 
 /**

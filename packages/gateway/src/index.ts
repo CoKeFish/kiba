@@ -64,7 +64,7 @@ import {
   removeExternal,
 } from './external';
 import { assertTopupAllowed, creditStatus, expireCredits, getBalance, getTransactions, lamportsToUsd, topup } from './billing';
-import { defaultLimitLamports, fmtUsd, limitMode } from './limits';
+import { defaultLimitLamports, defaultLimitProblem, fmtUsd, limitMode } from './limits';
 import { loadSession, requireAuth } from './http-auth';
 import { mountLimitRoutes, sendLimitError } from './limits-http';
 import {
@@ -1994,6 +1994,8 @@ void initDb()
       console.log(`  DB: Postgres`);
       console.log(`  asset=${ASSET}`);
       console.log(`  límite diario: modo ${limitMode()}, por defecto ${fmtUsd(defaultLimitLamports())} USD por cuenta`);
+      const limitProblem = defaultLimitProblem();
+      if (limitProblem) console.warn(`  [límite] AVISO: ${limitProblem}`);
     });
   })
   .catch((err) => {

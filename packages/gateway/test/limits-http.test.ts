@@ -329,3 +329,31 @@ test('el asistente ve en GET /v1/limits cuánto le queda después de un rechazo'
   assert.equal(r.daily.spent_usd, 0.9);
   assert.equal(r.daily.remaining_usd, 0.1);
 });
+
+// ─── Hallazgos de la revisión del 2026-12-22 ─────────────────────────────────────────────────
+
+test('una cookie de sesión que no es texto (j:{…}) no rompe la ruta ni cuenta como sesión', async () => {
+  const u = await user('ana@x.com');
+  // cookie-parser convierte `j:{…}` en un objeto. Antes eso tiraba un 500 en cualquier ruta.
+  const weird = { cookie: `session=${encodeURIComponent('j:{"id":' + u.id + ',"email":"ana@x.com"}')}` };
+  assert.equal((await http('GET', '/v1/limits', weird)).status, 401);
+  assert.equal((await http('PUT', '/v1/limits', weird, { daily_limit_usd: 500 })).status, 401);
+  // Con un token de asistente al lado sigue sin ser una sesión del panel.
+  const both = { ...weird, ...(await assistant(u)) };
+  assert.equal((await http('GET', '/v1/limits', both)).status, 200);
+  const put = await http('PUT', '/v1/limits', both, { daily_limit_usd: 500 });
+  assert.equal(put.status, 403);
+  assert.equal(put.data.code, 'session_required');
+  assert.equal(await stored(u.id), null);
+});
+
+test('un valor más fino que siete decimales se rechaza con 400: no deja la cuenta con el límite en 0', async () => {
+  const u = await user('ana@x.com');
+  await http('PUT', '/v1/limits', session(u), { daily_limit_usd: 2 });
+  for (const raw of ['{"daily_limit_usd":0.00000000001}', '{"daily_limit_usd":1e-300}', '{"daily_limit_usd":5.00000000001}', '{"daily_limit_usd":0.12345678}']) {
+    const r = await http('PUT', '/v1/limits', { ...session(u), 'content-type': 'application/json' }, undefined, raw);
+    assert.equal(r.status, 400, raw);
+    assert.equal(r.data.code, 'invalid_limit', raw);
+    assert.equal(await stored(u.id), USD(2), raw);
+  }
+});

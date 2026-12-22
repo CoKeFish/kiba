@@ -223,6 +223,9 @@ export async function callOnBehalf(args: {
   /** Id de la llamada (call_results). Viaja al servicio en `X-Kiba-Call-Id`: lo que el servicio
    *  pague a otros mientras la sirve (ctx.kiba) queda ligado a ella como llamada hija. */
   callId?: string;
+  /** Esta llamada la hace un servicio, con la cuenta de su publicador, mientras sirve otra
+   *  (results.ts). Solo cambia el texto del rechazo por límite diario (limits.ts). */
+  subCall?: boolean;
 }): Promise<{
   result: unknown;
   cost: { lamports: number; usd: number };
@@ -261,8 +264,20 @@ export async function callOnBehalf(args: {
   // Límite diario (limits.ts): el precio se aparta del día ANTES de cobrar. Si no cabe, lanza y la
   // llamada termina aquí, sin cobro. Desde aquí el cupo sigue al dinero: se confirma cuando la
   // llamada queda cobrada y se suelta cuando no se cobró o se devolvió.
-  const cap = await reserveSpend({ userId: args.userId, lamports, service: args.service, callId: args.callId });
-  const virtualBalance = await getBalance(args.userId);
+  const cap = await reserveSpend({
+    userId: args.userId,
+    lamports,
+    service: args.service,
+    callId: args.callId,
+    subCall: args.subCall,
+  });
+  let virtualBalance: number;
+  try {
+    virtualBalance = await getBalance(args.userId);
+  } catch (err) {
+    await releaseSpend(cap); // todavía no se cobró nada
+    throw err;
+  }
 
   // 2. Cascada — decide modo según el crédito disponible.
 
