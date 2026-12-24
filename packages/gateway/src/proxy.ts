@@ -25,6 +25,7 @@ import { recordEarning } from './settlement';
 import { kibaPayPerCallEnabled, payForCall, type CallPayment } from './kiba-pay';
 import { confirmChannel, releaseChannel, reserveChannel } from './channel';
 import { retentionEnabled } from './retention';
+import { chargeAmount, confirmSpend, releaseSpend, reserveSpend } from './limits';
 
 /**
  * Cuánto espera la respuesta al fund per-call (la tarea sigue en background si excede). Por
@@ -192,7 +193,7 @@ export async function quoteService(
       signer: getPlatformSigner(),
       manifest: await cachedManifest(client, service),
     });
-    return { manifest, quote, lamports: Number(quote.amount) };
+    return { manifest, quote, lamports: chargeAmount(quote.amount, `el servicio ${service}`) };
   } catch (err) {
     manifests.delete(service);
     throw err;
@@ -222,6 +223,9 @@ export async function callOnBehalf(args: {
   /** Id de la llamada (call_results). Viaja al servicio en `X-Kiba-Call-Id`: lo que el servicio
    *  pague a otros mientras la sirve (ctx.kiba) queda ligado a ella como llamada hija. */
   callId?: string;
+  /** Esta llamada la hace un servicio, con la cuenta de su publicador, mientras sirve otra
+   *  (results.ts). Solo cambia el texto del rechazo por límite diario (limits.ts). */
+  subCall?: boolean;
 }): Promise<{
   result: unknown;
   cost: { lamports: number; usd: number };
@@ -255,8 +259,25 @@ export async function callOnBehalf(args: {
     throw err;
   }
   const quoteDurationMs = Math.max(1, Date.now() - tQuote);
-  const lamports = Number(quote.amount);
-  const virtualBalance = await getBalance(args.userId);
+  // El precio cotizado tiene que ser un entero que no sea negativo; si no, la llamada no se cobra.
+  const lamports = chargeAmount(quote.amount, `el servicio ${args.service}`);
+  // Límite diario (limits.ts): el precio se aparta del día ANTES de cobrar. Si no cabe, lanza y la
+  // llamada termina aquí, sin cobro. Desde aquí el cupo sigue al dinero: se confirma cuando la
+  // llamada queda cobrada y se suelta cuando no se cobró o se devolvió.
+  const cap = await reserveSpend({
+    userId: args.userId,
+    lamports,
+    service: args.service,
+    callId: args.callId,
+    subCall: args.subCall,
+  });
+  let virtualBalance: number;
+  try {
+    virtualBalance = await getBalance(args.userId);
+  } catch (err) {
+    await releaseSpend(cap); // todavía no se cobró nada
+    throw err;
+  }
 
   // 2. Cascada — decide modo según el crédito disponible.
 
@@ -280,7 +301,10 @@ export async function callOnBehalf(args: {
         dynamicAmountLamports: lamports,
       },
     });
-    if (!debited.ok) throw new Error(`debit failed: ${debited.error}`);
+    if (!debited.ok) {
+      await releaseSpend(cap);
+      throw new Error(`debit failed: ${debited.error}`);
+    }
 
     const t0 = Date.now();
     let result: unknown;
@@ -295,8 +319,11 @@ export async function callOnBehalf(args: {
       // El agente no entregó (o rechazó la firma de la plataforma) → reembolsa el crédito.
       manifests.delete(args.service);
       await refundDebit(args.userId, lamports, args.service, (err as Error).message);
+      await releaseSpend(cap);
       throw err;
     }
+    // Cobrada y servida: el precio queda como gasto del día.
+    await confirmSpend(cap, 'credit');
 
     // Acredita la ganancia del agente con el precio COMPLETO (el 95/5 se aplica al liquidar
     // vía TW). Solo tras una llamada exitosa → un fallo nunca acumula ganancia.
@@ -369,6 +396,7 @@ export async function callOnBehalf(args: {
   // por tandas. El servicio se llama por la vía de confianza, igual que en modo crédito.
   const hold = await reserveChannel(args.userId, lamports);
   if (!hold.ok && hold.reason === 'insufficient') {
+    await releaseSpend(cap);
     throw new Error(
       `depósito insuficiente: la llamada cuesta ${lamportsToUsd(lamports).toFixed(4)} USD y quedan ${lamportsToUsd(hold.available).toFixed(4)} USD; recarga el depósito`,
     );
@@ -386,9 +414,11 @@ export async function callOnBehalf(args: {
     } catch (err) {
       manifests.delete(args.service);
       await releaseChannel(hold);
+      await releaseSpend(cap);
       throw err;
     }
     await confirmChannel(hold);
+    await confirmSpend(cap, 'deposit');
     const transactionId = await recordDepositCall({
       userId: args.userId,
       lamports,
@@ -413,6 +443,7 @@ export async function callOnBehalf(args: {
   }
 
   // Sin créditos ni depósito no hay de dónde pagar.
+  await releaseSpend(cap);
   throw new Error(
     `saldo insuficiente: la llamada cuesta ${lamportsToUsd(lamports).toFixed(4)} USD y tienes ${lamportsToUsd(virtualBalance).toFixed(4)} USD en créditos; recarga créditos o abre un depósito desde tu wallet`,
   );

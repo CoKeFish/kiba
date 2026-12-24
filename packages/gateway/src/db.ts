@@ -971,6 +971,34 @@ async function runInit(): Promise<void> {
     )
   `);
 
+  // Límite diario de gasto (limits.ts). El límite de la cuenta va en `users`; vacío = el valor por
+  // defecto. Cada cobro aparta antes su parte del día en `spend_reservations`: lo apartado y lo
+  // confirmado de un día suman lo gastado ese día, y una llamada que no cabe no se cobra.
+  await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS daily_limit_lamports BIGINT`);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS spend_reservations (
+      id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      user_id BIGINT NOT NULL REFERENCES users(id),
+      -- Día (UTC) contra el que cuenta: días enteros desde 1970-01-01.
+      day INTEGER NOT NULL,
+      amount BIGINT NOT NULL,
+      -- 'held' (cobro en curso) | 'confirmed' (cobrado) | 'released' (el cobro no se hizo o se devolvió)
+      status TEXT NOT NULL,
+      -- De dónde salió el pago cuando se confirma: 'credit' | 'deposit'.
+      paid_with TEXT,
+      service TEXT,
+      -- Llamada a la que pertenece (call_results.id), si la hay.
+      call_id TEXT,
+      -- Asistente o API key que gastó. Vacío mientras el límite sea solo por cuenta.
+      connection_id TEXT,
+      created_at BIGINT NOT NULL,
+      settled_at BIGINT
+    )
+  `);
+  await pool.query(
+    `CREATE INDEX IF NOT EXISTS idx_spend_reservations_day ON spend_reservations(user_id, day) WHERE status <> 'released'`,
+  );
+
   // Backfills idempotentes (no-op en DB fresca; protegen DBs existentes).
   await pool.query(
     `UPDATE api_keys SET expires_at = created_at + 31536000 WHERE expires_at IS NULL`,
@@ -990,6 +1018,8 @@ export interface UserRow {
   publisher_name: string | null;
   /** Opt-in del publisher a la liquidación automática por lotes (cron). 0 = solo bajo demanda. */
   auto_settle: number;
+  /** Límite diario de gasto de la cuenta, en unidades base. null = el valor por defecto (limits.ts). */
+  daily_limit_lamports?: number | null;
   /** Privy: id de la server wallet (clave en el TEE de Privy). null = legacy/no migrado. */
   /** Privy: dirección Stellar (G...) de la wallet. null = legacy/no migrado. */
 }

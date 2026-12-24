@@ -70,6 +70,13 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ amount_usd }),
     }),
+  // Límite diario de gasto. Solo se cambia con la sesión del panel; `null` vuelve al valor por defecto.
+  limits: () => request<LimitsResponse>("/v1/limits"),
+  setDailyLimit: (daily_limit_usd: number | null) =>
+    request<LimitsResponse>("/v1/limits", {
+      method: "PUT",
+      body: JSON.stringify({ daily_limit_usd }),
+    }),
 
   // Wallet propia del usuario
   spend: () => request<SpendStatus>("/v1/spend"),
@@ -388,6 +395,27 @@ export type TopupResponse = {
   new_balance_base_units?: number;
   /** @deprecated use new_balance_base_units */
   new_balance_lamports: number;
+};
+
+/** Respuesta de `/v1/limits`: el tope de gasto por día (día calendario UTC) y lo gastado hoy. */
+export type LimitsResponse = {
+  /** Solo con `enforce` el límite se aplica a los cobros en este entorno. */
+  mode: "enforce" | "observe" | "off";
+  daily: {
+    limit_usd: number;
+    limit_base_units: number;
+    /** true si la cuenta no fijó un límite propio y usa `default_usd`. */
+    is_default: boolean;
+    default_usd: number;
+    /** Lo máximo que se puede fijar como límite. */
+    max_usd: number;
+    spent_usd: number;
+    spent_base_units: number;
+    remaining_usd: number;
+    remaining_base_units: number;
+    /** Cuándo se renueva (segundos Unix): las próximas 00:00 UTC. */
+    resets_at: number;
+  };
 };
 
 export type Transaction = {

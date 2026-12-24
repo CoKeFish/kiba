@@ -25,6 +25,7 @@ import {
   Zap,
 } from "lucide-react";
 import { BrebTopup } from "@/components/BrebTopup";
+import { DailyLimitCard } from "@/components/DailyLimitCard";
 import { RechargeWalletKit } from "@/components/RechargeWalletKit";
 import { useAuth } from "@/lib/auth";
 
@@ -123,6 +124,8 @@ export default function Billing() {
               </div>
             </div>
           </section>
+
+          <DailyLimitCard />
 
           <section className="billing-tip">
             <p>

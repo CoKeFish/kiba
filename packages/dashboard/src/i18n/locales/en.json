@@ -183,7 +183,21 @@
     "badge_topup": "topup",
     "status_completed": "Completed",
     "credit_cap": "Credits are a prepayment: up to {{cap}} per account, with no withdrawal or transfer.",
-    "credit_expiry": "{{amount}} expire on {{date}}."
+    "credit_expiry": "{{amount}} expire on {{date}}.",
+    "limit_title": "Daily spending limit",
+    "limit_body": "The most your assistants and services can spend from this account in a day. Kiba checks it before every charge.",
+    "limit_today": "Today: {{spent}} of {{limit}}",
+    "limit_resets": "Resets at {{time}} (00:00 UTC)",
+    "limit_label": "Limit per day (USD)",
+    "limit_save": "Save",
+    "limit_saving": "Saving…",
+    "limit_saved": "Limit saved.",
+    "limit_reset_default": "Back to the default ({{amount}})",
+    "limit_only_you": "Only you can change it, from this panel. An assistant can't.",
+    "limit_zero_note": "With the limit at 0, no call gets paid.",
+    "limit_not_enforced": "The limit isn't being applied in this environment.",
+    "limit_err_invalid": "Enter a number between 0 and {{max}}.",
+    "limit_err_load": "Couldn't load the daily limit."
   },
   "payments": {
     "breb": {
