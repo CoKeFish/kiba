@@ -1,0 +1,212 @@
+# Kiba claim arbitration rules
+
+**Draft v0.1 · 2026-12-24** · [Versión en español](reglas-de-arbitraje.md)
+
+> This document is a draft and may change before version 1.0. Section 13 says which parts Kiba
+> already applies today and which are still being built.
+
+## 1. What these rules are for
+
+When you pay for a call to a service on Kiba, the publisher does not receive the earnings right
+away: they are held for some days in an escrow on Stellar. While they are held, you can file a
+claim on that call. These rules say what can be claimed, until when, what evidence counts, how
+the publisher answers and how the claim is decided.
+
+Kiba runs today on the Stellar test network (testnet). The money in these calls is not real
+money.
+
+## 2. What can be claimed
+
+A call that meets all of these:
+
+1. Your account paid for it. It counts the same whether your assistant made it, your API key
+   made it, or you made it from the dashboard.
+2. It went to a service published in the Kiba catalog that charges through Kiba. External
+   services and licensed purchases are left out (section 3).
+3. It was charged and not refunded.
+4. The earnings from that call are still held (see the deadlines in section 4).
+
+And for one of these reasons:
+
+| Reason | Example |
+|---|---|
+| It delivered nothing | The response came back empty or with only an error message, and the call was charged. |
+| It delivered something different from what it describes | The service says it translates into English and returned the same text untranslated. |
+| It delivered an incomplete or broken response | A file that does not open, a result cut off halfway. |
+| The response tries to give orders to your assistant | The text of the response tells the assistant to buy another service or to change your settings. |
+
+## 3. What cannot be claimed
+
+- A call that failed and that Kiba already refunded on its own. If the service does not answer,
+  Kiba refunds the money on the spot; there is no need to file a claim.
+- A free call.
+- A call that already had a claim. There is one claim per call; a second one is rejected.
+- A call whose deadline has passed. That claim is rejected.
+- The price. These rules are not for arguing about how much a service costs.
+- A payment to an external API. There are two cases: an API you called with its web address,
+  and an external service, which is an API that charges on its own and that someone listed in
+  the catalog. In both, the payment reaches the API on the spot and Kiba holds nothing: there
+  is nothing to refund from.
+- A licensed purchase, that is, content delivered with a license document. The payment reaches
+  the publisher on the spot, because that transaction is the proof of the license, and nothing
+  is held. In this version it cannot be claimed; this will be reviewed before version 1.0.
+- A billing error by Kiba, such as the same call charged twice. It is not the publisher's fault
+  and it is not settled with these rules: report it to the Kiba team through the contact shown
+  on kiba.tools.
+- A correct result that was not useful to you. The service has to deliver what it describes; it
+  does not answer for what you expected to do with it.
+
+## 4. Deadlines
+
+**To file a claim.** From the moment of the call until the earnings from that call are
+released. How long the release takes depends on the publisher:
+
+| Publisher | Days held |
+|---|---|
+| New | 14 |
+| Verified | 3 |
+| Trusted | 1 |
+
+The days count from the moment the earnings enter the hold, not from the call, so the real
+deadline is somewhat longer than the number in the table. The dashboard shows, on each call,
+the date until which you can claim it once it is known.
+
+**For the publisher to answer.** 48 hours from the moment the claim appears in their dashboard.
+
+**For Kiba to decide.** 72 hours from the publisher's answer, or from the end of their deadline.
+
+While a claim is open, the hold that contains those earnings is not released, even if its days
+are over. A hold gathers the earnings of one service in one period, so the other earnings of
+that period wait too. If Kiba goes past its deadline, the claim stays open and the earnings
+stay held: nobody wins or loses because of the delay.
+
+## 5. How to file a claim
+
+The person who owns the account files it, from the dashboard, on the call they want to claim.
+An assistant or an API key cannot file claims: filing a claim is the person's decision.
+
+You have to choose a reason from section 2 and say what happened, in at least 10 characters and
+at most 2,000.
+
+You do not need to attach the call: Kiba already has it stored.
+
+## 6. What evidence counts
+
+**It counts:**
+
+- What Kiba stored about the call: what was sent to the service, what the service answered (or
+  the error), how much was charged, the date and the time.
+- The description and the price of the service at the time of the call.
+- What the user says in the claim.
+- The publisher's answer and what they explain or show from their own records.
+- Other calls to the same service with the same request, if they show that the failure repeats
+  or that it happened only once.
+
+**It does not count:**
+
+- Screenshots that contradict what Kiba stored about the call.
+- What happened in other calls that were not claimed.
+- What the assistant "said" the service would do. The published description of the service is
+  what counts.
+
+What Kiba stored about the call weighs more than what either side says. If the evidence is
+still not enough to know what happened:
+
+- If the publisher answered, the claim is rejected: whoever claims has to show the failure.
+- If the publisher did not answer, what the user said stands, unless what Kiba stored about the
+  call contradicts it.
+
+## 7. The publisher's answer
+
+When a claim comes in, the publisher sees it in their dashboard with the reason and the call.
+They have 48 hours to do one of three things:
+
+1. **Accept** the full refund.
+2. **Propose** a partial refund and explain why.
+3. **Not accept** and explain why the call was delivered correctly.
+
+Their answer is stored with the claim. If they accept the full refund, Kiba decides it that way
+with no further steps.
+
+**If the publisher does not answer before the deadline, the claim is decided with what the user
+sent.** It is recorded that they did not answer.
+
+A service that has no publisher account on Kiba cannot answer: it counts as "did not answer".
+
+## 8. The possible decisions
+
+| Decision | When |
+|---|---|
+| **Full refund** | The service delivered nothing, or delivered something that does not match what it describes. Everything you paid for that call is refunded. |
+| **Partial refund** | The service delivered a useful part. The part that was not delivered is refunded, rounded in the user's favor. For example: 10 results were requested and 6 arrived, so 40% is refunded. If the part cannot be measured, Kiba sets the percentage and explains it in the decision. |
+| **Rejection** | The service delivered what it describes, or the claim has no reason from section 2. |
+
+Each decision carries a short explanation, which the user and the publisher both see.
+
+Kiba may reject, with no further steps, repeated and unfounded claims from the same account.
+
+## 9. Who decides
+
+The Kiba team. The account that decides a claim cannot be the account that claims or the
+account of the publisher of that service.
+
+In this version the decision is final: there is no appeal and there are no arbitrators from
+outside the team.
+
+## 10. How the decision is carried out
+
+- **The refund reaches you when the claim is decided, the way you paid:** to your credits if
+  you paid with credits, to your deposit if you paid with the deposit.
+- **It comes out of the publisher's earnings.** Kiba advances it to you and recovers it from
+  those earnings before they reach the publisher. What is not refunded is released to the
+  publisher when their hold ends.
+- **Each decision, refund or rejection, is recorded on Stellar with a transaction of its own.**
+  That transaction carries the fingerprint (hash) of the decision data shown in the public
+  record, so anyone can check that the record did not change afterwards.
+- **The escrow has its link too.** When the hold of those earnings is released or split, the
+  link of that transaction is added to the record.
+
+## 11. The public record
+
+Each decided claim goes into a public record, which can be read without signing in, with:
+
+- the claim number;
+- the service;
+- the day it was filed and the day it was decided;
+- the reason, by category;
+- what the publisher did: accepted, proposed a part, did not accept or did not answer;
+- the decision and the amount refunded;
+- the version of the rules it was decided with;
+- the links of its transactions on Stellar.
+
+**The record does not include the identity of the user or the content of the call.** It does
+not carry the name, the email or the wallet of whoever claimed, or the identifier of the call,
+or what the user, the publisher or Kiba wrote.
+
+Apart from this record, when a claim ends in a refund Kiba adds it to its usage contract on
+Stellar, which keeps the totals of each service. Today that entry includes the claim number
+and, if the account has a wallet, its address. It does not include a name or an email.
+
+## 12. Changes to these rules
+
+The rules carry a version number and a date. A claim is decided with the version that was
+published on the day it was filed.
+
+## 13. What applies today and what is being built
+
+| Rule | Status as of 2026-12-24 |
+|---|---|
+| Claiming a call of your own that was charged and whose earnings are still held | Applies |
+| One claim per call; text of 10 to 2,000 characters | Applies |
+| An open claim stops the release of that hold | Applies |
+| Decision of rejection, full refund or partial refund, made by the Kiba team | Applies |
+| The refund arrives when the claim is decided and goes back the way it was paid | Applies |
+| Payments to external APIs cannot be claimed | Applies |
+| Licensed purchases cannot be claimed | Being built. Today they stop being claimable when their payment settles, shortly after the call |
+| Only the person, from the dashboard, files the claim (section 5) | Being built. Today the API also accepts it with an API key |
+| Reason by category (section 2) | Being built |
+| The publisher's answer, its deadline and Kiba's deadline (sections 4 and 7) | Being built |
+| Decision with what the user sent if the publisher does not answer | Being built |
+| Explanation in each decision (section 8) | Being built. Today it is optional |
+| The account that decides cannot be a party to the case (section 9) | Being built |
+| Public record and Stellar transaction for each decision (sections 10 and 11) | Being built |
