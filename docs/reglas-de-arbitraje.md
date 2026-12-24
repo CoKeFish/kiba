@@ -1,10 +1,9 @@
 # Reglas de arbitraje de reclamos de Kiba
 
-**Borrador v0.1 · 2026-12-23** · [English version](arbitration-rules.md)
+**Borrador v0.1 · 2026-12-24** · [English version](arbitration-rules.md)
 
-> Este documento es un borrador. Los plazos y los puntos de las secciones 7, 9 y 11 pueden
-> cambiar antes de la versión 1.0. La sección 13 dice qué partes ya aplica Kiba hoy y cuáles
-> están en construcción.
+> Este documento es un borrador y puede cambiar antes de la versión 1.0. La sección 13 dice qué
+> partes ya aplica Kiba hoy y cuáles están en construcción.
 
 ## 1. Para qué sirven estas reglas
 
@@ -21,7 +20,8 @@ dinero real.
 Una llamada que cumpla todo esto:
 
 1. La pagó tu cuenta. Cuenta igual si la hizo tu asistente, tu API key o tú desde el panel.
-2. Fue a un servicio publicado en el catálogo de Kiba.
+2. Fue a un servicio publicado en el catálogo de Kiba que cobra a través de Kiba. Los servicios
+   externos y las compras con licencia quedan fuera (sección 3).
 3. Se cobró y no se devolvió.
 4. La ganancia de esa llamada sigue retenida (ver los plazos en la sección 4).
 
@@ -33,7 +33,6 @@ Y por uno de estos motivos:
 | Entregó algo distinto de lo que describe | El servicio dice que traduce al inglés y devolvió el mismo texto sin traducir. |
 | Entregó la respuesta incompleta o dañada | Un archivo que no abre, un resultado cortado a la mitad. |
 | La respuesta intenta darle órdenes a tu asistente | El texto de la respuesta le dice al asistente que compre otro servicio o que cambie tus ajustes. |
-| Se cobró más de una vez por lo mismo | La misma petición quedó cobrada dos veces por un fallo del servicio. |
 
 ## 3. Qué no se puede reclamar
 
@@ -42,16 +41,25 @@ Y por uno de estos motivos:
 - Una llamada gratis.
 - Una llamada que ya tuvo un reclamo. Hay un solo reclamo por llamada; el segundo se rechaza.
 - Una llamada cuyo plazo ya pasó. Ese reclamo se rechaza.
-- El precio. El precio de cada llamada se muestra antes de pagarla.
-- Un pago a una API externa hecho con una dirección web, fuera del catálogo de Kiba. Ese pago
-  va directo a la API y Kiba no retiene nada: no hay de dónde devolver.
+- El precio. Estas reglas no sirven para discutir cuánto cuesta un servicio.
+- Un pago a una API externa. Son dos casos: una API que llamaste con su dirección web, y un
+  servicio externo, que es una API que cobra por su cuenta y que alguien listó en el catálogo.
+  En los dos el pago le llega a la API en el momento y Kiba no retiene nada: no hay de dónde
+  devolver.
+- Una compra con licencia, es decir, contenido que se entrega con un documento de licencia. El
+  pago le llega al publicador en el momento, porque esa transacción es la prueba de la
+  licencia, y no queda nada retenido. En esta versión no se puede reclamar; se revisa antes de
+  la versión 1.0.
+- Un error de cobro de Kiba, como la misma llamada cobrada dos veces. No es culpa del
+  publicador y no se resuelve con estas reglas: repórtalo al equipo de Kiba por el contacto que
+  aparece en kiba.tools.
 - Un resultado correcto que no te sirvió. El servicio tiene que entregar lo que describe; no
   responde por lo que tú esperabas hacer con eso.
 
 ## 4. Plazos
 
-**Para reclamar.** Puedes reclamar mientras la ganancia de esa llamada siga retenida. Cuánto
-dura depende del publicador:
+**Para reclamar.** Desde el momento de la llamada y hasta que la ganancia de esa llamada se
+libere. Cuánto tarda en liberarse depende del publicador:
 
 | Publicador | Días retenidos |
 |---|---|
@@ -59,21 +67,28 @@ dura depende del publicador:
 | Verificado | 3 |
 | De confianza | 1 |
 
-Los días cuentan desde que la ganancia entra a la retención, no desde la llamada. El panel
-muestra, en cada llamada, la fecha hasta la que puedes reclamarla.
+Los días cuentan desde que la ganancia entra a la retención, no desde la llamada, así que el
+plazo real es algo más largo que el número de la tabla. El panel muestra, en cada llamada, la
+fecha hasta la que puedes reclamarla cuando ya se conoce.
 
 **Para que responda el publicador.** 48 horas desde que el reclamo aparece en su panel.
 
 **Para que Kiba decida.** 72 horas desde que el publicador responde o desde que se le acaba el
 plazo.
 
-Mientras un reclamo está abierto, la ganancia de esa llamada no se libera, aunque sus días de
-retención se cumplan.
+Mientras un reclamo está abierto, la retención donde está esa ganancia no se libera, aunque sus
+días se cumplan. Una retención reúne las ganancias de un servicio en un período, así que las
+demás ganancias de ese período esperan también. Si Kiba se pasa de su plazo, el reclamo sigue
+abierto y la ganancia sigue retenida: nadie gana ni pierde por el retraso.
 
 ## 5. Cómo se presenta un reclamo
 
-Desde el panel, en la llamada que quieres reclamar. Tienes que escoger un motivo de la sección 2
-y contar qué pasó, con al menos 10 caracteres y máximo 2.000.
+Lo presenta la persona dueña de la cuenta, desde el panel, en la llamada que quiere reclamar.
+Un asistente o una API key no pueden presentar reclamos: reclamar es una decisión de la
+persona.
+
+Tienes que escoger un motivo de la sección 2 y contar qué pasó, con al menos 10 caracteres y
+máximo 2.000.
 
 No hace falta adjuntar la llamada: Kiba ya la tiene guardada.
 
@@ -95,8 +110,12 @@ No hace falta adjuntar la llamada: Kiba ya la tiene guardada.
 - Lo que pasó en otras llamadas que no se reclamaron.
 - Lo que el asistente «dijo» que el servicio haría. Vale la descripción publicada del servicio.
 
-Si la evidencia no alcanza para saber qué pasó, el reclamo se decide a favor de quien tiene el
-respaldo de lo que Kiba guardó.
+Lo que Kiba guardó de la llamada pesa más que lo que diga cualquiera de las dos partes. Si aun
+así la evidencia no alcanza para saber qué pasó:
+
+- Si el publicador respondió, el reclamo se rechaza: quien reclama tiene que mostrar el fallo.
+- Si el publicador no respondió, vale lo que contó el usuario, salvo que lo contradiga lo que
+  Kiba guardó de la llamada.
 
 ## 7. La respuesta del publicador
 
@@ -107,7 +126,8 @@ Cuando entra un reclamo, el publicador lo ve en su panel con el motivo y con la 
 2. **Proponer** una devolución parcial y explicar por qué.
 3. **No aceptar** y explicar por qué la llamada se entregó bien.
 
-Su respuesta queda guardada con el reclamo.
+Su respuesta queda guardada con el reclamo. Si acepta la devolución total, Kiba la decide así
+sin más trámite.
 
 **Si el publicador no responde antes del plazo, el reclamo se decide con lo que envió el
 usuario.** Queda anotado que no respondió.
@@ -119,43 +139,55 @@ respondió».
 
 | Decisión | Cuándo |
 |---|---|
-| **Devolución total** | El servicio no entregó nada, o entregó algo que no corresponde a lo que describe. |
-| **Devolución parcial** | El servicio entregó una parte útil. Se devuelve la parte que no se entregó, redondeada a favor del usuario. Por ejemplo: pidió 10 resultados y llegaron 6, se devuelve el 40 %. |
+| **Devolución total** | El servicio no entregó nada, o entregó algo que no corresponde a lo que describe. Se devuelve todo lo que pagaste por esa llamada. |
+| **Devolución parcial** | El servicio entregó una parte útil. Se devuelve la parte que no se entregó, redondeada a favor del usuario. Por ejemplo: pidió 10 resultados y llegaron 6, se devuelve el 40 %. Si la parte no se puede medir, Kiba fija el porcentaje y lo explica en la decisión. |
 | **Rechazo** | El servicio entregó lo que describe, o el reclamo no tiene un motivo de la sección 2. |
 
 Cada decisión lleva una explicación corta, que ven el usuario y el publicador.
 
+Kiba puede rechazar sin más trámite los reclamos repetidos y sin fundamento de una misma
+cuenta.
+
 ## 9. Quién decide
 
-El equipo de Kiba. La persona que decide un reclamo no puede ser ni el usuario ni el publicador
-de ese caso.
+El equipo de Kiba. La cuenta que decide un reclamo no puede ser la cuenta que reclama ni la
+cuenta del publicador de ese servicio.
 
-En esta versión no hay apelación ni árbitros de fuera del equipo.
+En esta versión la decisión es final: no hay apelación ni árbitros de fuera del equipo.
 
 ## 10. Cómo se ejecuta la decisión
 
-- **La devolución vuelve por donde pagaste:** a tus créditos si pagaste con créditos, a tu
-  depósito si pagaste con el depósito.
-- **Sale de la ganancia retenida del publicador.** Lo que no se devuelve se le libera al
-  publicador cuando termina su retención.
-- **Cada decisión tiene su transacción en Stellar**, la que libera o reparte el escrow, con su
-  enlace. La forma exacta de esa transacción se está definiendo y se añadirá a estas reglas
-  antes de la versión 1.0.
+- **La devolución te llega cuando se decide, por donde pagaste:** a tus créditos si pagaste con
+  créditos, a tu depósito si pagaste con el depósito.
+- **Sale de la ganancia del publicador.** Kiba te la adelanta y la recupera de esa ganancia
+  antes de que le llegue al publicador. Lo que no se devuelve se le libera al publicador cuando
+  termina su retención.
+- **Cada decisión, sea devolución o rechazo, queda anotada en Stellar con una transacción
+  propia.** Esa transacción lleva la huella (hash) de los datos de la decisión que aparecen en
+  el registro público, así que cualquiera puede comprobar que el registro no cambió después.
+- **El escrow también tiene su enlace.** Cuando la retención de esa ganancia se libera o se
+  reparte, el enlace de esa transacción se añade al registro.
 
 ## 11. El registro público
 
-Cada reclamo decidido queda en un registro público con:
+Cada reclamo decidido queda en un registro público, que se puede leer sin iniciar sesión, con:
 
 - número del reclamo;
 - servicio;
-- fecha del reclamo y de la decisión;
+- día en que se presentó y día en que se decidió;
 - motivo, por categoría;
-- si el publicador respondió o no;
+- qué hizo el publicador: aceptó, propuso una parte, no aceptó o no respondió;
 - decisión y monto devuelto;
-- la transacción en Stellar.
+- versión de las reglas con la que se decidió;
+- los enlaces de sus transacciones en Stellar.
 
-**El registro no incluye la identidad del usuario ni el contenido de la llamada.** Tampoco el
-texto que escribió el usuario ni el que escribió el publicador.
+**El registro no incluye la identidad del usuario ni el contenido de la llamada.** No lleva el
+nombre, el correo ni la wallet de quien reclamó, ni el identificador de la llamada, ni lo que
+escribieron el usuario, el publicador o Kiba.
+
+Aparte de este registro, cuando un reclamo termina en devolución Kiba la suma en su contrato de
+uso en Stellar, que lleva las cuentas de cada servicio. Hoy esa anotación incluye el número del
+reclamo y, si la cuenta tiene una wallet, su dirección. No incluye nombre ni correo.
 
 ## 12. Cambios a estas reglas
 
@@ -164,14 +196,19 @@ publicada el día en que se presentó.
 
 ## 13. Qué aplica hoy y qué está en construcción
 
-| Regla | Estado al 2026-12-23 |
+| Regla | Estado al 2026-12-24 |
 |---|---|
 | Reclamar una llamada propia, cobrada y con la ganancia todavía retenida | Aplica |
 | Un solo reclamo por llamada; texto de 10 a 2.000 caracteres | Aplica |
-| Un reclamo abierto frena la liberación de esa ganancia | Aplica |
+| Un reclamo abierto frena la liberación de esa retención | Aplica |
 | Decisión de rechazo, devolución total o devolución parcial, tomada por el equipo de Kiba | Aplica |
-| La devolución vuelve por donde se pagó | Aplica |
+| La devolución llega al decidir y vuelve por donde se pagó | Aplica |
+| Los pagos a API externas no se pueden reclamar | Aplica |
+| Las compras con licencia no se pueden reclamar | En construcción. Hoy dejan de ser reclamables cuando su pago se liquida, poco después de la llamada |
+| Solo la persona, desde el panel, presenta el reclamo (sección 5) | En construcción. Hoy la API también lo acepta con una API key |
 | Motivo por categoría (sección 2) | En construcción |
-| Respuesta del publicador y su plazo (sección 7) | En construcción |
+| Respuesta del publicador, su plazo y el plazo de Kiba (secciones 4 y 7) | En construcción |
 | Decisión con lo que envió el usuario si el publicador no responde | En construcción |
-| Registro público de decisiones con su transacción en Stellar (secciones 10 y 11) | En construcción |
+| Explicación en cada decisión (sección 8) | En construcción. Hoy es opcional |
+| La cuenta que decide no puede ser parte del caso (sección 9) | En construcción |
+| Registro público y transacción en Stellar de cada decisión (secciones 10 y 11) | En construcción |
