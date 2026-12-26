@@ -41,6 +41,7 @@ import { assertAllowedUrl } from './net-guard';
 import { enqueueChainTask } from './treasury-queue';
 import { isMppChallenge, mppAuthorization, readMppQuote, readMppReceipt } from './mpp';
 import { resultUrl } from './results';
+import type { ConnectionId } from './connections';
 import { chargeAmount, confirmSpend, releaseSpend, reserveSpend, type SpendReservation } from './limits';
 
 /** Red x402 (CAIP-2) derivada de STELLAR_NETWORK, igual que el resto del gateway. */
@@ -67,6 +68,8 @@ const RESERVED_HEADERS = new Set([
 
 export interface X402CallArgs {
   userId: number;
+  /** La conexión que hace la llamada (connections.ts); null si es la persona desde el panel. */
+  connectionId: ConnectionId;
   url: string;
   method?: string;
   body?: unknown;
@@ -374,6 +377,7 @@ export async function callX402Url(args: X402CallArgs): Promise<X402CallResult> {
   try {
     cap = await reserveSpend({
       userId: args.userId,
+      connectionId: args.connectionId ?? null,
       lamports,
       service,
       callId: resultId,

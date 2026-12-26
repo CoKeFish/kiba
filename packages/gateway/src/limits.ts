@@ -23,6 +23,7 @@
  * se cuenta de más, nunca de menos.
  */
 import { ASSET_USD_RATE, BASE_UNITS_PER_TOKEN } from './chain';
+import { isConnectionId, type ConnectionId } from './connections';
 import { db, withTransaction, type Tx } from './db';
 
 const DAY_S = 86_400;
@@ -250,7 +251,11 @@ export async function reserveSpend(args: {
   lamports: number;
   service: string;
   callId?: string | null;
-  connectionId?: string | null;
+  /**
+   * La conexión que hace la llamada (connections.ts): la API key o el asistente. null si es la
+   * persona desde el panel. Hay que decirla siempre; queda anotada con el cupo apartado.
+   */
+  connectionId: ConnectionId;
   /**
    * La llamada la hace un servicio, con la cuenta de su publicador, mientras atiende a otra
    * persona. El límite es el mismo; cambia el texto del rechazo, que puede llegarle a esa persona.
@@ -266,6 +271,9 @@ export async function reserveSpend(args: {
     throw new Error(`monto inválido para el límite diario: ${lamports}`);
   }
   if (lamports === 0) return null;
+  // Lo que se anota tiene que ser una conexión: nunca un token ni un texto cualquiera.
+  const connectionId = args.connectionId ?? null;
+  if (!isConnectionId(connectionId)) throw new Error('conexión inválida: la llamada no se hizo y no se cobró nada');
 
   return withTransaction(async (tx) => {
     const user = (await tx
@@ -295,7 +303,7 @@ export async function reserveSpend(args: {
         `INSERT INTO spend_reservations (user_id, day, amount, status, service, call_id, connection_id, created_at)
          VALUES (?, ?, ?, 'held', ?, ?, ?, ?) RETURNING id`,
       )
-      .run(userId, day, lamports, args.service, args.callId ?? null, args.connectionId ?? null, now);
+      .run(userId, day, lamports, args.service, args.callId ?? null, connectionId, now);
     return { id: Number(info.lastInsertRowid), userId, lamports, day };
   });
 }

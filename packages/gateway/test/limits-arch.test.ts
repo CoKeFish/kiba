@@ -65,9 +65,9 @@ test('en cada camino el cupo se aparta ANTES de cobrar, y siempre se confirma o 
 
 test('las llamadas con cuenta entran solo por los caminos conocidos', () => {
   // Quién puede iniciar un pago de una cuenta: las rutas HTTP, el conector y los servicios externos.
-  assert.deepEqual(where(/await callX402Url\(/), ['external.ts', 'index.ts', 'mcp.ts']);
-  assert.deepEqual(where(/await callExternal\(/), ['index.ts', 'mcp.ts']);
-  assert.deepEqual(where(/await callAndStore\(/), ['index.ts', 'mcp.ts']);
+  assert.deepEqual(where(/await callX402Url\(/), ['calls-http.ts', 'external.ts', 'mcp.ts']);
+  assert.deepEqual(where(/await callExternal\(/), ['calls-http.ts', 'mcp.ts']);
+  assert.deepEqual(where(/await callAndStore\(/), ['calls-http.ts', 'mcp.ts']);
   // callOnBehalf solo se usa a través de callAndStore (results.ts).
   assert.deepEqual(where(/\bcallOnBehalf\b/), ['proxy.ts', 'results.ts']);
   // La venta por MPP a agentes de fuera no tiene cuenta de Kiba: no pasa por el límite por cuenta.
@@ -100,10 +100,17 @@ test('index.ts monta las rutas después de leer la sesión y responde 429 en las
   const session = s.indexOf('app.use(loadSession)');
   const mount = s.indexOf('mountLimitRoutes(app)');
   assert.ok(cookies >= 0 && session > cookies && mount > session, 'orden: cookieParser → loadSession → mountLimitRoutes');
-  assert.equal((s.match(/if \(sendLimitError\(err, res\)\) return;/g) ?? []).length, 3);
-  const callRoute = s.slice(s.indexOf("app.post('/v1/call'"), s.indexOf("app.post('/v1/x402/call'"));
+  // Las rutas de pago viven en calls-http.ts, las dos con `requireAuth`, y se montan después de la sesión.
+  const calls = s.indexOf('mountCallRoutes(app)');
+  assert.ok(calls > session, 'orden: loadSession → mountCallRoutes');
+  assert.equal((s.match(/mountCallRoutes\(app\)/g) ?? []).length, 1);
+  assert.deepEqual(where(/app\.(post|all|use|get)\('\/v1\/(x402\/)?call'/), ['calls-http.ts']);
+  const c = src('calls-http.ts');
+  assert.deepEqual(c.match(/app\.\w+\('[^']+', \w+/g), ["app.post('/v1/call', requireAuth", "app.post('/v1/x402/call', requireAuth"]);
+  assert.equal((c.match(/if \(sendLimitError\(err, res\)\) return;/g) ?? []).length, 3);
+  const callRoute = c.slice(c.indexOf("app.post('/v1/call'"), c.indexOf("app.post('/v1/x402/call'"));
   assert.equal((callRoute.match(/sendLimitError\(err, res\)/g) ?? []).length, 2, '/v1/call: servicio de Kiba y servicio externo');
-  const x402Route = s.slice(s.indexOf("app.post('/v1/x402/call'"));
+  const x402Route = c.slice(c.indexOf("app.post('/v1/x402/call'"));
   assert.ok(x402Route.indexOf('sendLimitError(err, res)') >= 0, '/v1/x402/call');
   // La cookie de sesión solo se emite al entrar con contraseña: el registro y el inicio de sesión
   // (account-http.ts), los dos por la misma función.
@@ -114,6 +121,100 @@ test('index.ts monta las rutas después de leer la sesión y responde 429 en las
   assert.deepEqual(where(/\bstartSession\(/), ['account-http.ts']);
   const accounts = s.indexOf('mountAccountRoutes(app)');
   assert.ok(accounts > session, 'orden: loadSession → mountAccountRoutes');
+});
+
+/** Los argumentos (el objeto entre llaves) de cada llamada `nombre({ … })` en un archivo. */
+function callArgs(file: string, name: string): string[] {
+  const s = src(file);
+  const out: string[] = [];
+  const re = new RegExp(`(?<![A-Za-z0-9_.])${name}\\(\\{`, 'g');
+  for (let m = re.exec(s); m; m = re.exec(s)) {
+    let depth = 0;
+    let i = m.index + m[0].length - 1;
+    const start = i;
+    for (; i < s.length; i++) {
+      if (s[i] === '{') depth++;
+      else if (s[i] === '}' && --depth === 0) break;
+    }
+    out.push(s.slice(start, i + 1));
+  }
+  return out;
+}
+
+test('cada sitio que cobra dice la conexión: del que entra hasta el que aparta el cupo', () => {
+  // Quien aparta cupo: los dos puntos de cobro. Los dos dicen la conexión de la llamada.
+  assert.deepEqual(where(/(?<![A-Za-z0-9_.])reserveSpend\(\{/), ['proxy.ts', 'x402.ts']);
+  for (const f of ['proxy.ts', 'x402.ts']) {
+    const calls = callArgs(f, 'reserveSpend');
+    assert.equal(calls.length, 1, f);
+    assert.match(calls[0], /\bconnectionId: args\.connectionId \?\? null,/, `${f}: aparta cupo sin decir la conexión`);
+  }
+  // Cada eslabón de la cadena la entrega al siguiente.
+  const links: Array<[file: string, call: string, times: number]> = [
+    ['calls-http.ts', 'callAndStore', 1],
+    ['calls-http.ts', 'callExternal', 1],
+    ['calls-http.ts', 'callX402Url', 1],
+    ['mcp.ts', 'callAndStore', 1],
+    ['mcp.ts', 'callExternal', 1],
+    ['mcp.ts', 'callX402Url', 1],
+    ['external.ts', 'callX402Url', 1],
+    ['results.ts', 'call', 1],
+  ];
+  for (const [file, call, times] of links) {
+    const calls = callArgs(file, call);
+    assert.equal(calls.length, times, `${file}: ${call}(…) aparece ${calls.length} vez/veces`);
+    for (const args of calls) assert.match(args, /\bconnectionId\b/, `${file}: ${call}(…) no entrega la conexión`);
+  }
+  // Y nadie más llama a esos eslabones (si aparece uno nuevo, tiene que estar en la lista de arriba).
+  const all = new Map<string, string[]>();
+  for (const [file, call] of links) all.set(call, [...(all.get(call) ?? []), file]);
+  for (const [call, expected] of all) {
+    if (call === 'call') continue;
+    assert.deepEqual(where(new RegExp(`(?<![A-Za-z0-9_.])${call}\\(\\{`)), [...new Set(expected)].sort(), call);
+  }
+  // En los tipos es obligatoria: quien llame sin decirla no compila.
+  assert.deepEqual(where(/connectionId\?:\s*ConnectionId/), ['http-auth.ts'], 'solo la petición puede no tenerla todavía');
+  for (const f of ['limits.ts', 'proxy.ts', 'x402.ts', 'external.ts', 'results.ts']) {
+    assert.match(src(f), /\n\s+connectionId: ConnectionId;/, `${f}: la conexión tiene que ser obligatoria en el tipo`);
+  }
+  assert.match(src('mcp.ts'), /export function buildMcpServer\(userId: number, connectionId: ConnectionId\): Server/);
+});
+
+test('la conexión la pone la autenticación, no quien llama: una sola fuente por cada entrada', () => {
+  // Por la API: solo `requireAuth` la escribe en la petición, una vez por cada forma de entrar.
+  assert.deepEqual(where(/req\.connectionId\s*=[^=]/), ['http-auth.ts']);
+  const auth = src('http-auth.ts');
+  assert.deepEqual(auth.match(/req\.connectionId\s*=[^=;]+;/g), ['req.connectionId = null;', 'req.connectionId = connectionId;']);
+  // Con la sesión del panel no hay conexión, y eso se decide antes de mirar la cabecera Authorization.
+  assert.ok(/if \(req\.user\) \{\s*req\.bearerUser = \{[^}]*\};\s*req\.connectionId = null;\s*return next\(\);\s*\}/.test(auth));
+  const header = auth.indexOf("req.header('Authorization')");
+  assert.ok(header >= 0 && auth.indexOf('req.connectionId = null;') < header, 'la sesión manda sobre la cabecera');
+  // Con token o API key nunca se entra sin conexión.
+  assert.ok(/if \(user && connectionId\) \{\s*req\.bearerUser = \{[^}]*\};\s*req\.connectionId = connectionId;/.test(auth));
+  // Nadie la lee de lo que manda el cliente (cuerpo, consulta o cabeceras).
+  assert.deepEqual(where(/(body|query|headers|params)\??\.\[?['"]?(connectionId|connection_id|x-kiba-connection)/i), []);
+  assert.deepEqual(where(/req\.get\(['"][^'"]*connection/i), []);
+  // Por el conector: el verificador de /mcp la deja en las dos formas de entrar, y el conector no
+  // atiende sin ella.
+  const verifier = src('mcp-oauth.ts');
+  const extras = verifier.match(/extra: \{[^}]*\}/g) ?? [];
+  assert.equal(extras.length, 2);
+  assert.ok(extras[0].includes('connectionId: await tokenConnection(token)'), 'token de asistente');
+  assert.ok(extras[1].includes('connectionId: apiKeyConnection(apiUser.keyId)'), 'API key');
+  const mcp = src('mcp.ts');
+  assert.ok(/typeof connectionId !== 'string' \|\| !isConnectionId\(connectionId\)\) \{\s*res\.status\(401\)/.test(mcp), '/mcp sin conexión conocida: 401');
+  assert.deepEqual(where(/(?<![A-Za-z0-9_.])buildMcpServer\(/), ['mcp.ts']);
+  assert.ok(mcp.includes('const server = buildMcpServer(userId, connectionId);'));
+  const index = src('index.ts');
+  assert.ok(/const mcpBearer = requireBearerAuth\(\{\s*verifier: mcpTokenVerifier,/.test(index));
+  assert.ok(/app\.all\('\/mcp', mcpBearer, \(req, res\) => \{\s*void handleMcpRequest\(req, res\);/.test(index));
+  // Los identificadores solo se construyen en connections.ts, y quien aparta cupo comprueba su forma.
+  assert.deepEqual(where(/[`'"](key|oauth):/), ['connections.ts']);
+  assert.deepEqual(where(/\b(apiKeyConnection|tokenConnection)\(/), ['connections.ts', 'http-auth.ts', 'mcp-oauth.ts']);
+  const limits = src('limits.ts');
+  const check = limits.indexOf('if (!isConnectionId(connectionId)) throw');
+  assert.ok(check >= 0 && check < limits.indexOf('INSERT INTO spend_reservations'), 'la forma se comprueba antes de escribir');
+  assert.ok(/INSERT INTO spend_reservations \([^)]*connection_id[^)]*\)/.test(limits));
 });
 
 test('un rechazo por límite no cuenta como fallo del servicio', () => {

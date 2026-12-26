@@ -134,7 +134,7 @@ async function user(balanceLamports: number): Promise<number> {
 test('URL gratis: devuelve la respuesta sin cobrar ni abrir pago', async () => {
   behaviour.free = true;
   const uid = await user(5_000_000);
-  const out = await callX402Url({ userId: uid, url: `${base}/free` });
+  const out = await callX402Url({ userId: uid, connectionId: null, url: `${base}/free` });
   assert.equal(out.paid, false);
   assert.equal(out.status, 200);
   assert.deepEqual(out.result, { free: true });
@@ -148,7 +148,7 @@ test('URL gratis: devuelve la respuesta sin cobrar ni abrir pago', async () => {
 
 test('402 en Stellar: cobra el crédito, firma con el esquema y guarda la tx liquidada', async () => {
   const uid = await user(5_000_000);
-  const out = await callX402Url({ userId: uid, url: `${base}/weather?city=Bogota`, headers: { 'X-Demo': 'yes' } });
+  const out = await callX402Url({ userId: uid, connectionId: null, url: `${base}/weather?city=Bogota`, headers: { 'X-Demo': 'yes' } });
   assert.equal(out.paid, true);
   assert.equal(out.paidWith, 'credit');
   assert.equal(out.cost.lamports, 100_000);
@@ -184,7 +184,7 @@ test('402 en Stellar: cobra el crédito, firma con el esquema y guarda la tx liq
 
 test('POST con body: manda el JSON las dos veces y el content-type', async () => {
   const uid = await user(5_000_000);
-  const out = await callX402Url({ userId: uid, url: `${base}/echo`, body: { q: 'hola' } });
+  const out = await callX402Url({ userId: uid, connectionId: null, url: `${base}/echo`, body: { q: 'hola' } });
   assert.equal(out.paid, true);
   assert.equal(received.length, 2);
   for (const r of received) {
@@ -197,24 +197,24 @@ test('POST con body: manda el JSON las dos veces y el content-type', async () =>
 test('precio por encima de maxUsd: no cobra ni firma', async () => {
   behaviour.amount = '25000000'; // 2.5 USDC > 1 USD por defecto
   const uid = await user(50_000_000);
-  await assert.rejects(callX402Url({ userId: uid, url: `${base}/caro` }), /límite es 1 USD/);
+  await assert.rejects(callX402Url({ userId: uid, connectionId: null, url: `${base}/caro` }), /límite es 1 USD/);
   assert.equal(await getBalance(uid), 50_000_000);
   assert.equal(signed.length, 0);
   // Con autorización explícita ya no lo frena el tope por llamada, pero sí el límite diario de
   // la cuenta (1 USD por defecto), también sin cobrar ni firmar.
-  await assert.rejects(callX402Url({ userId: uid, url: `${base}/caro`, maxUsd: 3 }), /límite diario insuficiente/);
+  await assert.rejects(callX402Url({ userId: uid, connectionId: null, url: `${base}/caro`, maxUsd: 3 }), /límite diario insuficiente/);
   assert.equal(await getBalance(uid), 50_000_000);
   assert.equal(signed.length, 0);
   // Con autorización explícita y un límite diario que lo permite, sí paga.
   await setDailyLimit(uid, 50_000_000);
-  const out = await callX402Url({ userId: uid, url: `${base}/caro`, maxUsd: 3 });
+  const out = await callX402Url({ userId: uid, connectionId: null, url: `${base}/caro`, maxUsd: 3 });
   assert.equal(out.paid, true);
   assert.equal(out.cost.lamports, 25_000_000);
 });
 
 test('saldo insuficiente: error claro y sin llamada pagada', async () => {
   const uid = await user(10); // casi nada
-  await assert.rejects(callX402Url({ userId: uid, url: `${base}/weather` }), /saldo insuficiente/);
+  await assert.rejects(callX402Url({ userId: uid, connectionId: null, url: `${base}/weather` }), /saldo insuficiente/);
   assert.equal(received.length, 1); // solo la sonda
   assert.equal(await getBalance(uid), 10);
 });
@@ -222,7 +222,7 @@ test('saldo insuficiente: error claro y sin llamada pagada', async () => {
 test('la API rechaza la llamada pagada sin liquidar: reembolsa el crédito', async () => {
   behaviour.onPaid = 'fail';
   const uid = await user(5_000_000);
-  await assert.rejects(callX402Url({ userId: uid, url: `${base}/rompe` }), /rechazó la llamada pagada \(500\): boom/);
+  await assert.rejects(callX402Url({ userId: uid, connectionId: null, url: `${base}/rompe` }), /rechazó la llamada pagada \(500\): boom/);
   assert.equal(await getBalance(uid), 5_000_000);
   const refund = await db
     .prepare("SELECT amount_lamports FROM transactions WHERE user_id = ? AND type = 'refund'")
@@ -236,7 +236,7 @@ test('la API no acepta USDC en nuestra red: error sin cobrar', async () => {
   behaviour.network = 'eip155:8453';
   behaviour.asset = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
   const uid = await user(5_000_000);
-  await assert.rejects(callX402Url({ userId: uid, url: `${base}/evm` }), /no acepta USDC en stellar:testnet/);
+  await assert.rejects(callX402Url({ userId: uid, connectionId: null, url: `${base}/evm` }), /no acepta USDC en stellar:testnet/);
   assert.equal(await getBalance(uid), 5_000_000);
   assert.equal(signed.length, 0);
 });

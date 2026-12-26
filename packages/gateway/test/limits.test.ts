@@ -56,7 +56,7 @@ async function user(email: string, limitUsd?: number): Promise<number> {
   if (limitUsd !== undefined) await setDailyLimit(id, USD(limitUsd));
   return id;
 }
-const reserve = (userId: number, usd: number, now = NOON) => reserveSpend({ userId, lamports: USD(usd), service: 'svc', now });
+const reserve = (userId: number, usd: number, now = NOON) => reserveSpend({ userId, connectionId: null, lamports: USD(usd), service: 'svc', now });
 const spent = async (userId: number, now = NOON) => (await limitStatus(userId, now)).spentLamports;
 const rows = async (userId: number) =>
   (await db.prepare('SELECT status, amount, day, paid_with FROM spend_reservations WHERE user_id = ? ORDER BY id').all(userId)) as Array<{
@@ -146,7 +146,7 @@ test('llegar exacto al límite pasa; la unidad más pequeña por encima, no', as
   await reserve(u, 0.95);
   await reserve(u, 0.05);
   assert.equal(await spent(u), USD(1));
-  const err = await rejects(reserveSpend({ userId: u, lamports: 1, service: 'svc', now: NOON }));
+  const err = await rejects(reserveSpend({ userId: u, connectionId: null, lamports: 1, service: 'svc', now: NOON }));
   assert.equal(err.code, 'daily_limit_reached');
   assert.equal(err.remainingLamports, 0);
   assert.equal(await spent(u), USD(1));
@@ -176,7 +176,7 @@ test('una llamada de precio 0 pasa con el límite agotado y no cuenta', async ()
 
 test('con el límite en 0 no pasa ninguna llamada de pago', async () => {
   const u = await user('cero@test', 0);
-  const err = await rejects(reserveSpend({ userId: u, lamports: 1, service: 'svc', now: NOON }));
+  const err = await rejects(reserveSpend({ userId: u, connectionId: null, lamports: 1, service: 'svc', now: NOON }));
   assert.equal(err.code, 'price_over_daily_limit');
   assert.match(err.message, /^límite diario en 0 USD/);
   assert.match(err.message, /No se cobró nada/);
@@ -234,13 +234,13 @@ test('los montos se leen con dos decimales como mínimo y hasta siete', () => {
 });
 
 test('un usuario que no existe no aparta nada', async () => {
-  await assert.rejects(reserveSpend({ userId: 424_242, lamports: 5, service: 'svc', now: NOON }), /user not found/);
+  await assert.rejects(reserveSpend({ userId: 424_242, connectionId: null, lamports: 5, service: 'svc', now: NOON }), /user not found/);
 });
 
 test('un monto que no es un entero no negativo no se aparta', async () => {
   const u = await user('monto@test', 1);
   for (const bad of [-1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 2]) {
-    await assert.rejects(reserveSpend({ userId: u, lamports: bad, service: 'svc', now: NOON }), /monto inválido/);
+    await assert.rejects(reserveSpend({ userId: u, connectionId: null, lamports: bad, service: 'svc', now: NOON }), /monto inválido/);
   }
   assert.equal((await rows(u)).length, 0);
 });
@@ -272,7 +272,7 @@ test('20 llamadas a la vez contra un límite que solo permite 5: pasan 5 exactas
 test('llamadas simultáneas de precios distintos: el total nunca pasa del límite', async () => {
   const u = await user('mezcla@test', 1);
   const prices = Array.from({ length: 60 }, (_, i) => USD(0.01) * ((i % 9) + 1)); // de 0,01 a 0,09
-  const out = await Promise.allSettled(prices.map((lamports) => reserveSpend({ userId: u, lamports, service: 'svc', now: NOON })));
+  const out = await Promise.allSettled(prices.map((lamports) => reserveSpend({ userId: u, connectionId: null, lamports, service: 'svc', now: NOON })));
   const passed = out.flatMap((r, i) => (r.status === 'fulfilled' ? [prices[i]] : []));
   const total = passed.reduce((s, p) => s + p, 0);
   assert.ok(total <= USD(1), `pasaron ${total} y el límite es ${USD(1)}`);
@@ -555,7 +555,7 @@ test('un valor por defecto inválido en el entorno se avisa al arrancar; uno vá
 test('rechazo de una llamada entre servicios: dice que el límite es del publicador y no lleva sus cifras', async () => {
   const pub = await user('publicador@x.com', 1);
   await confirmSpend(await reserve(pub, 0.8), 'credit');
-  const sub = (usd: number) => reserveSpend({ userId: pub, lamports: USD(usd), service: 'hija', subCall: true, now: NOON });
+  const sub = (usd: number) => reserveSpend({ userId: pub, connectionId: null, lamports: USD(usd), service: 'hija', subCall: true, now: NOON });
 
   const reached = await sub(0.4).then(() => null, (e: unknown) => e);
   assert.ok(reached instanceof SpendLimitError);
@@ -607,7 +607,7 @@ test('una llamada que espera su turno se cuenta con la hora en que entra, no con
   });
   await sleep(250); // la fila ya está retenida
   const arrivedAtMs = Date.now();
-  const r = await reserveSpend({ userId: u, lamports: USD(0.1), service: 'svc' }); // sin `now`: el reloj de verdad
+  const r = await reserveSpend({ userId: u, connectionId: null, lamports: USD(0.1), service: 'svc' }); // sin `now`: el reloj de verdad
   await holder;
   assert.ok(r);
   assert.ok(Date.now() - arrivedAtMs >= 1500, 'la llamada tenía que esperar a que se soltara la fila');

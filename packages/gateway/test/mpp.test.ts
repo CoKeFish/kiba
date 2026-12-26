@@ -107,7 +107,7 @@ async function createUser(email: string, credits = 0): Promise<number> {
 
 test('call_url reconoce el reto de MPP, cobra al usuario y paga', async () => {
   const user = await createUser('u@x.com', 1_000_000);
-  const out = await callX402Url({ userId: user, url: `${sellerBase}/datos?x=1` });
+  const out = await callX402Url({ userId: user, connectionId: null, url: `${sellerBase}/datos?x=1` });
   assert.equal(out.paid, true);
   assert.equal(out.protocol, 'mpp');
   assert.equal(out.cost.lamports, 100_000); // 0,01 USDC
@@ -127,14 +127,14 @@ test('call_url reconoce el reto de MPP, cobra al usuario y paga', async () => {
 test('si la API rechaza el pago de MPP, el usuario recupera su saldo', async () => {
   const user = await createUser('u@x.com', 1_000_000);
   sellerMode = 'reject';
-  await assert.rejects(() => callX402Url({ userId: user, url: `${sellerBase}/datos` }), /rechazó la llamada pagada \(402\)/);
+  await assert.rejects(() => callX402Url({ userId: user, connectionId: null, url: `${sellerBase}/datos` }), /rechazó la llamada pagada \(402\)/);
   assert.equal(await getBalance(user), 1_000_000);
 });
 
 test('un reto de MPP en otra moneda no se paga ni se cobra', async () => {
   const user = await createUser('u@x.com', 1_000_000);
   sellerCurrency = XLM_TESTNET;
-  await assert.rejects(() => callX402Url({ userId: user, url: `${sellerBase}/datos` }), /no acepta USDC/);
+  await assert.rejects(() => callX402Url({ userId: user, connectionId: null, url: `${sellerBase}/datos` }), /no acepta USDC/);
   assert.equal(await getBalance(user), 1_000_000);
   assert.equal(sellerSeen.length, 1);
   assert.deepEqual(await probePaidUrl(`${sellerBase}/datos`), { kind: 'mpp' });
@@ -150,7 +150,7 @@ test('un servicio externo que cobra con MPP se lista con precio y se puede llama
     url: `${sellerBase}/datos`,
   });
   assert.deepEqual([svc.protocol, svc.payable, svc.priceBaseUnits, svc.pricePerCall], ['mpp', true, 100_000, 105_000]);
-  const out = await callExternal({ userId: buyer, service: 'ext:datos-mpp' });
+  const out = await callExternal({ userId: buyer, connectionId: null, service: 'ext:datos-mpp' });
   assert.deepEqual([out.protocol, out.cost.lamports, out.cost.feeLamports], ['mpp', 105_000, 5_000]);
   assert.equal(await getBalance(buyer), 895_000);
 });

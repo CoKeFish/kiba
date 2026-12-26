@@ -13,14 +13,12 @@ import cookieParser from 'cookie-parser';
 import path from 'node:path';
 import { initDb } from './db';
 import {
-  callAndStore,
   failOrphanedResults,
   getResult,
   licenseDtoForCall,
   listResults,
   ratingPromptField,
   relatedResults,
-  resolveParentCall,
   resultDto,
   subCallsField,
 } from './results';
@@ -44,13 +42,11 @@ import {
   protectedResourceMetadataUrl,
 } from './mcp-oauth';
 import { handleMcpRequest } from './mcp';
-import { callX402Url, x402PayerAddress, X402_NETWORK } from './x402';
+import { x402PayerAddress, X402_NETWORK } from './x402';
 import { handleMppSell, listMppServices, mppRefund, mppSellEnabled } from './mpp-sell';
 import { runTreasuryPayments } from './treasury-pay';
 import { mppSessionsEnabled, prepareSessionOpen, registerSession, runMppSessionJob, sessionInfo } from './mpp-session';
 import {
-  callExternal,
-  isExternalService,
   listExternal,
   listMyExternal,
   registerExternal,
@@ -61,8 +57,9 @@ import { defaultLimitLamports, defaultLimitProblem, fmtUsd, limitMode } from './
 import { loadSession, requireAuth, wantsJson } from './http-auth';
 import { mountAccountRoutes } from './account-http';
 import { mountAdminRoutes } from './admin-http';
+import { asksRating, mountCallRoutes } from './calls-http';
 import { adminAccountsWarnings, adminEmails } from './admins';
-import { mountLimitRoutes, sendLimitError } from './limits-http';
+import { mountLimitRoutes } from './limits-http';
 import {
   getPaymentProvider,
   getProvider,
@@ -84,7 +81,6 @@ import {
   feedbackDocument,
   getRating,
   prepareRating,
-  ratingPrompt,
   ratingState,
   ratingsEnabled,
   runRatingsJob,
@@ -1221,92 +1217,8 @@ app.delete('/v1/agents/:service', requireAuth, async (req, res) => {
   }
 });
 
-/** ¿Pide la pregunta de calificar? La cabecera la manda el conector kiba-mcp, no el panel ni el SDK. */
-const asksRating = (req: Request) => req.get('x-kiba-ask-rating') === '1' && !req.get('x-kiba-parent-call');
-
-app.post('/v1/call', requireAuth, async (req, res) => {
-  const { service, payload } = req.body ?? {};
-  if (!service) return res.status(400).json({ error: 'service required' });
-  // Validación de schema: rechaza campos desconocidos (p.ej. `input` en vez de `payload`) ANTES
-  // de cobrar. Sin esto, un campo mal escrito pasaba con payload vacío y cobraba igual.
-  const unknownFields = Object.keys(req.body ?? {}).filter(
-    (k) => k !== 'service' && k !== 'payload' && k !== 'waitMs',
-  );
-  if (unknownFields.length > 0) {
-    return res.status(400).json({
-      error: `campo(s) no reconocido(s): ${unknownFields.join(', ')}. Los datos del servicio van en 'payload'.`,
-    });
-  }
-
-  // Servicio externo del catálogo (`ext:<slug>`): Kiba le paga a su API al momento.
-  if (isExternalService(service)) {
-    try {
-      const out = await callExternal({
-        userId: req.bearerUser!.id,
-        service,
-        payload: payload ?? {},
-        parentId: await resolveParentCall(req.get('x-kiba-parent-call')),
-      });
-      return res.json(out);
-    } catch (err) {
-      if (sendLimitError(err, res)) return;
-      return res.status(502).json({ error: err instanceof Error ? err.message : 'unknown error' });
-    }
-  }
-
-  try {
-    // REST espera la llamada completa salvo que el cliente pida `waitMs` (p.ej. el adaptador
-    // stdio, sujeto al timeout del cliente MCP). Con o sin espera, el resultado queda guardado.
-    const waitMs = Number(req.body?.waitMs);
-    const result = await callAndStore({
-      userId: req.bearerUser!.id,
-      service,
-      payload: payload ?? {},
-      waitMs: waitMs > 0 ? waitMs : 600_000,
-      // Un servicio que paga a otro mientras sirve una llamada (ctx.kiba del SDK) la señala aquí.
-      parentId: await resolveParentCall(req.get('x-kiba-parent-call')),
-    });
-    // La pregunta «¿te sirvió?» solo va a los asistentes que saben hacerla (kiba-mcp).
-    const prompt =
-      asksRating(req) && result.status === 'done' ? await ratingPrompt(req.bearerUser!.id, service, result.result) : null;
-    res.json({ ...result, ...(prompt ? { ratingPrompt: prompt } : {}) });
-  } catch (err) {
-    // La cuenta llegó a su límite diario: no se cobró nada. 429 con los números del límite.
-    if (sendLimitError(err, res)) return;
-    const msg = err instanceof Error ? err.message : 'unknown error';
-    res.status(500).json({ error: msg });
-  }
-});
-
-/**
- * x402 estándar hacia fuera: paga una API externa que cobra con x402 en Stellar (x402.ts).
- * Mismo cuerpo que la tool `call_url` del MCP.
- */
-app.post('/v1/x402/call', requireAuth, async (req, res) => {
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  const allowed = new Set(['url', 'method', 'body', 'headers', 'maxUsd']);
-  const unknownFields = Object.keys(body).filter((k) => !allowed.has(k));
-  if (unknownFields.length > 0) {
-    return res.status(400).json({ error: `campo(s) no reconocido(s): ${unknownFields.join(', ')}` });
-  }
-  if (typeof body.url !== 'string' || !body.url) return res.status(400).json({ error: 'url required' });
-  try {
-    const out = await callX402Url({
-      userId: req.bearerUser!.id,
-      url: body.url,
-      method: typeof body.method === 'string' ? body.method : undefined,
-      body: body.body,
-      headers: body.headers && typeof body.headers === 'object' ? (body.headers as Record<string, string>) : undefined,
-      maxUsd: typeof body.maxUsd === 'number' ? body.maxUsd : undefined,
-      parentId: await resolveParentCall(req.get('x-kiba-parent-call')),
-    });
-    res.json(out);
-  } catch (err) {
-    if (sendLimitError(err, res)) return;
-    const msg = err instanceof Error ? err.message : 'unknown error';
-    res.status(502).json({ error: msg });
-  }
-});
+// Las llamadas de pago: POST /v1/call y POST /v1/x402/call (calls-http.ts).
+mountCallRoutes(app);
 
 // ─── MPP como vendedor (mpp-sell.ts): rutas públicas, sin cuenta de Kiba ─────
 

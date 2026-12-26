@@ -38,7 +38,7 @@ before(async () => {
   app.post('/prueba/pagar', async (req, res) => {
     try {
       const { userId, usd } = req.body as { userId: number; usd: number };
-      await confirmSpend(await reserveSpend({ userId, lamports: USD(usd), service: 'prueba' }), 'credit');
+      await confirmSpend(await reserveSpend({ userId, connectionId: null, lamports: USD(usd), service: 'prueba' }), 'credit');
       res.json({ ok: true });
     } catch (err) {
       if (sendLimitError(err, res)) return;
@@ -115,7 +115,7 @@ test('sin identificarse no se puede leer ni cambiar el límite', async () => {
 
 test('leer el límite: lo pueden hacer la persona, su asistente y una API key', async () => {
   const u = await user('ana@x.com');
-  await confirmSpend(await reserveSpend({ userId: u.id, lamports: USD(0.3), service: 'reloj' }), 'credit');
+  await confirmSpend(await reserveSpend({ userId: u.id, connectionId: null, lamports: USD(0.3), service: 'reloj' }), 'credit');
   for (const who of [session(u), await assistant(u), await apiKey(u)]) {
     const r = await http('GET', '/v1/limits', who);
     assert.equal(r.status, 200);
@@ -286,7 +286,7 @@ test('valores que se rechazan con 400 y no cambian nada', async () => {
 
 test('bajar el límite por debajo de lo ya gastado se acepta, y lo que queda es 0', async () => {
   const u = await user('ana@x.com');
-  await confirmSpend(await reserveSpend({ userId: u.id, lamports: USD(0.8), service: 'reloj' }), 'credit');
+  await confirmSpend(await reserveSpend({ userId: u.id, connectionId: null, lamports: USD(0.8), service: 'reloj' }), 'credit');
   const r = await http('PUT', '/v1/limits', session(u), { daily_limit_usd: 0.5 });
   assert.equal(r.status, 200);
   assert.equal(r.daily.spent_usd, 0.8);

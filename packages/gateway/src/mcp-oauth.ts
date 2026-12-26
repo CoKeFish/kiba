@@ -21,6 +21,7 @@ import { InvalidTokenError } from '@modelcontextprotocol/sdk/server/auth/errors.
 import { db } from './db';
 import { getUser } from './auth';
 import { getUserByApiKey } from './api-keys';
+import { apiKeyConnection, tokenConnection } from './connections';
 
 // Las API keys no expiran (o usan su propio expires_at); requireBearerAuth EXIGE
 // un expiresAt numérico, así que les damos una ventana larga sintética.
@@ -38,7 +39,8 @@ function gatewayOrigin(): string {
 /**
  * Verifica un access token (OAuth opaco o API key) y devuelve el AuthInfo que el
  * middleware requireBearerAuth adjunta como `req.auth`. `extra.userId` es lo que
- * usan las tools MCP para actuar a nombre del usuario.
+ * usan las tools MCP para actuar a nombre del usuario, y `extra.connectionId` la
+ * conexión por la que entra (connections.ts): el asistente o la API key.
  */
 export const mcpTokenVerifier: OAuthTokenVerifier = {
   async verifyAccessToken(token: string): Promise<AuthInfo> {
@@ -72,7 +74,7 @@ export const mcpTokenVerifier: OAuthTokenVerifier = {
           scopes: [],
           expiresAt: tokenRow.expires_at,
           resource: resourceUrl,
-          extra: { userId: user.id, email: user.email },
+          extra: { userId: user.id, email: user.email, connectionId: await tokenConnection(token) },
         };
       }
     }
@@ -87,7 +89,7 @@ export const mcpTokenVerifier: OAuthTokenVerifier = {
           clientId: 'kiba-api-key',
           scopes: [],
           expiresAt: now + API_KEY_VERIFY_TTL,
-          extra: { userId: user.id, email: user.email },
+          extra: { userId: user.id, email: user.email, connectionId: apiKeyConnection(apiUser.keyId) },
         };
       }
     }

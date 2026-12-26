@@ -314,7 +314,7 @@ const servedBy = (service: string) => served.filter((s) => s.service === service
 
 /** Una llamada a un servicio de Kiba, como la hace la ruta /v1/call o el conector. */
 const call = (userId: number, service: string, parentId?: string) =>
-  callAndStore({ userId, service, payload: {}, waitMs: 20_000, parentId });
+  callAndStore({ userId, connectionId: null, service, payload: {}, waitMs: 20_000, parentId });
 
 /** La promesa tiene que acabar en el rechazo por límite diario; devuelve el error para mirarlo. */
 async function stoppedAtLimit(p: Promise<unknown>, code: SpendLimitCode = 'daily_limit_reached'): Promise<SpendLimitError> {
@@ -378,7 +378,7 @@ const READS_BALANCE = (sql: string) => sql.startsWith('SELECT balance_lamports F
 
 /** Lo que hace Claude: llamar una herramienta del conector de Kiba. */
 async function tool(userId: number, name: string, args: Record<string, unknown>): Promise<{ isError: boolean; text: string }> {
-  const server = buildMcpServer(userId);
+  const server = buildMcpServer(userId, null);
   const client = new Client({ name: 'claude', version: '1' });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);
@@ -659,10 +659,10 @@ test('API externa (x402): un asistente en bucle se detiene en el límite y la te
   const u = await user(USD(5));
   sellerPrice = String(USD(0.3));
   const url = `${sellerBase}/datos`;
-  for (let i = 0; i < 3; i++) assert.equal((await callX402Url({ userId: u, url, maxUsd: 1 })).paid, true);
-  const err = await stoppedAtLimit(callX402Url({ userId: u, url, maxUsd: 1 }));
+  for (let i = 0; i < 3; i++) assert.equal((await callX402Url({ userId: u, connectionId: null, url, maxUsd: 1 })).paid, true);
+  const err = await stoppedAtLimit(callX402Url({ userId: u, connectionId: null, url, maxUsd: 1 }));
   assert.equal(err.spentLamports, USD(0.9));
-  for (let i = 0; i < 25; i++) await stoppedAtLimit(callX402Url({ userId: u, url, maxUsd: 1 }));
+  for (let i = 0; i < 25; i++) await stoppedAtLimit(callX402Url({ userId: u, connectionId: null, url, maxUsd: 1 }));
 
   assert.equal(await credits(u), USD(5) - USD(0.9));
   assert.equal(signedPayments.length, 3, 'la tesorería firmó solo 3 pagos');
@@ -682,8 +682,8 @@ test('API externa (x402) pagada del depósito: mismo límite', async () => {
   await deposit(u, USD(5));
   sellerPrice = String(USD(0.3));
   const url = `${sellerBase}/datos`;
-  for (let i = 0; i < 3; i++) assert.equal((await callX402Url({ userId: u, url, maxUsd: 1 })).paidWith, 'wallet');
-  await stoppedAtLimit(callX402Url({ userId: u, url, maxUsd: 1 }));
+  for (let i = 0; i < 3; i++) assert.equal((await callX402Url({ userId: u, connectionId: null, url, maxUsd: 1 })).paidWith, 'wallet');
+  await stoppedAtLimit(callX402Url({ userId: u, connectionId: null, url, maxUsd: 1 }));
   assert.equal(await depositSpent(u), USD(0.9));
   assert.equal(signedPayments.length, 3);
   assert.deepEqual((await reservations(u)).map((r) => r.paid_with), ['deposit', 'deposit', 'deposit']);
@@ -692,7 +692,7 @@ test('API externa (x402) pagada del depósito: mismo límite', async () => {
 test('API externa (x402): 20 a la vez con un límite que alcanza para 5 → se pagan 5 exactas', async () => {
   const u = await user(USD(50));
   sellerPrice = String(USD(0.2));
-  const r = await settle(Array.from({ length: 20 }, () => callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 })));
+  const r = await settle(Array.from({ length: 20 }, () => callX402Url({ userId: u, connectionId: null, url: `${sellerBase}/datos`, maxUsd: 1 })));
   assert.equal(r.other.length, 0, r.other.map((e) => e.message).join(' | '));
   assert.equal(r.ok.length, 5);
   assert.equal(r.limit.length, 15);
@@ -705,11 +705,11 @@ test('API externa (x402): si la API rechaza el pago, se devuelve el dinero y el 
   const u = await user(USD(5));
   sellerPrice = String(USD(0.4));
   sellerOnPaid = 'fail';
-  for (let i = 0; i < 6; i++) await failsWith(callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 }), /rechazó la llamada pagada \(500\)/);
+  for (let i = 0; i < 6; i++) await failsWith(callX402Url({ userId: u, connectionId: null, url: `${sellerBase}/datos`, maxUsd: 1 }), /rechazó la llamada pagada \(500\)/);
   assert.equal(await credits(u), USD(5));
   assert.equal((await limitStatus(u)).spentLamports, 0);
   sellerOnPaid = 'settle';
-  await callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 });
+  await callX402Url({ userId: u, connectionId: null, url: `${sellerBase}/datos`, maxUsd: 1 });
   assert.equal(await chargedTo(u), USD(0.4));
 });
 
@@ -717,21 +717,21 @@ test('API externa (x402): si la API cobró y luego respondió error, no hay devo
   const u = await user(USD(5));
   sellerPrice = String(USD(0.6));
   sellerOnPaid = 'settle-then-error';
-  const out = await callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 });
+  const out = await callX402Url({ userId: u, connectionId: null, url: `${sellerBase}/datos`, maxUsd: 1 });
   assert.equal(out.paid, true);
   assert.match(out.warning ?? '', /la API cobró/);
   assert.equal(await credits(u), USD(4.4));
   assert.equal((await limitStatus(u)).spentLamports, USD(0.6));
-  await stoppedAtLimit(callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 }));
+  await stoppedAtLimit(callX402Url({ userId: u, connectionId: null, url: `${sellerBase}/datos`, maxUsd: 1 }));
 });
 
 test('API externa: una API gratis no cuenta; una que pasa del tope por llamada no aparta cupo', async () => {
   const u = await user(USD(5));
   sellerFree = true;
-  assert.equal((await callX402Url({ userId: u, url: `${sellerBase}/libre` })).paid, false);
+  assert.equal((await callX402Url({ userId: u, connectionId: null, url: `${sellerBase}/libre` })).paid, false);
   sellerFree = false;
   sellerPrice = String(USD(0.8));
-  await failsWith(callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 0.5 }), /repite con maxUsd/);
+  await failsWith(callX402Url({ userId: u, connectionId: null, url: `${sellerBase}/datos`, maxUsd: 0.5 }), /repite con maxUsd/);
   assert.equal((await reservations(u)).length, 0);
   assert.equal(await credits(u), USD(5));
 });
@@ -740,7 +740,7 @@ test('API externa (x402): cotización inválida no se paga', async () => {
   const u = await user(USD(5));
   for (const amount of [String(-USD(1)), '0.5', 'abc']) {
     sellerPrice = amount;
-    await failsWith(callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 }), /^precio inválido/, `cotización ${amount}`);
+    await failsWith(callX402Url({ userId: u, connectionId: null, url: `${sellerBase}/datos`, maxUsd: 1 }), /^precio inválido/, `cotización ${amount}`);
   }
   assert.equal(await credits(u), USD(5));
   assert.equal(signedPayments.length, 0);
@@ -761,11 +761,11 @@ test('API externa listada en Kiba: la comisión de Kiba también cuenta contra e
   });
   const total = USD(0.48) + externalFee(USD(0.48)); // 0,48 + 5 % = 0,504 USD
   assert.equal(total, USD(0.504));
-  const out = await callExternal({ userId: u, service: 'ext:clima', payload: { city: 'Cali' } });
+  const out = await callExternal({ userId: u, connectionId: null, service: 'ext:clima', payload: { city: 'Cali' } });
   assert.equal(out.cost.lamports, total);
   assert.equal((await limitStatus(u)).spentLamports, total);
   // Dos llamadas de 0,48 cabrían en 1 USD; con la comisión (1,008) la segunda ya no.
-  const err = await stoppedAtLimit(callExternal({ userId: u, service: 'ext:clima', payload: { city: 'Cali' } }));
+  const err = await stoppedAtLimit(callExternal({ userId: u, connectionId: null, service: 'ext:clima', payload: { city: 'Cali' } }));
   assert.equal(err.priceLamports, total);
   assert.equal(await credits(u), USD(5) - total);
   assert.equal((await limitStatus(pub)).spentLamports, 0, 'al que publicó el servicio no se le cuenta nada');
@@ -776,11 +776,11 @@ test('API externa (MPP): un asistente en bucle se detiene en el límite', async 
   mppPrice = '0.3';
   const url = `${mppBase}/datos`;
   for (let i = 0; i < 3; i++) {
-    const out = await callX402Url({ userId: u, url, maxUsd: 1 });
+    const out = await callX402Url({ userId: u, connectionId: null, url, maxUsd: 1 });
     assert.equal(out.protocol, 'mpp');
   }
-  await stoppedAtLimit(callX402Url({ userId: u, url, maxUsd: 1 }));
-  for (let i = 0; i < 10; i++) await stoppedAtLimit(callX402Url({ userId: u, url, maxUsd: 1 }));
+  await stoppedAtLimit(callX402Url({ userId: u, connectionId: null, url, maxUsd: 1 }));
+  for (let i = 0; i < 10; i++) await stoppedAtLimit(callX402Url({ userId: u, connectionId: null, url, maxUsd: 1 }));
   assert.equal(mppPaid, 3, 'a la API solo le llegaron 3 pagos');
   assert.equal(await credits(u), USD(5) - USD(0.9));
 });
@@ -861,7 +861,7 @@ test('servicio que paga a una API externa: también cuenta contra la cuenta del 
   services.set('madre', {
     amount: String(USD(0.1)),
     serve: async (callId) => {
-      const out = await callX402Url({ userId: pub, url: `${sellerBase}/datos`, maxUsd: 1, parentId: callId });
+      const out = await callX402Url({ userId: pub, connectionId: null, url: `${sellerBase}/datos`, maxUsd: 1, parentId: callId });
       return { ok: true, paid: out.paid };
     },
   });
@@ -989,7 +989,7 @@ test('modo off: el cobro funciona como antes del límite y no se anota nada', as
   services.set('reloj', { amount: String(USD(0.6)) });
   for (let i = 0; i < 3; i++) assert.equal((await call(u, 'reloj')).status, 'done');
   sellerPrice = String(USD(0.6));
-  assert.equal((await callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 })).paid, true);
+  assert.equal((await callX402Url({ userId: u, connectionId: null, url: `${sellerBase}/datos`, maxUsd: 1 })).paid, true);
   assert.equal(await credits(u), USD(2.6));
   assert.equal((await reservations(u)).length, 0);
 });
@@ -1011,12 +1011,12 @@ test('API externa (x402) pagada del depósito: si la API rechaza el pago, lo apa
   await deposit(u, USD(5));
   sellerPrice = String(USD(0.4));
   sellerOnPaid = 'fail';
-  for (let i = 0; i < 6; i++) await failsWith(callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 }), /rechazó la llamada pagada \(500\)/);
+  for (let i = 0; i < 6; i++) await failsWith(callX402Url({ userId: u, connectionId: null, url: `${sellerBase}/datos`, maxUsd: 1 }), /rechazó la llamada pagada \(500\)/);
   assert.equal(await depositSpent(u), 0);
   assert.equal((await limitStatus(u)).spentLamports, 0);
   assert.deepEqual([...new Set((await reservations(u)).map((r) => r.status))], ['released']);
   sellerOnPaid = 'settle';
-  assert.equal((await callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 })).paidWith, 'wallet');
+  assert.equal((await callX402Url({ userId: u, connectionId: null, url: `${sellerBase}/datos`, maxUsd: 1 })).paidWith, 'wallet');
   assert.equal(await depositSpent(u), USD(0.4));
 });
 
@@ -1025,13 +1025,13 @@ test('API externa (x402): un recibo que no se puede leer no deja la llamada a me
   sellerPrice = String(USD(0.4));
   // La API respondió bien y mandó un recibo corrupto: se cobra y cuenta, como cualquier respuesta buena.
   sellerOnPaid = 'garbage-receipt';
-  const out = await callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 });
+  const out = await callX402Url({ userId: u, connectionId: null, url: `${sellerBase}/datos`, maxUsd: 1 });
   assert.equal(out.paid, true);
   assert.equal(await credits(u), USD(4.6));
   assert.equal((await limitStatus(u)).spentLamports, USD(0.4));
   // La API respondió con error y un recibo corrupto: no hay prueba de cobro, se devuelve.
   sellerOnPaid = 'garbage-receipt-error';
-  await failsWith(callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 }), /rechazó la llamada pagada \(500\)/);
+  await failsWith(callX402Url({ userId: u, connectionId: null, url: `${sellerBase}/datos`, maxUsd: 1 }), /rechazó la llamada pagada \(500\)/);
   assert.equal(await credits(u), USD(4.6));
   assert.equal((await limitStatus(u)).spentLamports, USD(0.4));
   const pending = (await db.prepare(`SELECT COUNT(*)::int AS n FROM call_results WHERE user_id = ? AND status = 'pending'`).get(u)) as { n: number };
@@ -1042,11 +1042,11 @@ test('API externa (MPP): si la API rechaza el pago, se devuelve el dinero y el c
   const u = await user(USD(5));
   mppPrice = '0.4';
   mppOnPaid = 'fail';
-  for (let i = 0; i < 5; i++) await failsWith(callX402Url({ userId: u, url: `${mppBase}/datos`, maxUsd: 1 }), /rechazó la llamada pagada \(500\)/);
+  for (let i = 0; i < 5; i++) await failsWith(callX402Url({ userId: u, connectionId: null, url: `${mppBase}/datos`, maxUsd: 1 }), /rechazó la llamada pagada \(500\)/);
   assert.equal(await credits(u), USD(5));
   assert.equal((await limitStatus(u)).spentLamports, 0);
   mppOnPaid = 'settle';
-  assert.equal((await callX402Url({ userId: u, url: `${mppBase}/datos`, maxUsd: 1 })).paid, true);
+  assert.equal((await callX402Url({ userId: u, connectionId: null, url: `${mppBase}/datos`, maxUsd: 1 })).paid, true);
   assert.equal(await chargedTo(u), USD(0.4));
 });
 
@@ -1054,8 +1054,8 @@ test('API externa (MPP) pagada del depósito: mismo límite', async () => {
   const u = await user(0);
   await deposit(u, USD(5));
   mppPrice = '0.3';
-  for (let i = 0; i < 3; i++) assert.equal((await callX402Url({ userId: u, url: `${mppBase}/datos`, maxUsd: 1 })).paidWith, 'wallet');
-  await stoppedAtLimit(callX402Url({ userId: u, url: `${mppBase}/datos`, maxUsd: 1 }));
+  for (let i = 0; i < 3; i++) assert.equal((await callX402Url({ userId: u, connectionId: null, url: `${mppBase}/datos`, maxUsd: 1 })).paidWith, 'wallet');
+  await stoppedAtLimit(callX402Url({ userId: u, connectionId: null, url: `${mppBase}/datos`, maxUsd: 1 }));
   assert.equal(await depositSpent(u), USD(0.9));
   assert.equal(mppPaid, 3);
   assert.deepEqual((await reservations(u)).map((r) => r.paid_with), ['deposit', 'deposit', 'deposit']);
@@ -1069,7 +1069,7 @@ test('modo observe con depósito y con API externa: tampoco rechaza y lo cobrado
   services.set('reloj', { amount: String(USD(0.6)) });
   for (let i = 0; i < 2; i++) assert.equal((await call(u, 'reloj')).status, 'done');
   sellerPrice = String(USD(0.6));
-  for (let i = 0; i < 2; i++) assert.equal((await callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 })).paidWith, 'wallet');
+  for (let i = 0; i < 2; i++) assert.equal((await callX402Url({ userId: u, connectionId: null, url: `${sellerBase}/datos`, maxUsd: 1 })).paidWith, 'wallet');
   assert.equal(await depositSpent(u), USD(2.4));
   assert.equal((await limitStatus(u)).spentLamports, USD(2.4));
   assert.deepEqual((await reservations(u)).map((r) => [r.status, r.paid_with]), Array(4).fill(['confirmed', 'deposit']));
@@ -1092,13 +1092,13 @@ test('si la base falla justo después de apartar el cupo, antes de cobrar, el cu
 test('si la base falla justo después de apartar el cupo, antes de cobrar, el cupo se suelta (API externa)', async () => {
   const u = await user(USD(5));
   sellerPrice = String(USD(0.6));
-  await withDbFailure(READS_BALANCE, () => failsWith(callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 }), /fallo inyectado/));
+  await withDbFailure(READS_BALANCE, () => failsWith(callX402Url({ userId: u, connectionId: null, url: `${sellerBase}/datos`, maxUsd: 1 }), /fallo inyectado/));
   assert.equal(signedPayments.length, 0, 'la tesorería no firmó nada');
   assert.equal(await credits(u), USD(5));
   assert.deepEqual((await reservations(u)).map((r) => r.status), ['released']);
   const row = (await db.prepare(`SELECT status FROM call_results WHERE user_id = ?`).get(u)) as { status: string };
   assert.equal(row.status, 'error', 'la llamada queda cerrada, no pendiente');
-  assert.equal((await callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 })).paid, true);
+  assert.equal((await callX402Url({ userId: u, connectionId: null, url: `${sellerBase}/datos`, maxUsd: 1 })).paid, true);
 });
 
 test('si no se puede anotar que el cupo se soltó, la llamada falla con su error de verdad y el cupo sigue contando (de más, nunca de menos)', async () => {
@@ -1145,10 +1145,10 @@ test('el mismo día con créditos, con depósito y con una API externa: todo sum
   assert.equal(a.status === 'done' && a.paidWith, 'credit');
   const b = await call(u, 'reloj');
   assert.equal(b.status === 'done' && b.paidWith, 'wallet');
-  assert.equal((await callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 })).paidWith, 'wallet');
+  assert.equal((await callX402Url({ userId: u, connectionId: null, url: `${sellerBase}/datos`, maxUsd: 1 })).paidWith, 'wallet');
   // 0,90 gastados entre las tres formas: ni otro servicio ni otra API externa de 0,30 caben ya.
   await stoppedAtLimit(call(u, 'reloj'));
-  await stoppedAtLimit(callX402Url({ userId: u, url: `${sellerBase}/datos`, maxUsd: 1 }));
+  await stoppedAtLimit(callX402Url({ userId: u, connectionId: null, url: `${sellerBase}/datos`, maxUsd: 1 }));
   assert.equal(await chargedTo(u), USD(0.9));
   assert.deepEqual((await reservations(u)).filter((r) => r.status === 'confirmed').map((r) => r.paid_with), ['credit', 'deposit', 'deposit']);
 });

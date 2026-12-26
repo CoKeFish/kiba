@@ -58,7 +58,8 @@ export async function revokeApiKey(userId: number, id: string): Promise<boolean>
   return result.changes > 0;
 }
 
-export async function getUserByApiKey(secret: string): Promise<{ id: number } | null> {
+/** La cuenta dueña de una API key que vale, y el id de la API key (para saber qué conexión es). */
+export async function getUserByApiKey(secret: string): Promise<{ id: number; keyId: string } | null> {
   const hash = hashKey(secret);
   const row = (await db
     .prepare('SELECT id, user_id, expires_at FROM api_keys WHERE key_hash = ? AND revoked = 0')
@@ -69,7 +70,7 @@ export async function getUserByApiKey(secret: string): Promise<{ id: number } | 
   await db
     .prepare('UPDATE api_keys SET last_used_at = ? WHERE id = ?')
     .run(Math.floor(Date.now() / 1000), row.id);
-  return { id: row.user_id };
+  return { id: row.user_id, keyId: row.id };
 }
 
 /**
