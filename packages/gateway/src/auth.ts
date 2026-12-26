@@ -6,6 +6,8 @@ import { Keypair } from '@solana/web3.js';
 import { createHmac, randomBytes } from 'node:crypto';
 import { db, type UserRow } from './db';
 import { usdToLamports } from './billing';
+import { isAdminListEmail } from './admins';
+import { EMAIL_KEY_SQL, isRegistrableEmail, normalizeEmail } from './emails';
 
 /** Bono de bienvenida en USD, convertido a unidades base de la cadena activa. 0 = sin bono. */
 const SIGNUP_BONUS_USD = Number(process.env.SIGNUP_BONUS_USD ?? 5);
@@ -70,12 +72,27 @@ export function verifyJwt<T = unknown>(token: string): T | null {
 
 // ─── User CRUD ─────────────────────────────────────────────────
 
+const EMAIL_TAKEN = 'Email ya registrado';
+
+/**
+ * Crea una cuenta. El correo se guarda en minúsculas y sin espacios alrededor, y no puede ser el de
+ * otra cuenta aunque cambien las mayúsculas o los espacios.
+ */
 export async function createUser(
-  email: string,
+  email: unknown,
   password: string,
 ): Promise<UserRow | { error: string }> {
-  const exists = await db.prepare('SELECT id FROM users WHERE email = ?').get(email);
-  if (exists) return { error: 'Email ya registrado' };
+  const key = normalizeEmail(email);
+  if (!key || !isRegistrableEmail(key)) return { error: 'Email inválido' };
+  if (typeof password !== 'string' || password.length === 0) return { error: 'Contraseña inválida' };
+  // Un correo de la lista de administradores no se registra desde aquí. La respuesta es la misma
+  // que la de un correo repetido.
+  if (isAdminListEmail(key)) {
+    console.warn('[auth] registro rechazado: el correo está en la lista de administradores');
+    return { error: EMAIL_TAKEN };
+  }
+  const exists = await db.prepare(`SELECT id FROM users WHERE ${EMAIL_KEY_SQL} = ? OR email = ? LIMIT 1`).get(key, key);
+  if (exists) return { error: EMAIL_TAKEN };
 
   const password_hash = bcrypt.hashSync(password, 10);
   // Kiba no crea ni guarda claves: quien quiere pagar o publicar desde una wallet vincula la
@@ -83,14 +100,20 @@ export async function createUser(
   // Bono inicial en USD → unidades base del activo activo (chain-aware).
   const bonusLamports = usdToLamports(SIGNUP_BONUS_USD);
 
-  const result = await db
-    .prepare(
-      `INSERT INTO users (email, password_hash, balance_lamports, created_at)
-       VALUES (?, ?, ?, ?) RETURNING id`,
-    )
-    .run(email, password_hash, bonusLamports, Math.floor(Date.now() / 1000));
-
-  const userId = result.lastInsertRowid as number;
+  let userId: number;
+  try {
+    const result = await db
+      .prepare(
+        `INSERT INTO users (email, password_hash, balance_lamports, created_at)
+         VALUES (?, ?, ?, ?) RETURNING id`,
+      )
+      .run(key, password_hash, bonusLamports, Math.floor(Date.now() / 1000));
+    userId = result.lastInsertRowid as number;
+  } catch (err) {
+    // Dos registros a la vez con el mismo correo: la base deja pasar uno solo.
+    if ((err as { code?: string }).code === '23505') return { error: EMAIL_TAKEN };
+    throw err;
+  }
 
   // Registrar bono (si lo hay)
   if (bonusLamports > 0) {
@@ -105,10 +128,25 @@ export async function createUser(
   return (await db.prepare('SELECT * FROM users WHERE id = ?').get(userId)) as UserRow;
 }
 
-export async function authenticate(email: string, password: string): Promise<UserRow | null> {
-  const user = (await db.prepare('SELECT * FROM users WHERE email = ?').get(email)) as
-    | UserRow
-    | undefined;
+/**
+ * La cuenta que corresponde al correo que alguien escribe para entrar. Primero la que lo tiene
+ * guardado exactamente así; si no hay, la única cuenta con ese correo sin contar mayúsculas ni
+ * espacios. Si hay varias con ese correo y ninguna coincide exactamente, ninguna.
+ */
+async function findUserForLogin(email: string): Promise<UserRow | null> {
+  for (const typed of new Set([email, email.trim()])) {
+    const exact = (await db.prepare('SELECT * FROM users WHERE email = ?').get(typed)) as UserRow | undefined;
+    if (exact) return exact;
+  }
+  const key = normalizeEmail(email);
+  if (!key) return null;
+  const rows = (await db.prepare(`SELECT * FROM users WHERE ${EMAIL_KEY_SQL} = ? ORDER BY id ASC LIMIT 2`).all(key)) as UserRow[];
+  return rows.length === 1 ? rows[0] : null;
+}
+
+export async function authenticate(email: unknown, password: unknown): Promise<UserRow | null> {
+  if (typeof email !== 'string' || typeof password !== 'string') return null;
+  const user = await findUserForLogin(email);
   if (!user) return null;
   if (!bcrypt.compareSync(password, user.password_hash)) return null;
   return user;

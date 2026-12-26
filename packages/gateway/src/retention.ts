@@ -28,6 +28,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Asset, Horizon, Keypair, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
 import { LocalKeypairSigner, TrustlessWorkEscrowClient, resolveChainConfig } from 'kiba-sdk';
 import { db, withTransaction } from './db';
+import { EMAIL_KEY_SQL, normalizeEmail } from './emails';
 import { BASE_UNITS_PER_TOKEN } from './chain';
 import { enqueueChainTask } from './treasury-queue';
 import { ensureTreasuryFunded, getMasterWallet } from './wallets';
@@ -268,11 +269,31 @@ export async function setPublisherTrust(userId: number, trust: Trust): Promise<v
   if (r.changes === 0) throw new Error('usuario no encontrado');
 }
 
-/** Igual que `setPublisherTrust`, buscando al publicador por su correo. */
+/**
+ * Igual que `setPublisherTrust`, buscando al publicador por su correo. Vale escribirlo con otras
+ * mayúsculas. Si hay más de una cuenta con ese correo, solo sirve escrito exactamente como está
+ * registrado: no se escoge una por el administrador.
+ */
 export async function setPublisherTrustByEmail(email: string, trust: Trust): Promise<void> {
-  const user = (await db.prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(?)').get(email.trim())) as { id: number } | undefined;
-  if (!user) throw new Error('usuario no encontrado');
-  await setPublisherTrust(Number(user.id), trust);
+  if (!isTrust(trust)) throw new Error('nivel de confianza inválido');
+  let userId: number | undefined;
+  for (const typed of new Set([email, email.trim()])) {
+    const exact = (await db.prepare('SELECT id FROM users WHERE email = ?').get(typed)) as { id: number } | undefined;
+    if (exact) {
+      userId = Number(exact.id);
+      break;
+    }
+  }
+  if (userId === undefined) {
+    const key = normalizeEmail(email);
+    const rows = key
+      ? ((await db.prepare(`SELECT id FROM users WHERE ${EMAIL_KEY_SQL} = ? ORDER BY id ASC LIMIT 2`).all(key)) as Array<{ id: number }>)
+      : [];
+    if (rows.length > 1) throw new Error('hay más de una cuenta con ese correo: escríbelo exactamente como está registrado');
+    if (rows.length === 1) userId = Number(rows[0].id);
+  }
+  if (userId === undefined) throw new Error('usuario no encontrado');
+  await setPublisherTrust(userId, trust);
 }
 
 // ─── Retenciones ────────────────────────────────────────────────────────────
@@ -773,16 +794,4 @@ export async function resolveClaim(
   });
   await refundToOrigin(result.earning, result.amount, claimId);
   return claimView(result.claim);
-}
-
-// ─── Administradores ────────────────────────────────────────────────────────
-
-/** Los administradores son las cuentas cuyo correo está en ADMIN_EMAILS (separados por coma). */
-export function isAdminEmail(email: string | undefined | null): boolean {
-  if (!email) return false;
-  const list = (process.env.ADMIN_EMAILS ?? '')
-    .split(',')
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-  return list.includes(email.trim().toLowerCase());
 }

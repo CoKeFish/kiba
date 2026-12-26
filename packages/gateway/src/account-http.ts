@@ -5,9 +5,9 @@
  * y sus temporizadores al importarse).
  */
 import type { Express, Response } from 'express';
+import { isAdminUser } from './admins';
 import { authenticate, createUser, getUser, signJwt } from './auth';
 import { requireAuth, wantsJson } from './http-auth';
-import { isAdminEmail } from './retention';
 import { loginView, signupView } from './views';
 import { getUserBalances } from './wallets';
 import type { UserRow } from './db';
@@ -31,36 +31,50 @@ const userDto = (user: UserRow) => ({
 export function mountAccountRoutes(app: Express): void {
   app.post('/signup', async (req, res) => {
     const json = wantsJson(req);
-    const { email, password } = req.body;
+    const { email, password } = (req.body ?? {}) as { email?: unknown; password?: unknown };
     const next_url = (req.query.next as string) || '/dashboard';
     const fail = (status: number, msg: string) => {
       if (json) return res.status(status).json({ error: msg });
       return res.status(status).send(signupView(msg, req.query.next as string | undefined));
     };
 
-    if (!email || !password) return fail(400, 'Email y contraseña requeridos');
+    // Un formulario o un JSON pueden traer cualquier cosa en estos campos: solo valen textos.
+    if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
+      return fail(400, 'Email y contraseña requeridos');
+    }
     if (password.length < 6) return fail(400, 'Mínimo 6 caracteres');
 
-    const result = await createUser(email, password);
-    if ('error' in result) return fail(400, result.error);
+    try {
+      const result = await createUser(email, password);
+      if ('error' in result) return fail(400, result.error);
 
-    startSession(res, result);
-    if (json) return res.json({ user: userDto(result) });
-    res.redirect(next_url);
+      startSession(res, result);
+      if (json) return res.json({ user: userDto(result) });
+      res.redirect(next_url);
+    } catch (err) {
+      console.error('[auth] registro:', (err as Error).message);
+      fail(500, 'No se pudo crear la cuenta');
+    }
   });
 
   app.post('/login', async (req, res) => {
     const json = wantsJson(req);
-    const { email, password } = req.body;
+    const { email, password } = (req.body ?? {}) as { email?: unknown; password?: unknown };
     const next_url = (req.query.next as string) || '/dashboard';
-    const user = await authenticate(email, password);
-    if (!user) {
-      if (json) return res.status(401).json({ error: 'Email o contraseña incorrectos' });
-      return res.status(401).send(loginView('Email o contraseña incorrectos', next_url));
+    const fail = (status: number, msg: string) => {
+      if (json) return res.status(status).json({ error: msg });
+      return res.status(status).send(loginView(msg, next_url));
+    };
+    try {
+      const user = await authenticate(email, password);
+      if (!user) return fail(401, 'Email o contraseña incorrectos');
+      startSession(res, user);
+      if (json) return res.json({ user: userDto(user) });
+      res.redirect(next_url);
+    } catch (err) {
+      console.error('[auth] inicio de sesión:', (err as Error).message);
+      fail(500, 'No se pudo iniciar la sesión');
     }
-    startSession(res, user);
-    if (json) return res.json({ user: userDto(user) });
-    res.redirect(next_url);
   });
 
   app.get('/v1/me', requireAuth, async (req, res) => {
@@ -72,7 +86,8 @@ export function mountAccountRoutes(app: Express): void {
       email: user.email,
       is_publisher: !!user.is_publisher,
       publisher_name: user.publisher_name ?? null,
-      is_admin: isAdminEmail(user.email),
+      // Es un dato de la cuenta. Las rutas de administrador piden además la sesión del panel.
+      is_admin: await isAdminUser(user.id),
       // Chain context (preferido para integraciones nuevas).
       asset: balances.asset,
       base_unit_name: balances.baseUnitName,

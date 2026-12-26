@@ -61,6 +61,7 @@ import { defaultLimitLamports, defaultLimitProblem, fmtUsd, limitMode } from './
 import { loadSession, requireAuth, wantsJson } from './http-auth';
 import { mountAccountRoutes } from './account-http';
 import { mountAdminRoutes } from './admin-http';
+import { adminAccountsWarnings, adminEmails } from './admins';
 import { mountLimitRoutes, sendLimitError } from './limits-http';
 import {
   getPaymentProvider,
@@ -1849,6 +1850,13 @@ void initDb()
       console.log(`  límite diario: modo ${limitMode()}, por defecto ${fmtUsd(defaultLimitLamports())} USD por cuenta`);
       const limitProblem = defaultLimitProblem();
       if (limitProblem) console.warn(`  [límite] AVISO: ${limitProblem}`);
+      // Solo cantidades: los correos de los administradores no se escriben en el registro.
+      void adminAccountsWarnings()
+        .then((warnings) => {
+          console.log(`  administradores: ${adminEmails().length} correo(s) en ADMIN_EMAILS`);
+          for (const w of warnings) console.warn(`  [admin] AVISO: ${w}`);
+        })
+        .catch((err) => console.warn('[admin] no se pudo revisar la lista de administradores:', (err as Error).message));
     });
   })
   .catch((err) => {
