@@ -124,6 +124,8 @@ export const api = {
   /** `amount` en USDC; sin él se devuelve todo lo reclamado. */
   adminResolveClaim: (id: number, body: { decision: "reject" | "refund"; amount?: number; note?: string }) =>
     request<Claim>(`/v1/admin/claims/${id}/resolve`, { method: "POST", body: JSON.stringify(body) }),
+  /** Las cuentas administradoras que hay, con la fecha en que se creó cada una. */
+  adminAccounts: () => request<AdminAccounts>("/v1/admin/accounts"),
   publisherHolds: () => request<{ enabled: boolean; holds: Hold[] }>("/v1/publisher/holds"),
 
   // Calificaciones: pulgar arriba o abajo a un servicio, firmado con la wallet del usuario
@@ -504,6 +506,17 @@ export type RatingState = {
 };
 
 /** Reclamo de una llamada (gateway retention.ts). Montos en unidades base (1 USDC = 1e7). */
+export type AdminAccount = { id: string; email: string; createdAt: number };
+
+export type AdminAccounts = {
+  /** Las cuentas administradoras. */
+  admins: AdminAccount[];
+  /** Cuentas con el mismo correo que una administradora. No lo son. */
+  duplicates: AdminAccount[];
+  /** Correos de la lista de administradores que todavía no tienen cuenta. */
+  withoutAccount: string[];
+};
+
 export type Claim = {
   id: number;
   transactionId: number;

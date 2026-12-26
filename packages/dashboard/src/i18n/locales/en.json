@@ -1036,7 +1036,16 @@
     "refund_all": "Refund all",
     "refund_partial": "Refund that amount",
     "reject": "Reject",
-    "amount_invalid": "The amount must be between 0 and {{amount}} USDC."
+    "amount_invalid": "The amount must be between 0 and {{amount}} USDC.",
+    "accounts": {
+      "title": "Administrator accounts",
+      "desc": "The accounts that can resolve claims and change a publisher's trust level. If you see one you don't recognize, tell the team.",
+      "created": "created on {{date}}",
+      "error": "The list of administrator accounts could not be loaded.",
+      "duplicates_badge": "Not administrators",
+      "duplicates_desc": "These accounts have the same email as an administrator account, written with different capitals or with spaces.",
+      "without_account": "Emails on the administrator list that don't have an account yet:"
+    }
   },
   "holds": {
     "title": "Held earnings",

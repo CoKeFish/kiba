@@ -1036,7 +1036,16 @@
     "refund_all": "Devolver todo",
     "refund_partial": "Devolver ese monto",
     "reject": "Rechazar",
-    "amount_invalid": "El monto debe estar entre 0 y {{amount}} USDC."
+    "amount_invalid": "El monto debe estar entre 0 y {{amount}} USDC.",
+    "accounts": {
+      "title": "Cuentas administradoras",
+      "desc": "Las cuentas que pueden resolver reclamos y cambiar la confianza de un publicador. Si ves una que no reconoces, avisa al equipo.",
+      "created": "creada el {{date}}",
+      "error": "No se pudo cargar la lista de cuentas administradoras.",
+      "duplicates_badge": "No son administradoras",
+      "duplicates_desc": "Estas cuentas tienen el mismo correo que una cuenta administradora, escrito con otras mayúsculas o con espacios.",
+      "without_account": "Correos de la lista de administradores que todavía no tienen cuenta:"
+    }
   },
   "holds": {
     "title": "Ganancias retenidas",
