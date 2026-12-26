@@ -23,8 +23,10 @@ export function normalizeEmail(email: unknown): string | null {
  */
 export const EMAIL_KEY_SQL = `lower(btrim(email, E' \\t\\n\\r\\f\\x0B') COLLATE "C")`;
 
-// Espacios, caracteres de control y caracteres invisibles (de ancho cero o de dirección del texto).
-const NOT_IN_AN_EMAIL = /[\s\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2060-\u2064]/;
+// Espacios, caracteres de control y caracteres que no se ven (de ancho cero, de dirección del
+// texto, guion opcional, selectores de variación): con uno de ellos, dos correos que se ven
+// iguales serían dos cuentas. No cubre letras de otro alfabeto que se parecen a las latinas.
+const NOT_IN_AN_EMAIL = /[\s\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}]/u;
 
 /**
  * ¿Sirve este correo, ya normalizado, para crear una cuenta? Una arroba con algo a cada lado, sin

@@ -25,9 +25,9 @@ import { mountAdminRoutes } from '../src/admin-http';
 import { recordEarning } from '../src/settlement';
 import { createClaim, setHoldBackend, type HoldBackend } from '../src/retention';
 
-const { db, initDb, pool } = dbModule;
-/** Vuelve a crear el índice único del correo (lo quitan las pruebas con cuentas antiguas repetidas). */
-const ensureEmailIndex = (dbModule as { ensureEmailIndex?: () => Promise<unknown> }).ensureEmailIndex;
+// `ensureEmailIndex` vuelve a crear el índice único del correo (lo quitan las pruebas con cuentas
+// antiguas repetidas).
+const { db, ensureEmailIndex, initDb, pool } = dbModule;
 
 const USDC = (n: number) => Math.round(n * 1e7);
 const nowS = () => Math.floor(Date.now() / 1000);
@@ -67,7 +67,7 @@ before(async () => {
 
 after(async () => {
   await db.exec(TRUNCATE_SQL);
-  await ensureEmailIndex?.();
+  await ensureEmailIndex();
   setHoldBackend(null);
   await new Promise<void>((r) => server.close(() => r()));
   await pool.end();
@@ -75,7 +75,7 @@ after(async () => {
 
 beforeEach(async () => {
   await db.exec(TRUNCATE_SQL);
-  await ensureEmailIndex?.();
+  await ensureEmailIndex();
   // La lista se escribe a propósito con mayúsculas y espacios, como la escribiría una persona.
   process.env.ADMIN_EMAILS = ' Andrea@Kiba.test , ops@kiba.test';
 });
@@ -377,7 +377,7 @@ test('administrador legítimo con la sesión del panel: ve la cola y resuelve re
   // La confianza de un publicador, escribiendo su correo con otras mayúsculas.
   const trust = await http('POST', '/v1/admin/publishers/trust', who, { email: 'publicador@ejemplo.com', trust: 'trusted' });
   assert.equal(trust.status, 200);
-  assert.equal(trust.data.retentionDays, 1);
+  assert.deepEqual(trust.data, { ok: true, userId: String(pub.id), email: pub.email, trust: 'trusted', retentionDays: 1 });
   assert.equal(await trustOf(pub.id), 'trusted');
 });
 
@@ -450,6 +450,20 @@ test('la regla es la antigüedad, no cómo está escrito el correo', async () =>
   assert.equal((await http('GET', '/v1/admin/claims', session(first))).status, 200);
   assert.equal((await http('GET', '/v1/me', session(second))).data.is_admin, false);
   assert.equal((await http('GET', '/v1/admin/claims', session(second))).status, 403);
+});
+
+test('la más antigua es la que se creó primero en la base, aunque la fecha guardada diga otra cosa', async () => {
+  await allowOldDuplicates();
+  // Un reloj mal puesto o una migración pueden dejar la fecha al revés: manda el orden de creación.
+  const first = await oldAccount('andrea@kiba.test', { daysAgo: 1 });
+  const second = await oldAccount('Andrea@Kiba.test', { daysAgo: 300 });
+  assert.equal((await http('GET', '/v1/me', session(first))).data.is_admin, true);
+  assert.equal((await http('GET', '/v1/admin/claims', session(first))).status, 200);
+  assert.equal((await http('GET', '/v1/me', session(second))).data.is_admin, false);
+  assert.equal((await http('GET', '/v1/admin/claims', session(second))).status, 403);
+  const list = await http('GET', '/v1/admin/accounts', session(first));
+  assert.deepEqual(list.data.admins.map((a: { id: string }) => a.id), [String(first.id)]);
+  assert.deepEqual(list.data.duplicates.map((a: { id: string }) => a.id), [String(second.id)]);
 });
 
 test('manda la cuenta guardada, no lo que diga la sesión', async () => {
@@ -549,24 +563,70 @@ test('cambiar la confianza: un correo que no existe o un nivel inválido no camb
   assert.equal((await post({ email: 12345, trust: 'trusted' })).status, 400);
   assert.equal((await post({ trust: 'trusted' })).status, 400);
   assert.equal(await trustOf(pub.id), 'new');
-  assert.equal((await post({ email: '  Publicador@Ejemplo.com ', trust: 'verified' })).status, 200);
+  const done = await post({ email: '  Publicador@Ejemplo.com ', trust: 'verified' });
+  // La respuesta dice qué cuenta cambió, con el correo tal como está guardado.
+  assert.deepEqual([done.status, done.data], [200, { ok: true, userId: String(pub.id), email: 'publicador@ejemplo.com', trust: 'verified', retentionDays: 3 }]);
   assert.equal(await trustOf(pub.id), 'verified');
 });
 
-test('cambiar la confianza con dos cuentas de ese correo: nunca se escoge una al azar', async () => {
+test('cambiar la confianza diciendo la cuenta por su id', async () => {
+  const admin = await oldAccount('andrea@kiba.test');
+  const pub = await oldAccount('Publicador@Ejemplo.com');
+  const other = await oldAccount('otro@ejemplo.com');
+  const who = session(admin);
+  const post = (body: unknown) => http('POST', '/v1/admin/publishers/trust', who, body);
+  // El id llega como texto (así lo da la lista de cuentas) o como número; también desde un formulario.
+  for (const [body, trust] of [
+    [{ userId: String(pub.id), trust: 'trusted' }, 'trusted'],
+    [{ userId: pub.id, trust: 'verified' }, 'verified'],
+    [new URLSearchParams({ userId: String(pub.id), trust: 'new' }), 'new'],
+  ] as Array<[unknown, string]>) {
+    const r = await post(body);
+    assert.deepEqual([r.status, r.data.userId, r.data.email, r.data.trust], [200, String(pub.id), 'Publicador@Ejemplo.com', trust]);
+    assert.deepEqual([await trustOf(pub.id), await trustOf(other.id)], [trust, 'new']);
+  }
+  // Un id que no es un id, una cuenta que no existe, un nivel inválido, o el correo y el id a la vez.
+  for (const bad of ['abc', '12abc', '-1', '0', '1.5', ' 7', '1 OR 1=1', '99999999999', 1.5, -3, 0, 99_999_999_999, true, {}, [pub.id]]) {
+    const r = await post({ userId: bad, trust: 'trusted' });
+    assert.deepEqual([r.status, r.data.error], [400, 'id de cuenta inválido'], JSON.stringify(bad));
+  }
+  const gone = await post({ userId: 987_654_321, trust: 'trusted' });
+  assert.equal(gone.status, 400);
+  assert.match(gone.data.error, /no encontrado/);
+  assert.equal((await post({ userId: pub.id, trust: 'superconfiable' })).status, 400);
+  const both = await post({ userId: other.id, email: 'Publicador@Ejemplo.com', trust: 'trusted' });
+  assert.equal(both.status, 400);
+  assert.match(both.data.error, /no los dos/);
+  assert.deepEqual([await trustOf(pub.id), await trustOf(other.id)], ['new', 'new']);
+});
+
+test('cambiar la confianza con dos cuentas de ese correo: no se escoge ninguna hasta que el administrador dice cuál', async () => {
   await allowOldDuplicates();
   const admin = await oldAccount('andrea@kiba.test');
-  const one = await oldAccount('Publicador@Ejemplo.com');
-  const two = await oldAccount('publicador@ejemplo.com');
+  const one = await oldAccount('Publicador@Ejemplo.com', { daysAgo: 90 });
+  const two = await oldAccount('publicador@ejemplo.com', { daysAgo: 2 });
+  await db.prepare(`UPDATE users SET is_publisher = 1, publisher_name = 'Estudio Real' WHERE id = ?`).run(one.id);
   const who = session(admin);
-  // Escrito de una forma que no es exactamente la de ninguna: error claro.
-  const vague = await http('POST', '/v1/admin/publishers/trust', who, { email: 'PUBLICADOR@EJEMPLO.COM', trust: 'trusted' });
-  assert.equal(vague.status, 400);
-  assert.match(vague.data.error, /más de una cuenta/);
+  const post = (body: unknown) => http('POST', '/v1/admin/publishers/trust', who, body);
+  // Escrito de cualquier forma, también exactamente como una de las dos (quien administra no sabe
+  // que hay dos): 409 con las dos cuentas, y nada cambia.
+  for (const typed of ['PUBLICADOR@EJEMPLO.COM', 'publicador@ejemplo.com', 'Publicador@Ejemplo.com', ' publicador@ejemplo.com ']) {
+    const r = await post({ email: typed, trust: 'trusted' });
+    assert.equal(r.status, 409, typed);
+    assert.equal(r.data.code, 'ambiguous_email');
+    assert.match(r.data.error, /más de una cuenta/);
+    assert.deepEqual(
+      r.data.accounts.map((a: Record<string, unknown>) => [a.id, a.email, a.isPublisher, a.publisherName]),
+      [
+        [String(one.id), 'Publicador@Ejemplo.com', true, 'Estudio Real'],
+        [String(two.id), 'publicador@ejemplo.com', false, null],
+      ],
+    );
+    assert.ok(r.data.accounts[0].createdAt < r.data.accounts[1].createdAt);
+  }
   assert.deepEqual([await trustOf(one.id), await trustOf(two.id)], ['new', 'new']);
-  // Escrito exactamente como una de ellas: esa, y solo esa.
-  assert.equal((await http('POST', '/v1/admin/publishers/trust', who, { email: 'publicador@ejemplo.com', trust: 'trusted' })).status, 200);
-  assert.deepEqual([await trustOf(one.id), await trustOf(two.id)], ['new', 'trusted']);
-  assert.equal((await http('POST', '/v1/admin/publishers/trust', who, { email: 'Publicador@Ejemplo.com', trust: 'verified' })).status, 200);
-  assert.deepEqual([await trustOf(one.id), await trustOf(two.id)], ['verified', 'trusted']);
+  // Diciendo cuál por su id: esa, y solo esa.
+  const chosen = await post({ userId: String(one.id), trust: 'trusted' });
+  assert.deepEqual([chosen.status, chosen.data.userId, chosen.data.email, chosen.data.retentionDays], [200, String(one.id), 'Publicador@Ejemplo.com', 1]);
+  assert.deepEqual([await trustOf(one.id), await trustOf(two.id)], ['trusted', 'new']);
 });

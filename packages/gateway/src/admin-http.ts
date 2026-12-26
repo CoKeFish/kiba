@@ -13,7 +13,15 @@ import type { Express, NextFunction, Request, Response } from 'express';
 import { isAdminUser, listAdminAccounts } from './admins';
 import { usdcBody } from './chain';
 import { requireAuth, requireHuman } from './http-auth';
-import { RETENTION_DAYS, listClaimsForAdmin, resolveClaim, setPublisherTrustByEmail, type Trust } from './retention';
+import {
+  AmbiguousEmailError,
+  RETENTION_DAYS,
+  listClaimsForAdmin,
+  resolveClaim,
+  setPublisherTrustByEmail,
+  setPublisherTrustOf,
+  type Trust,
+} from './retention';
 
 /** Solo una cuenta administradora, con la sesión del panel. Va después de `requireHuman`. */
 async function requireAdmin(req: Request, res: Response, next: NextFunction) {
@@ -58,14 +66,34 @@ export function mountAdminRoutes(app: Express): void {
     }
   });
 
-  /** Cambia la confianza en un publicador, que decide cuántos días espera su ganancia. */
+  /**
+   * Cambia la confianza en un publicador, que decide cuántos días espera su ganancia. El publicador
+   * se dice por su correo (`email`) o por el id de su cuenta (`userId`). Si el correo es de más de
+   * una cuenta no cambia nada y responde 409 con esas cuentas: se repite diciendo cuál, con `userId`.
+   */
   app.post('/v1/admin/publishers/trust', ...adminOnly, async (req, res) => {
-    const { email, trust } = req.body ?? {};
-    if (typeof email !== 'string') return res.status(400).json({ error: 'email requerido' });
+    const { email, userId, trust } = req.body ?? {};
+    const byId = userId !== undefined && userId !== null;
+    if (byId && email !== undefined && email !== null) {
+      return res.status(400).json({ error: 'indica el correo o el id de la cuenta, no los dos' });
+    }
     try {
-      await setPublisherTrustByEmail(email, trust as Trust);
-      res.json({ ok: true, email: email.trim(), trust, retentionDays: RETENTION_DAYS[trust as Trust] });
+      let account: { id: number; email: string };
+      if (byId) {
+        const id = typeof userId === 'string' && /^\d{1,10}$/.test(userId) ? Number(userId) : userId;
+        if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0 || id > 2_147_483_647) {
+          return res.status(400).json({ error: 'id de cuenta inválido' });
+        }
+        account = await setPublisherTrustOf(id, trust as Trust);
+      } else {
+        if (typeof email !== 'string') return res.status(400).json({ error: 'email requerido' });
+        account = await setPublisherTrustByEmail(email, trust as Trust);
+      }
+      res.json({ ok: true, userId: String(account.id), email: account.email, trust, retentionDays: RETENTION_DAYS[trust as Trust] });
     } catch (err) {
+      if (err instanceof AmbiguousEmailError) {
+        return res.status(409).json({ error: err.message, code: 'ambiguous_email', accounts: err.accounts });
+      }
       res.status(400).json({ error: (err as Error).message });
     }
   });

@@ -74,6 +74,10 @@ export function verifyJwt<T = unknown>(token: string): T | null {
 
 const EMAIL_TAKEN = 'Email ya registrado';
 
+// Contra esto se compara la contraseña cuando el correo no tiene cuenta, para que la respuesta
+// tarde lo mismo que con una cuenta que existe: así no se sabe qué correos no tienen cuenta.
+const NO_ACCOUNT_HASH = bcrypt.hashSync('no-hay-cuenta-con-este-correo', 10);
+
 /**
  * Crea una cuenta. El correo se guarda en minúsculas y sin espacios alrededor, y no puede ser el de
  * otra cuenta aunque cambien las mayúsculas o los espacios.
@@ -147,7 +151,10 @@ async function findUserForLogin(email: string): Promise<UserRow | null> {
 export async function authenticate(email: unknown, password: unknown): Promise<UserRow | null> {
   if (typeof email !== 'string' || typeof password !== 'string') return null;
   const user = await findUserForLogin(email);
-  if (!user) return null;
+  if (!user) {
+    bcrypt.compareSync(password, NO_ACCOUNT_HASH);
+    return null;
+  }
   if (!bcrypt.compareSync(password, user.password_hash)) return null;
   return user;
 }

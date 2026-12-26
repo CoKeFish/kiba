@@ -505,7 +505,7 @@ export type RatingState = {
   reasons: Record<Thumb, { code: string; label: string }[]>;
 };
 
-/** Reclamo de una llamada (gateway retention.ts). Montos en unidades base (1 USDC = 1e7). */
+/** Una cuenta de la lista que ve el administrador (gateway admins.ts). */
 export type AdminAccount = { id: string; email: string; createdAt: number };
 
 export type AdminAccounts = {
@@ -517,6 +517,7 @@ export type AdminAccounts = {
   withoutAccount: string[];
 };
 
+/** Reclamo de una llamada (gateway retention.ts). Montos en unidades base (1 USDC = 1e7). */
 export type Claim = {
   id: number;
   transactionId: number;

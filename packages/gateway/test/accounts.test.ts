@@ -12,11 +12,13 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import bcrypt from 'bcryptjs';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { db, ensureEmailIndex, initDb, pool } from '../src/db';
 import { authenticate, createUser } from '../src/auth';
 import { EMAIL_KEY_SQL, isRegistrableEmail, normalizeEmail } from '../src/emails';
 import { adminAccountsWarnings, adminEmails, isAdminListEmail, isAdminUser, listAdminAccounts } from '../src/admins';
-import { setPublisherTrustByEmail } from '../src/retention';
+import { AmbiguousEmailError, setPublisherTrustByEmail, setPublisherTrustOf } from '../src/retention';
 
 const nowS = () => Math.floor(Date.now() / 1000);
 const CLAVE = 'clave-segura-1';
@@ -48,6 +50,17 @@ async function oldAccount(email: string): Promise<number> {
 /** En una base antigua puede haber dos cuentas con el mismo correo: ahí el índice único no existe. */
 const allowOldDuplicates = () => db.exec('DROP INDEX IF EXISTS uq_users_email_key');
 const emails = async () => ((await db.prepare('SELECT email FROM users ORDER BY id').all()) as Array<{ email: string }>).map((r) => r.email);
+const indexExists = async () => !!(await db.prepare(`SELECT 1 AS x FROM pg_indexes WHERE indexname = 'uq_users_email_key'`).get());
+
+/** Arranca la base como lo hace el gateway (initDb), en otro proceso, y devuelve lo que escribió. */
+async function startUp(): Promise<string> {
+  const { stdout, stderr } = await promisify(execFile)(process.execPath, ['--import', 'tsx', 'test/_start-db.ts'], {
+    cwd: path.join(__dirname, '..'),
+    env: process.env,
+    timeout: 120_000,
+  });
+  return `${stdout}${stderr}`;
+}
 const trustOf = async (id: number) =>
   ((await db.prepare('SELECT publisher_trust FROM users WHERE id = ?').get(id)) as { publisher_trust: string }).publisher_trust;
 
@@ -73,7 +86,7 @@ test('un correo se compara sin espacios alrededor y en minúsculas', () => {
 });
 
 test('qué correos sirven para crear una cuenta', () => {
-  for (const ok of ['a@b.co', 'ana.perez+kiba@ejemplo.com.co', 'josé@ejemplo.com', `${'a'.repeat(244)}@ejemplo.c`]) {
+  for (const ok of ['a@b.co', 'ana.perez+kiba@ejemplo.com.co', 'josé@ejemplo.com', 'peña_1-2@ejemplo.com', '用户@例子.中国', `${'a'.repeat(244)}@ejemplo.c`]) {
     assert.equal(isRegistrableEmail(ok), true, ok);
   }
   for (const bad of [
@@ -93,6 +106,39 @@ test('qué correos sirven para crear una cuenta', () => {
   ]) {
     assert.equal(isRegistrableEmail(bad), false, JSON.stringify(bad));
   }
+});
+
+test('un correo con un carácter que no se ve no sirve: se vería igual que otro y sería otra cuenta', async () => {
+  const invisible: Array<[string, string]> = [
+    ['guion opcional', '\u00ad'],
+    ['marca de letra árabe', '\u061c'],
+    ['separador de vocales mongol', '\u180e'],
+    ['espacio de ancho cero', '\u200b'],
+    ['unión de ancho cero', '\u200d'],
+    ['aislante de dirección del texto', '\u2066'],
+    ['fin de aislante', '\u2069'],
+    ['selector de variación', '\ufe0f'],
+    ['control C1', '\u0085'],
+    ['marca de orden de bytes', '\ufeff'],
+  ];
+  for (const [name, ch] of invisible) {
+    assert.equal(isRegistrableEmail(`and${ch}rea@kiba.test`), false, name);
+    assert.equal(isRegistrableEmail(`andrea@ki${ch}ba.test`), false, name);
+    assert.deepEqual(await createUser(`and${ch}rea@kiba.test`, CLAVE), { error: 'Email inválido' }, name);
+    assert.deepEqual(await createUser(`ana${ch}@ejemplo.com`, CLAVE), { error: 'Email inválido' }, name);
+  }
+  assert.deepEqual(await emails(), []);
+});
+
+test('una letra que en minúsculas da el correo de un administrador o el de otra cuenta tampoco se registra', async () => {
+  // El signo Kelvin (U+212A) se ve como una K y en minúsculas es una k corriente.
+  assert.equal(normalizeEmail('andrea@\u212Aiba.test'), 'andrea@kiba.test');
+  assert.equal(isAdminListEmail('andrea@\u212Aiba.test'), true);
+  assert.deepEqual(await createUser('andrea@\u212Aiba.test', CLAVE), { error: 'Email ya registrado' });
+  assert.deepEqual(await emails(), []);
+  assert.ok(!('error' in (await createUser('kilo@ejemplo.com', CLAVE))));
+  assert.deepEqual(await createUser('\u212Ailo@ejemplo.com', CLAVE), { error: 'Email ya registrado' });
+  assert.deepEqual(await emails(), ['kilo@ejemplo.com']);
 });
 
 test('la base y el código comparan igual los correos escritos con mayúsculas o con espacios de teclado', async () => {
@@ -199,6 +245,26 @@ test('entrar con datos que no son texto no entra ni falla', async () => {
   assert.ok(await authenticate('ana@ejemplo.com', CLAVE));
 });
 
+test('entrar con un correo que no tiene cuenta tarda lo mismo que con una contraseña equivocada', async () => {
+  // Si respondiera al instante se sabría qué correos no tienen cuenta: por ejemplo, cuáles de la
+  // lista de administradores están sin registrar (el registro los rechaza como «ya registrado»).
+  assert.ok(!('error' in (await createUser('existe@ejemplo.com', CLAVE))));
+  const typical = async (email: string) => {
+    const ms: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const t0 = process.hrtime.bigint();
+      assert.equal(await authenticate(email, 'otra-clave-distinta'), null);
+      ms.push(Number(process.hrtime.bigint() - t0) / 1e6);
+    }
+    return ms.sort((a, b) => a - b)[2];
+  };
+  const wrongPassword = await typical('existe@ejemplo.com');
+  for (const email of ['nadie@ejemplo.com', 'andrea@kiba.test', ' NADIE@Ejemplo.com ']) {
+    const noAccount = await typical(email);
+    assert.ok(noAccount > wrongPassword * 0.5, `${email}: ${noAccount.toFixed(1)} ms frente a ${wrongPassword.toFixed(1)} ms`);
+  }
+});
+
 // ─── Quién es administrador ──────────────────────────────────────────────────────────────────
 
 test('una cuenta es administradora si su correo está en la lista, aunque se haya guardado con mayúsculas', async () => {
@@ -277,21 +343,56 @@ test('aviso de arranque: cuántas cuentas comparten correo con una administrador
 
 test('cambiar la confianza por correo: con otras mayúsculas, y sin escoger cuando hay dos cuentas', async () => {
   const pub = await oldAccount(' Publicador@Ejemplo.com ');
-  await setPublisherTrustByEmail('publicador@ejemplo.com', 'verified');
+  assert.deepEqual(await setPublisherTrustByEmail('publicador@ejemplo.com', 'verified'), { id: pub, email: ' Publicador@Ejemplo.com ' });
   assert.equal(await trustOf(pub), 'verified');
   await assert.rejects(() => setPublisherTrustByEmail('nadie@ejemplo.com', 'trusted'), /no encontrado/);
+  await assert.rejects(() => setPublisherTrustByEmail('', 'trusted'), /no encontrado/);
   await assert.rejects(() => setPublisherTrustByEmail('publicador@ejemplo.com', 'máxima' as never), /inválido/);
   assert.equal(await trustOf(pub), 'verified');
 
   await allowOldDuplicates();
   const second = await oldAccount('publicador@ejemplo.com');
-  await assert.rejects(() => setPublisherTrustByEmail('PUBLICADOR@ejemplo.com', 'trusted'), /más de una cuenta/);
+  await db.prepare(`UPDATE users SET is_publisher = 1, publisher_name = 'Estudio Real' WHERE id = ?`).run(pub);
+  // Con dos cuentas de ese correo no se escoge ninguna: ni escrito de otra forma, ni escrito
+  // exactamente como una de las dos. Quien administra no sabe que hay dos; el error se las muestra.
+  for (const typed of ['PUBLICADOR@ejemplo.com', 'publicador@ejemplo.com', ' Publicador@Ejemplo.com ', 'Publicador@Ejemplo.com']) {
+    await assert.rejects(
+      () => setPublisherTrustByEmail(typed, 'trusted'),
+      (err: unknown) => {
+        assert.ok(err instanceof AmbiguousEmailError, typed);
+        assert.match(err.message, /más de una cuenta/);
+        assert.deepEqual(
+          err.accounts.map((a) => [a.id, a.email, a.isPublisher, a.publisherName]),
+          [
+            [String(pub), ' Publicador@Ejemplo.com ', true, 'Estudio Real'],
+            [String(second), 'publicador@ejemplo.com', false, null],
+          ],
+        );
+        for (const a of err.accounts) assert.ok(Number.isInteger(a.createdAt) && a.createdAt > 0);
+        return true;
+      },
+    );
+  }
   assert.deepEqual([await trustOf(pub), await trustOf(second)], ['verified', 'new']);
-  // Escrito exactamente como está guardado (con sus espacios), es esa cuenta.
-  await setPublisherTrustByEmail(' Publicador@Ejemplo.com ', 'trusted');
-  assert.deepEqual([await trustOf(pub), await trustOf(second)], ['trusted', 'new']);
-  await setPublisherTrustByEmail('publicador@ejemplo.com', 'verified');
-  assert.deepEqual([await trustOf(pub), await trustOf(second)], ['trusted', 'verified']);
+  // Diciendo cuál por su id, cambia esa y solo esa.
+  assert.deepEqual(await setPublisherTrustOf(second, 'trusted'), { id: second, email: 'publicador@ejemplo.com' });
+  assert.deepEqual([await trustOf(pub), await trustOf(second)], ['verified', 'trusted']);
+  await assert.rejects(() => setPublisherTrustOf(987_654_321, 'trusted'), /no encontrado/);
+  await assert.rejects(() => setPublisherTrustOf(pub, 'máxima' as never), /inválido/);
+  assert.deepEqual([await trustOf(pub), await trustOf(second)], ['verified', 'trusted']);
+});
+
+test('cambiar la confianza de una cuenta antigua con una letra que la base no pasa a minúsculas', async () => {
+  // La base solo pasa a minúsculas de la A a la Z: esta cuenta se encuentra escrita tal como está.
+  const jose = await oldAccount('JOSÉ@Ejemplo.com');
+  await assert.rejects(() => setPublisherTrustByEmail('josé@ejemplo.com', 'trusted'), /no encontrado/);
+  assert.deepEqual(await setPublisherTrustByEmail('JOSÉ@Ejemplo.com', 'verified'), { id: jose, email: 'JOSÉ@Ejemplo.com' });
+  assert.equal(await trustOf(jose), 'verified');
+  // Si después alguien registra el mismo correo en minúsculas, hay dos: tampoco se escoge.
+  const nueva = await createUser('josé@ejemplo.com', CLAVE);
+  assert.ok(!('error' in nueva));
+  await assert.rejects(() => setPublisherTrustByEmail('JOSÉ@Ejemplo.com', 'trusted'), AmbiguousEmailError);
+  assert.equal(await trustOf(jose), 'verified');
 });
 
 // ─── El índice único al arrancar ─────────────────────────────────────────────────────────────
@@ -333,13 +434,93 @@ test('arranque sobre una base que ya tiene correos repetidos: avisa, sigue, y el
   assert.deepEqual(await ensureEmailIndex(), { unique: true, repeated: 0 });
 });
 
-test('arrancar dos veces sobre una base con datos no falla ni cambia ningún correo', async () => {
+test('el arranque del gateway crea el índice único del correo y no cambia ningún correo guardado', async () => {
+  await allowOldDuplicates();
   const stored = ['Con.Mayusculas@Ejemplo.com', '  con-espacios@ejemplo.com ', 'normal@ejemplo.com'];
   for (const e of stored) await oldAccount(e);
+  assert.equal(await indexExists(), false);
+  await startUp();
+  assert.equal(await indexExists(), true);
+  // Arrancar otra vez no falla ni cambia nada.
+  await startUp();
+  assert.equal(await indexExists(), true);
   assert.deepEqual(await ensureEmailIndex(), { unique: true, repeated: 0 });
-  assert.deepEqual(await ensureEmailIndex(), { unique: true, repeated: 0 });
-  await initDb();
   assert.deepEqual(await emails(), stored);
+});
+
+test('el arranque del gateway sobre una base con correos repetidos no se cae, y avisa sin escribir correos', async () => {
+  await allowOldDuplicates();
+  const stored = ['Repetido@Ejemplo.com', 'repetido@ejemplo.com', 'unico@ejemplo.com'];
+  for (const e of stored) await oldAccount(e);
+  const out = await startUp();
+  assert.match(out, /1 correo\(s\) tienen más de una cuenta/);
+  assert.doesNotMatch(out, /repetido@|unico@/i);
+  assert.equal(await indexExists(), false);
+  assert.deepEqual(await emails(), stored);
+});
+
+test('varios gateways arrancando a la vez sobre una base sin el índice: ninguno falla y el índice queda creado', async () => {
+  await allowOldDuplicates();
+  await oldAccount('Uno@Ejemplo.com');
+  const results = await Promise.all(Array.from({ length: 6 }, () => ensureEmailIndex()));
+  for (const r of results) assert.equal(r.repeated, 0);
+  assert.equal(await indexExists(), true);
+  assert.deepEqual(await ensureEmailIndex(), { unique: true, repeated: 0 });
+});
+
+test('si la base no deja crear el índice por otra razón, o no deja contar los repetidos, el arranque sigue', async () => {
+  const dbError = (code: string, message: string) => Object.assign(new Error(message), { code });
+  const errors: string[] = [];
+  const original = console.error;
+  console.error = (...args: unknown[]) => void errors.push(args.map(String).join(' '));
+  try {
+    // Sin permiso para crear el índice.
+    assert.deepEqual(
+      await ensureEmailIndex(async () => {
+        throw dbError('42501', 'permission denied for table users');
+      }),
+      { unique: false, repeated: 0 },
+    );
+    // La base dice que hay un repetido y después se corta al contarlos.
+    let calls = 0;
+    assert.deepEqual(
+      await ensureEmailIndex(async () => {
+        calls += 1;
+        throw calls === 1 ? dbError('23505', 'could not create unique index') : dbError('57014', 'canceling statement due to statement timeout');
+      }),
+      { unique: false, repeated: 0 },
+    );
+    assert.equal(calls, 2);
+    // Otro proceso estaba creando el mismo índice a la vez: no hay repetidos y al reintentar ya existe.
+    const seen: string[] = [];
+    assert.deepEqual(
+      await ensureEmailIndex(async (sql) => {
+        seen.push(sql.slice(0, 6));
+        if (seen.length === 1) throw dbError('23505', 'duplicate key value violates unique constraint "pg_class_relname_nsp_index"');
+        return { rows: [{ n: 0 }] };
+      }),
+      { unique: true, repeated: 0 },
+    );
+    assert.deepEqual(seen, ['CREATE', 'SELECT', 'CREATE']);
+    // Y si el reintento también falla, tampoco se cae.
+    calls = 0;
+    assert.deepEqual(
+      await ensureEmailIndex(async (sql) => {
+        calls += 1;
+        if (sql.startsWith('SELECT')) return { rows: [{ n: 0 }] };
+        throw dbError('23505', 'duplicate key value violates unique constraint "pg_class_relname_nsp_index"');
+      }),
+      { unique: false, repeated: 0 },
+    );
+    assert.equal(calls, 3);
+  } finally {
+    console.error = original;
+  }
+  assert.equal(errors.length, 3);
+  for (const line of errors) {
+    assert.match(line, /no se pudo crear el índice único del correo/);
+    assert.doesNotMatch(line, /@/);
+  }
 });
 
 // ─── Dónde viven los permisos de administrador ───────────────────────────────────────────────
