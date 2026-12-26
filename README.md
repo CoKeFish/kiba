@@ -178,7 +178,7 @@ Lo que ya existe para mainnet: el SDK trae la configuración `mainnet` con el US
 
 ### Equipo
 
-Bogotá, Colombia. [Rodion Tabares](https://github.com/CoKeFish), ingeniería. [André Landinez](https://github.com/andreMD287), ingeniería y documentación. [Lizeth Rico](https://github.com/ricoththth), diseño. [Angie Alpízar Porras](https://github.com/Ansllxs), diseño y front end. Los 34 commits del evento son de Rodion (autor git `Romanovich`).
+Bogotá, Colombia. [Rodion Tabares](https://github.com/CoKeFish), ingeniería. [André Landinez](https://github.com/andreMD287), ingeniería y documentación. [Lizeth Rico](https://github.com/ricoththth), diseño. Los 34 commits del evento son de Rodion (autor git `Romanovich`).
 
 ---
 
