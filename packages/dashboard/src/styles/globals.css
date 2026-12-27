@@ -33,6 +33,8 @@
   --c-yellow: #ffd54a;
   --c-pink: #ff6ec7;
   --c-purple: #6c48ff;
+  /* Morado para texto e iconos: el de marca no llega a contraste AA sobre el fondo oscuro. */
+  --c-purple-soft: #b3a1ff;
   --c-green: #4fb94f;
 
   /* Semantic surface tokens */

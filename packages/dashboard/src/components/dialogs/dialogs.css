@@ -29,6 +29,11 @@
   color: var(--color-fg);
 }
 
+/* La ventana recibe el foco al abrirse (para el teclado); el anillo va en sus controles, no en ella. */
+.kb-dialog:focus {
+  outline: none;
+}
+
 .kb-dialog--tutorial {
   width: min(1040px, 100%);
   min-height: 0;

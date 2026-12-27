@@ -77,7 +77,7 @@
   align-items: center;
   justify-content: center;
   background: color-mix(in srgb, var(--c-purple) 12%, transparent);
-  color: var(--c-purple);
+  color: var(--c-purple-soft);
   flex-shrink: 0;
 }
 
@@ -250,7 +250,7 @@
   padding: 14px 14px;
   border-radius: 14px;
   border: 1px solid var(--color-border);
-  background: color-mix(in srgb, var(--color-fg) 2%, white);
+  background: color-mix(in srgb, var(--color-fg) 5%, transparent);
   cursor: pointer;
   text-align: left;
   transition: border-color var(--dur-fast) var(--ease-out);

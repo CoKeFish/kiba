@@ -20,7 +20,7 @@
   margin: -6px 0 0;
   padding: 12px 16px;
   border-radius: 14px;
-  background: color-mix(in srgb, var(--color-primary) 7%, white);
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--color-primary) 18%, transparent);
   font-family: var(--font-sans);
   font-size: 13px;
@@ -83,8 +83,8 @@
 }
 
 .media-card__preview--audio {
-  background: color-mix(in srgb, var(--c-purple) 10%, white);
-  color: var(--c-purple);
+  background: color-mix(in srgb, var(--c-purple) 20%, transparent);
+  color: var(--c-purple-soft);
 }
 
 /* Fuentes: el texto de prueba escrito con la fuente (vista previa con solo las letras básicas). */
@@ -263,7 +263,7 @@
   padding: 12px 16px;
   border-radius: 14px;
   border: 1px solid color-mix(in srgb, var(--c-purple) 25%, var(--color-border));
-  background: color-mix(in srgb, var(--c-purple) 7%, white);
+  background: color-mix(in srgb, var(--c-purple) 14%, transparent);
   font-family: var(--font-sans);
   font-size: 14px;
   color: var(--color-fg);
@@ -272,7 +272,7 @@
 }
 
 .agents-media-entry:hover {
-  background: color-mix(in srgb, var(--c-purple) 12%, white);
+  background: color-mix(in srgb, var(--c-purple) 24%, transparent);
 }
 
 .agents-media-entry__icon {
@@ -280,7 +280,7 @@
   padding: 8px;
   border-radius: 10px;
   background: var(--color-bg-card);
-  color: var(--c-purple);
+  color: var(--c-purple-soft);
 }
 
 .agents-media-entry__text {
@@ -292,7 +292,7 @@
   align-items: center;
   gap: 6px;
   font-weight: 600;
-  color: var(--c-purple);
+  color: var(--c-purple-soft);
   white-space: nowrap;
 }
 

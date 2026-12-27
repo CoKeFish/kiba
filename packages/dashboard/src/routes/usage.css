@@ -226,7 +226,7 @@
   overflow: visible;
   border-radius: 20px;
   border: 1px solid color-mix(in srgb, var(--c-purple) 14%, transparent);
-  background: linear-gradient(135deg, #f6f2ff 0%, #f0f6fc 100%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c-purple) 22%, transparent) 0%, color-mix(in srgb, var(--color-primary) 10%, transparent) 100%);
   min-height: 120px;
   padding: 22px 28px;
   display: flex;
@@ -259,7 +259,7 @@
   border-radius: 999px;
   border: 1.5px solid color-mix(in srgb, var(--c-purple) 38%, transparent);
   background: var(--color-bg-card);
-  color: var(--c-purple);
+  color: var(--c-purple-soft);
   font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 600;
@@ -268,7 +268,7 @@
 }
 
 .usage-cta-btn:hover {
-  background: color-mix(in srgb, var(--c-purple) 6%, white);
+  background: color-mix(in srgb, var(--c-purple) 12%, transparent);
 }
 
 .usage-parade {

@@ -59,7 +59,7 @@
   font-size: 15px;
   font-weight: 700;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-primary-fg);
   box-shadow: 0 6px 16px color-mix(in srgb, var(--color-primary) 30%, transparent);
 }
 
@@ -146,7 +146,7 @@
   border-radius: 999px;
   border: none;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-primary-fg);
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 700;
@@ -331,7 +331,7 @@
   padding: 12px 22px;
   border-radius: 999px;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-primary-fg);
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 700;
@@ -367,7 +367,7 @@
   border: 1px solid color-mix(in srgb, var(--color-primary) 18%, transparent);
   background:
     radial-gradient(circle at 90% 50%, color-mix(in srgb, var(--color-primary) 8%, transparent) 0%, transparent 45%),
-    linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 9%, white) 0%, color-mix(in srgb, var(--c-purple) 7%, white) 100%);
+    linear-gradient(135deg, color-mix(in srgb, var(--color-primary) 18%, transparent) 0%, color-mix(in srgb, var(--c-purple) 14%, transparent) 100%);
   min-height: 132px;
   padding: 20px 152px 20px 24px;
   display: flex;
@@ -409,7 +409,7 @@
   border-radius: 999px;
   border: none;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-primary-fg);
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 700;

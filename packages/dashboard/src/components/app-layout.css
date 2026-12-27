@@ -202,7 +202,7 @@
 }
 
 .app-icon-btn:hover {
-  background: color-mix(in srgb, var(--color-primary) 8%, white);
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
 }
 
 /* ── Móvil / tablet estrecha ── */

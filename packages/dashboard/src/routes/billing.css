@@ -52,7 +52,7 @@
 .billing-balance {
   padding: 22px;
   border-color: color-mix(in srgb, var(--c-purple) 16%, transparent);
-  background: linear-gradient(135deg, #faf8ff 0%, #fff 100%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c-purple) 22%, transparent) 0%, var(--color-bg-card) 100%);
 }
 
 .billing-balance__row {
@@ -68,7 +68,7 @@
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--c-purple);
+  color: var(--c-purple-soft);
   margin: 0 0 8px;
 }
 
@@ -77,7 +77,7 @@
   font-size: 30px;
   font-weight: 700;
   letter-spacing: -0.02em;
-  color: var(--c-purple);
+  color: var(--c-purple-soft);
   margin: 0;
 }
 
@@ -97,7 +97,7 @@
   align-items: center;
   justify-content: center;
   background: color-mix(in srgb, var(--c-purple) 14%, transparent);
-  color: var(--c-purple);
+  color: var(--c-purple-soft);
 }
 
 /* Límite diario de gasto */
@@ -117,7 +117,7 @@
 .billing-limit__bar {
   height: 8px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--c-purple) 12%, white);
+  background: color-mix(in srgb, var(--c-purple) 24%, transparent);
   overflow: hidden;
 }
 
@@ -185,7 +185,7 @@
   border: none;
   border-radius: 999px;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-primary-fg);
   font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 700;
@@ -242,7 +242,7 @@
   padding: 14px 16px 14px 72px;
   border-radius: 14px;
   border: 1px solid color-mix(in srgb, var(--color-primary) 16%, transparent);
-  background: color-mix(in srgb, var(--color-primary) 7%, white);
+  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
   position: relative;
   overflow: visible;
 }
@@ -329,7 +329,7 @@
 
 .billing-amount.is-active {
   border-color: var(--color-primary);
-  background: color-mix(in srgb, var(--color-primary) 10%, white);
+  background: color-mix(in srgb, var(--color-primary) 20%, transparent);
   color: var(--color-primary);
 }
 
@@ -357,7 +357,7 @@
   margin: 14px 0;
   padding: 10px 14px;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--c-purple) 8%, white);
+  background: color-mix(in srgb, var(--c-purple) 16%, transparent);
   font-family: var(--font-sans);
   font-size: 13px;
   color: var(--color-fg-subtle);
@@ -394,7 +394,7 @@
   border: none;
   border-radius: 999px;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-primary-fg);
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 700;
@@ -441,7 +441,7 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--color-fg-muted);
-  background: color-mix(in srgb, var(--color-fg) 3%, white);
+  background: color-mix(in srgb, var(--color-fg) 6%, transparent);
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -490,7 +490,7 @@
   gap: 8px;
   padding: 40px 20px;
   border-radius: 16px;
-  background: color-mix(in srgb, var(--color-fg) 3%, white);
+  background: color-mix(in srgb, var(--color-fg) 6%, transparent);
   border: 1px dashed color-mix(in srgb, var(--color-border) 80%, transparent);
 }
 

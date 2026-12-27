@@ -43,7 +43,7 @@ const PARADE = [
   "/agents/estrella.png",
 ] as const;
 
-const PALETTE = ["#9945FF", "#14F195", "#FFA500", "#5cf", "#f765", "#ff79c6"];
+const PALETTE = ["#9945FF", "#14F195", "#FFA500", "#5cf", "#ff7766", "#ff79c6"];
 
 function dayKey(ts: number): string {
   const d = new Date(ts * 1000);

@@ -129,7 +129,7 @@
 
 .am-preset.is-active {
   border-color: var(--color-primary);
-  background: color-mix(in srgb, var(--color-primary) 8%, white);
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
 }
 
 .am-preset__title {
@@ -177,7 +177,7 @@
 .am-error {
   border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--color-danger) 35%, transparent);
-  background: color-mix(in srgb, var(--color-danger) 8%, white);
+  background: color-mix(in srgb, var(--color-danger) 16%, transparent);
   padding: 12px 14px;
   font-family: var(--font-sans);
   font-size: 13px;
@@ -251,7 +251,7 @@
 
 .am-btn--primary {
   background: linear-gradient(135deg, var(--color-primary) 0%, color-mix(in srgb, var(--c-purple) 70%, var(--color-primary)) 100%);
-  color: #fff;
+  color: var(--color-primary-fg);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--color-primary) 35%, transparent);
 }
 
@@ -267,7 +267,7 @@
 }
 
 .am-btn--danger {
-  background: color-mix(in srgb, var(--color-danger) 10%, white);
+  background: color-mix(in srgb, var(--color-danger) 20%, transparent);
   color: var(--color-danger);
   border: 1px solid color-mix(in srgb, var(--color-danger) 30%, transparent);
 }
@@ -296,7 +296,7 @@
 .am-agent {
   border-radius: 16px;
   border: 1px solid var(--color-border);
-  background: color-mix(in srgb, var(--color-fg) 2%, white);
+  background: color-mix(in srgb, var(--color-fg) 5%, transparent);
   padding: 16px;
 }
 

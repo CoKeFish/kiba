@@ -51,7 +51,7 @@
   border: 1px solid color-mix(in srgb, var(--c-purple) 14%, transparent);
   background:
     radial-gradient(circle at 88% 55%, color-mix(in srgb, var(--c-purple) 7%, transparent) 0%, transparent 42%),
-    linear-gradient(135deg, #f6f2ff 0%, #f0f6fc 100%);
+    linear-gradient(135deg, color-mix(in srgb, var(--c-purple) 22%, transparent) 0%, color-mix(in srgb, var(--color-primary) 10%, transparent) 100%);
   min-height: 148px;
   padding: 22px 28px 8px;
   display: flex;
@@ -107,7 +107,7 @@
   border-radius: 999px;
   border: 1.5px solid color-mix(in srgb, var(--c-purple) 38%, transparent);
   background: var(--color-bg-card);
-  color: var(--c-purple);
+  color: var(--c-purple-soft);
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 600;
@@ -116,7 +116,7 @@
 }
 
 .overview-explore-btn:hover {
-  background: color-mix(in srgb, var(--c-purple) 6%, white);
+  background: color-mix(in srgb, var(--c-purple) 12%, transparent);
   box-shadow: 0 4px 14px color-mix(in srgb, var(--c-purple) 14%, transparent);
 }
 
@@ -333,7 +333,7 @@
   overflow: visible;
   border-radius: 20px;
   border: 1px solid var(--color-border);
-  background: linear-gradient(180deg, #eef4f9 0%, #e8f0f7 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-primary) 12%, transparent) 0%, color-mix(in srgb, var(--color-primary) 6%, transparent) 100%);
   min-height: 148px;
   padding: 22px 20px 6px;
   display: flex;
@@ -406,11 +406,11 @@
 }
 
 .overview-help-btn:hover {
-  background: color-mix(in srgb, var(--color-primary) 8%, white);
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
 }
 
 .overview-help-btn svg {
-  color: var(--c-purple);
+  color: var(--c-purple-soft);
 }
 
 .overview-help-btn:last-child svg {

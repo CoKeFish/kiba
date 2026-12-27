@@ -104,7 +104,7 @@
 
 .agents-mode-btn.is-active {
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-primary-fg);
 }
 
 /* ── Agent cards grid ── */
@@ -217,7 +217,7 @@
 
 .agents-card__tag--semantic {
   background: color-mix(in srgb, var(--c-purple) 14%, transparent);
-  color: var(--c-purple);
+  color: var(--c-purple-soft);
 }
 
 .agents-card__tag--hybrid {
@@ -248,7 +248,7 @@
 }
 
 .agents-call-btn:hover {
-  background: color-mix(in srgb, var(--color-primary) 8%, white);
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
 }
 
 .agents-empty {
@@ -268,7 +268,7 @@
   overflow: visible;
   border-radius: 20px;
   border: 1px solid var(--color-border);
-  background: linear-gradient(180deg, #eef4f9 0%, #e8f0f7 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-primary) 12%, transparent) 0%, color-mix(in srgb, var(--color-primary) 6%, transparent) 100%);
   min-height: 128px;
   padding: 22px 24px 6px;
   display: flex;
@@ -334,11 +334,11 @@
 }
 
 .agents-help-btn:hover {
-  background: color-mix(in srgb, var(--color-primary) 8%, white);
+  background: color-mix(in srgb, var(--color-primary) 16%, transparent);
 }
 
 .agents-help-btn svg {
-  color: var(--c-purple);
+  color: var(--c-purple-soft);
 }
 
 @media (max-width: 720px) {

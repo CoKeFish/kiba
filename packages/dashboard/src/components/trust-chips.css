@@ -29,7 +29,7 @@
 }
 
 .trust-chip--low {
-  background: color-mix(in srgb, var(--color-danger) 10%, white);
+  background: color-mix(in srgb, var(--color-danger) 20%, transparent);
   color: var(--color-danger);
 }
 

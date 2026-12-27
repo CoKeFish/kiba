@@ -17,7 +17,7 @@
   margin: 0;
   padding: 12px 14px;
   border-radius: 12px;
-  background: #f8fafc;
+  background: color-mix(in srgb, #000000 28%, transparent);
   border: 1px solid var(--color-border);
   font-size: 14px;
   line-height: 1.55;
@@ -85,7 +85,7 @@
   padding: 8px 14px;
   border-radius: 999px;
   background: var(--color-primary);
-  color: #fff;
+  color: var(--color-primary-fg);
   font-size: 13px;
   font-weight: 600;
   text-decoration: none;

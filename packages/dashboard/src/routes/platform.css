@@ -65,7 +65,7 @@
 .platform-treasury {
   border-radius: 20px;
   border: 1px solid color-mix(in srgb, var(--color-success) 28%, transparent);
-  background: linear-gradient(135deg, #f4fff8 0%, #fff 55%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-success) 16%, transparent) 0%, var(--color-bg-card) 55%);
   padding: 22px 24px;
   box-shadow:
     0 1px 2px color-mix(in srgb, var(--color-fg) 4%, transparent),
@@ -305,7 +305,7 @@
 .platform-step {
   border-radius: 16px;
   border: 1px solid var(--color-border);
-  background: color-mix(in srgb, var(--color-fg) 2%, white);
+  background: color-mix(in srgb, var(--color-fg) 5%, transparent);
   padding: 18px 16px 14px;
   text-align: center;
 }
@@ -337,7 +337,7 @@
 .platform-banner {
   border-radius: 14px;
   border: 1px solid color-mix(in srgb, var(--c-purple) 16%, transparent);
-  background: color-mix(in srgb, var(--c-purple) 7%, white);
+  background: color-mix(in srgb, var(--c-purple) 14%, transparent);
   padding: 14px 18px;
   font-family: var(--font-sans);
   font-size: 13px;
@@ -356,7 +356,7 @@
   overflow: visible;
   border-radius: 20px;
   border: 1px solid color-mix(in srgb, var(--c-purple) 14%, transparent);
-  background: linear-gradient(135deg, #f6f2ff 0%, #f0f6fc 100%);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--c-purple) 22%, transparent) 0%, color-mix(in srgb, var(--color-primary) 10%, transparent) 100%);
   min-height: 100px;
   padding: 22px 120px 22px 28px;
   display: flex;
@@ -384,7 +384,7 @@
   border-radius: 999px;
   border: 1.5px solid color-mix(in srgb, var(--c-purple) 38%, transparent);
   background: var(--color-bg-card);
-  color: var(--c-purple);
+  color: var(--c-purple-soft);
   font-family: var(--font-sans);
   font-size: 13px;
   font-weight: 600;
@@ -393,7 +393,7 @@
 }
 
 .platform-cta-btn:hover {
-  background: color-mix(in srgb, var(--c-purple) 6%, white);
+  background: color-mix(in srgb, var(--c-purple) 12%, transparent);
 }
 
 .platform-cta__mascot {
