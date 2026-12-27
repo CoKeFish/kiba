@@ -25,7 +25,7 @@
   border: 1px solid var(--kiba-border);
   border-radius: var(--kiba-radius-md);
   background: var(--kiba-bg-card);
-  box-shadow: var(--kiba-shadow-sm);
+  box-shadow: var(--kiba-shadow-md);
   color: var(--ifm-font-color-base);
   transition:
     border-color var(--kiba-dur-fast) var(--kiba-ease-out),

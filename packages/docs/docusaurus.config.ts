@@ -217,9 +217,11 @@ const config: Config = {
   themeConfig: {
     // Vista previa al compartir el enlace (1200×630), una por idioma.
     image: `img/social-card-${CURRENT_LOCALE}.png`,
+    // Un solo tema, el oscuro de kiba.tools y del dashboard.
     colorMode: {
-      defaultMode: 'light',
-      respectPrefersColorScheme: true,
+      defaultMode: 'dark',
+      disableSwitch: true,
+      respectPrefersColorScheme: false,
     },
     docs: {
       sidebar: {
@@ -234,7 +236,9 @@ const config: Config = {
     navbar: {
       logo: {
         alt: 'Kiba',
-        src: 'img/logo.png',
+        src: 'img/logo-mark-white.png',
+        width: 56,
+        height: 30,
         href: '/',
       },
       items: [
@@ -298,14 +302,14 @@ const config: Config = {
       copyright: `© ${new Date().getFullYear()} Kiba · Licencia MIT`,
     },
     prism: {
-      theme: prismThemes.github,
+      theme: prismThemes.vsDark,
       darkTheme: prismThemes.vsDark,
       additionalLanguages: ['bash', 'json', 'rust', 'toml'],
     },
     mermaid: {
-      theme: {light: 'neutral', dark: 'dark'},
+      theme: {light: 'dark', dark: 'dark'},
       options: {
-        fontFamily: "'Space Grotesk', ui-sans-serif, system-ui, sans-serif",
+        fontFamily: "'Poppins', ui-sans-serif, system-ui, sans-serif",
       },
     },
   } satisfies Preset.ThemeConfig,

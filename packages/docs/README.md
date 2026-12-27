@@ -78,6 +78,6 @@ i18n/<idioma>/code.json                            Textos de componentes y busca
 
 ## Estilos
 
-Los tokens (colores, tipografías Baloo 2 / Space Grotesk / JetBrains Mono, espaciados, radios y sombras) vienen de `packages/landing/src/styles/global.css` y `packages/dashboard/src/styles/globals.css` del repo de Kiba. El modo oscuro se deriva de la escala `ink` del proyecto.
+Los tokens (colores, tipografías Space Grotesk / Poppins / JetBrains Mono, espaciados, radios y sombras) vienen de `packages/landing/src/styles/global.css` y `packages/dashboard/src/styles/globals.css` del repo de Kiba. El sitio solo tiene tema oscuro (fondo `#111` y superficies de vidrio), el mismo de kiba.tools y del dashboard; el interruptor claro/oscuro está desactivado en `docusaurus.config.ts`.
 
 Para agregar un ícono al sidebar, define `.icon-<nombre> { --icon: url(...svg) }` en `custom.css` y usa `className: 'icon-<nombre>'` en `sidebars.ts`.

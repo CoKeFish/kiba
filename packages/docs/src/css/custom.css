@@ -1,13 +1,15 @@
 /**
  * KIBA DOCS — tema
  *
- * Tokens tomados de packages/landing/src/styles/global.css y
- * packages/dashboard/src/styles/globals.css (repo kiba), mapeados a Infima.
+ * Tema oscuro «liquid glass», el mismo de kiba.tools y del dashboard:
+ * fondo #111, superficies de vidrio (blanco al 12 %), Space Grotesk en
+ * titulares y Poppins en texto. Los tokens se mapean a Infima.
+ * El sitio solo tiene modo oscuro (colorMode en docusaurus.config.ts).
  * Layout inspirado en docs estilo GitBook: navbar 64px, sidebar 320px,
  * contenido 768px y TOC 224px.
  */
 
-@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
 /* ============================================================
    1. TOKENS KIBA (copiados del proyecto)
@@ -49,8 +51,8 @@
   --danger: #f5556e;
 
   /* Tipografía */
-  --font-display: 'Baloo 2', ui-rounded, 'Segoe UI', system-ui, sans-serif;
-  --font-sans: 'Space Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-display: 'Space Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Poppins', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 
   /* Espaciado */
@@ -76,25 +78,26 @@
   --kiba-dur-fast: 140ms;
   --kiba-dur-base: 240ms;
 
-  /* Superficies — modo claro */
-  --kiba-bg: #ffffff;
-  --kiba-bg-card: #ffffff;
-  --kiba-bg-inset: var(--paper-200);
-  --kiba-bg-soft: var(--blue-100);
-  --kiba-fg: #0b0b12;
-  --kiba-fg-muted: #66626f;
-  --kiba-fg-subtle: #8e89a0;
-  --kiba-border: color-mix(in srgb, var(--ink-900) 11%, transparent);
-  --kiba-border-subtle: color-mix(in srgb, var(--ink-900) 7%, transparent);
-  --kiba-border-strong: color-mix(in srgb, var(--ink-900) 18%, transparent);
-  --kiba-accent-soft: color-mix(in srgb, var(--blue-500) 12%, transparent);
+  /* Superficies: fondo casi negro y vidrio */
+  --bg-ink: #0b0b12;
+  --kiba-bg: #111111;
+  --kiba-bg-card: rgba(255, 255, 255, 0.12);
+  --kiba-bg-inset: rgba(255, 255, 255, 0.06);
+  --kiba-bg-soft: rgba(142, 200, 224, 0.1);
+  --kiba-fg: #ffffff;
+  --kiba-fg-muted: rgba(255, 255, 255, 0.74);
+  --kiba-fg-subtle: rgba(255, 255, 255, 0.55);
+  --kiba-border: rgba(255, 255, 255, 0.12);
+  --kiba-border-subtle: rgba(255, 255, 255, 0.08);
+  --kiba-border-strong: rgba(255, 255, 255, 0.22);
+  --kiba-accent-soft: rgba(142, 200, 224, 0.14);
 
   /* Sombras */
-  --kiba-shadow-sm: 0 1px 2px rgba(26, 20, 38, 0.06), 0 1px 3px rgba(26, 20, 38, 0.05);
-  --kiba-shadow-md: 0 6px 18px rgba(26, 20, 38, 0.08), 0 2px 6px rgba(26, 20, 38, 0.05);
-  --kiba-shadow-lg: 0 20px 48px rgba(26, 20, 38, 0.12), 0 6px 16px rgba(26, 20, 38, 0.07);
-  --kiba-glow-sm: 0 4px 14px color-mix(in srgb, var(--blue-500) 16%, transparent);
-  --kiba-glow-md: 0 10px 30px color-mix(in srgb, var(--blue-500) 18%, transparent);
+  --kiba-shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.3);
+  --kiba-shadow-md: 0 8px 25px rgba(0, 0, 0, 0.22);
+  --kiba-shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.45);
+  --kiba-glow-sm: 0 8px 25px rgba(0, 0, 0, 0.22);
+  --kiba-glow-md: 0 10px 30px rgba(0, 209, 194, 0.28);
 
   /* Layout */
   --kiba-navbar-h: 64px;
@@ -105,46 +108,51 @@
 }
 
 /* ============================================================
-   2. MAPEO A INFIMA — modo claro
+   2. MAPEO A INFIMA
+   El selector html[data-theme='dark'] hace que estos valores ganen a los
+   que Infima trae para su modo oscuro.
    ============================================================ */
-:root {
-  /* El azul de marca (#4FA3C7) se usa en botones y acentos; para texto de
-     enlaces se usa blue-700 porque #4FA3C7 no llega a 4.5:1 sobre blanco. */
-  --ifm-color-primary: var(--blue-700);
-  --ifm-color-primary-dark: #307b9c;
-  --ifm-color-primary-darker: #2d7493;
-  --ifm-color-primary-darkest: var(--blue-900);
-  --ifm-color-primary-light: var(--blue-500);
-  --ifm-color-primary-lighter: var(--blue-400);
-  --ifm-color-primary-lightest: var(--blue-300);
+:root,
+html[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Acento: azul claro (#8EC8E0), que sobre #111 supera 4.5:1 en enlaces. */
+  --ifm-color-primary: var(--blue-300);
+  --ifm-color-primary-dark: var(--blue-400);
+  --ifm-color-primary-darker: #5eaecf;
+  --ifm-color-primary-darkest: var(--blue-500);
+  --ifm-color-primary-light: #a9d6e9;
+  --ifm-color-primary-lighter: var(--blue-200);
+  --ifm-color-primary-lightest: var(--blue-100);
 
   --ifm-color-success: var(--success);
-  --ifm-color-info: var(--blue-500);
+  --ifm-color-info: var(--blue-300);
   --ifm-color-warning: var(--warning);
   --ifm-color-danger: var(--danger);
 
   --ifm-background-color: var(--kiba-bg);
-  --ifm-background-surface-color: var(--kiba-bg);
+  --ifm-background-surface-color: #16161a;
   --ifm-font-color-base: var(--kiba-fg);
   --ifm-font-color-secondary: var(--kiba-fg-muted);
-  --ifm-color-emphasis-100: var(--paper-200);
-  --ifm-color-emphasis-200: var(--paper-300);
-  --ifm-color-emphasis-300: var(--paper-400);
+  --ifm-heading-color: #ffffff;
+  --ifm-color-emphasis-100: #1a1a1f;
+  --ifm-color-emphasis-200: #24242b;
+  --ifm-color-emphasis-300: #33333c;
   --ifm-toc-border-color: var(--kiba-border);
   --ifm-hr-border-color: var(--kiba-border);
   --ifm-table-border-color: var(--kiba-border);
-  --ifm-table-stripe-background: var(--paper-200);
-  --ifm-table-head-background: var(--paper-200);
+  --ifm-table-stripe-background: rgba(255, 255, 255, 0.03);
+  --ifm-table-head-background: rgba(255, 255, 255, 0.06);
 
   --ifm-font-family-base: var(--font-sans);
   --ifm-heading-font-family: var(--font-display);
   --ifm-font-family-monospace: var(--font-mono);
   --ifm-font-size-base: 16px;
   --ifm-line-height-base: 1.625;
-  --ifm-heading-font-weight: 800;
-  --ifm-heading-line-height: 1.2;
-  --ifm-h1-font-size: 2.25rem;
-  --ifm-h2-font-size: 1.625rem;
+  --ifm-heading-font-weight: 700;
+  --ifm-heading-line-height: 1.15;
+  --ifm-h1-font-size: 2.5rem;
+  --ifm-h2-font-size: 1.75rem;
   --ifm-h3-font-size: 1.25rem;
   --ifm-code-font-size: 0.875em;
 
@@ -161,11 +169,11 @@
   --ifm-transition-timing-default: var(--kiba-ease-out);
 
   --ifm-link-color: var(--ifm-color-primary);
-  --ifm-link-hover-color: var(--blue-900);
+  --ifm-link-hover-color: #ffffff;
   --ifm-link-hover-decoration: none;
 
   --ifm-navbar-height: var(--kiba-navbar-h);
-  --ifm-navbar-background-color: color-mix(in srgb, var(--kiba-bg) 88%, transparent);
+  --ifm-navbar-background-color: rgba(17, 17, 17, 0.74);
   --ifm-navbar-shadow: none;
   --ifm-navbar-padding-horizontal: var(--kiba-space-7);
   --ifm-navbar-link-color: var(--kiba-fg);
@@ -185,53 +193,13 @@
   --ifm-footer-link-color: var(--kiba-fg-muted);
   --ifm-footer-title-color: var(--kiba-fg);
 
-  --ifm-code-background: var(--paper-300);
-  --docusaurus-highlighted-code-line-bg: color-mix(in srgb, var(--blue-500) 12%, transparent);
-  --docsearch-primary-color: var(--blue-500);
+  --ifm-code-background: rgba(255, 255, 255, 0.08);
+  --docusaurus-highlighted-code-line-bg: rgba(142, 200, 224, 0.16);
+  --docsearch-primary-color: var(--blue-300);
 }
 
 /* ============================================================
-   3. MODO OSCURO
-   El proyecto Kiba es light-first; el modo oscuro se deriva de su escala
-   ink (#100C1B…) y del azul de marca aclarado.
-   ============================================================ */
-[data-theme='dark'] {
-  --kiba-bg: var(--ink-1000);
-  --kiba-bg-card: var(--ink-950);
-  --kiba-bg-inset: var(--ink-950);
-  --kiba-bg-soft: color-mix(in srgb, var(--blue-500) 10%, var(--ink-1000));
-  --kiba-fg: #f4f2f8;
-  --kiba-fg-muted: #b9b5c6;
-  --kiba-fg-subtle: var(--ink-500);
-  --kiba-border: color-mix(in srgb, #ffffff 10%, transparent);
-  --kiba-border-subtle: color-mix(in srgb, #ffffff 6%, transparent);
-  --kiba-border-strong: color-mix(in srgb, #ffffff 18%, transparent);
-  --kiba-accent-soft: color-mix(in srgb, var(--blue-400) 16%, transparent);
-  --kiba-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --kiba-shadow-md: 0 6px 18px rgba(0, 0, 0, 0.45);
-  --kiba-shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.55);
-
-  --ifm-color-primary: var(--blue-400);
-  --ifm-color-primary-dark: var(--blue-500);
-  --ifm-color-primary-darker: var(--blue-700);
-  --ifm-color-primary-darkest: var(--blue-900);
-  --ifm-color-primary-light: var(--blue-300);
-  --ifm-color-primary-lighter: var(--blue-200);
-  --ifm-color-primary-lightest: var(--blue-100);
-  --ifm-link-hover-color: var(--blue-300);
-
-  --ifm-color-emphasis-100: var(--ink-950);
-  --ifm-color-emphasis-200: var(--ink-900);
-  --ifm-color-emphasis-300: var(--ink-800);
-  --ifm-table-stripe-background: color-mix(in srgb, #ffffff 3%, transparent);
-  --ifm-table-head-background: var(--ink-950);
-  --ifm-code-background: var(--ink-900);
-  --ifm-navbar-background-color: color-mix(in srgb, var(--ink-1000) 88%, transparent);
-  --docusaurus-highlighted-code-line-bg: color-mix(in srgb, var(--blue-400) 18%, transparent);
-}
-
-/* ============================================================
-   4. BASE
+   3. BASE
    ============================================================ */
 html {
   -webkit-font-smoothing: antialiased;
@@ -239,24 +207,36 @@ html {
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--blue-500) 22%, transparent);
+  background: color-mix(in srgb, var(--blue-300) 40%, transparent);
+  color: #ffffff;
 }
 
 h1,
 h2,
 h3,
 h4 {
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
+}
+
+h1 {
+  letter-spacing: -0.045em;
 }
 
 /* ============================================================
-   5. NAVBAR
+   4. NAVBAR
    ============================================================ */
 .navbar {
   height: var(--kiba-navbar-h);
   border-bottom: 1px solid var(--kiba-border);
-  backdrop-filter: saturate(180%) blur(12px);
-  -webkit-backdrop-filter: saturate(180%) blur(12px);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+}
+
+/* Con el menú lateral abierto, el desenfoque convertiría la barra en el
+   contenedor del menú (position: fixed) y lo recortaría a su alto. */
+.navbar.navbar-sidebar--show {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .navbar__inner {
@@ -274,7 +254,7 @@ h4 {
 }
 
 .navbar__logo {
-  height: 38px;
+  height: 30px;
 }
 
 /* Buscador estilo "Ask or search… Ctrl K" */
@@ -303,8 +283,8 @@ h4 {
 .navbar .navbar__search-input:focus,
 .navbar [class*='searchBar'] input:focus {
   outline: none;
-  border-color: var(--blue-500);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue-500) 20%, transparent);
+  border-color: var(--blue-300);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue-300) 24%, transparent);
 }
 
 .navbar .navbar__search-input::placeholder {
@@ -329,7 +309,7 @@ h4 {
   border: 1px solid var(--kiba-border-strong);
   border-radius: var(--kiba-radius-xs);
   box-shadow: none;
-  background: var(--kiba-bg);
+  background: var(--kiba-bg-card);
   color: var(--kiba-fg-muted);
   font-family: var(--font-sans);
   font-size: 0.6875rem;
@@ -361,23 +341,22 @@ h4 {
 }
 
 .navbar__item.navbar-pill:hover {
-  border-color: var(--blue-500);
+  border-color: var(--blue-300);
   color: var(--kiba-fg);
   background: var(--kiba-accent-soft);
 }
 
 .navbar__item.navbar-pill--primary {
-  border-color: var(--blue-500);
-  background: var(--blue-500);
-  color: #ffffff;
-  font-weight: 600;
-  box-shadow: var(--kiba-glow-sm);
+  border-color: var(--c-teal);
+  background: var(--c-teal);
+  color: var(--bg-ink);
+  font-weight: 700;
 }
 
 .navbar__item.navbar-pill--primary:hover {
-  background: var(--blue-400);
-  border-color: var(--blue-400);
-  color: #ffffff;
+  background: #2ee0d2;
+  border-color: #2ee0d2;
+  color: var(--bg-ink);
   box-shadow: var(--kiba-glow-md);
 }
 
@@ -395,7 +374,7 @@ h4 {
 }
 
 .navbar-github:hover {
-  color: var(--blue-500);
+  color: var(--blue-300);
   background: var(--kiba-accent-soft);
 }
 
@@ -409,7 +388,7 @@ h4 {
 }
 
 /* ============================================================
-   6. CONTENEDOR GENERAL (sidebar 320 · contenido 768 · TOC 224)
+   5. CONTENEDOR GENERAL (sidebar 320 · contenido 768 · TOC 224)
    ============================================================ */
 .main-wrapper {
   width: 100%;
@@ -430,8 +409,11 @@ h4 {
     margin: 0;
   }
 
+  /* min-width: 0 deja encoger la columna; sin él, una tabla o un bloque de
+     código ancho empuja el índice fuera de la pantalla. */
   [class*='docItemCol'] {
     flex: 0 1 var(--kiba-content-w);
+    min-width: 0;
     max-width: var(--kiba-content-w) !important;
     padding: 0;
   }
@@ -443,8 +425,18 @@ h4 {
   }
 }
 
+/* Portátiles estrechos: sidebar y separaciones más cortos para que el
+   contenido conserve un ancho de lectura cómodo. */
+@media (min-width: 997px) and (max-width: 1240px) {
+  :root,
+  html[data-theme='dark'] {
+    --doc-sidebar-width: 272px;
+    --kiba-gutter: 32px;
+  }
+}
+
 /* ============================================================
-   7. SIDEBAR
+   6. SIDEBAR
    ============================================================ */
 @media (min-width: 997px) {
   /* El sidebar reserva la altura del navbar con padding-top; se sube por
@@ -518,10 +510,10 @@ h4 {
 .sidebar-section > .menu__list-item-collapsible .menu__link,
 .sidebar-section > .menu__link {
   padding: 0 var(--kiba-space-3) var(--kiba-space-2);
-  font-family: var(--font-display);
-  font-size: 0.8125rem;
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--kiba-fg);
   background: none;
@@ -585,7 +577,7 @@ h4 {
 .icon-help { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01'/%3E%3C/svg%3E"); }
 
 /* ============================================================
-   8. CONTENIDO
+   7. CONTENIDO
    ============================================================ */
 .theme-doc-markdown {
   font-size: 1rem;
@@ -633,16 +625,29 @@ h4 {
 }
 
 .kiba-download .button--primary {
-  border-color: var(--blue-500);
-  background: var(--blue-500);
-  color: #ffffff;
-  box-shadow: var(--kiba-glow-sm);
+  border-color: var(--c-teal);
+  background: var(--c-teal);
+  color: var(--bg-ink);
+  font-weight: 700;
 }
 
 .kiba-download .button--primary:hover {
-  border-color: var(--blue-400);
-  background: var(--blue-400);
+  border-color: #2ee0d2;
+  background: #2ee0d2;
+  color: var(--bg-ink);
   box-shadow: var(--kiba-glow-md);
+}
+
+.kiba-download .button--secondary {
+  border-color: var(--kiba-border-strong);
+  background: var(--kiba-bg-card);
+  color: #ffffff;
+}
+
+.kiba-download .button--secondary:hover {
+  border-color: rgba(255, 255, 255, 0.4);
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
 }
 
 .markdown .kiba-download a {
@@ -722,7 +727,8 @@ pre code,
 }
 
 .theme-code-block {
-  border: 1px solid var(--kiba-border);
+  --prism-background-color: var(--bg-ink) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: var(--kiba-radius-md) !important;
   box-shadow: none;
 }
@@ -745,13 +751,13 @@ pre code,
 
 .theme-admonition-info,
 .theme-admonition-note {
-  border-left-color: var(--blue-500);
-  background: color-mix(in srgb, var(--blue-500) 7%, var(--kiba-bg));
+  border-left-color: var(--blue-300);
+  background: color-mix(in srgb, var(--blue-300) 9%, var(--kiba-bg));
 }
 
 .theme-admonition-tip {
   border-left-color: var(--success);
-  background: color-mix(in srgb, var(--success) 7%, var(--kiba-bg));
+  background: color-mix(in srgb, var(--success) 9%, var(--kiba-bg));
 }
 
 .theme-admonition-warning,
@@ -798,13 +804,8 @@ pre code,
 }
 
 .tabs__item--active {
-  background: var(--kiba-bg);
+  background: rgba(255, 255, 255, 0.16);
   color: var(--kiba-fg);
-  box-shadow: var(--kiba-shadow-sm);
-}
-
-[data-theme='dark'] .tabs__item--active {
-  background: var(--ink-800);
 }
 
 .tabs-container > .margin-top--md {
@@ -819,7 +820,7 @@ pre code,
 }
 
 .pagination-nav__link:hover {
-  border-color: var(--blue-500);
+  border-color: var(--blue-300);
   box-shadow: var(--kiba-glow-sm);
 }
 
@@ -838,13 +839,9 @@ pre code,
 }
 
 /* ============================================================
-   9. TABLA DE CONTENIDOS (derecha)
+   8. TABLA DE CONTENIDOS (derecha)
    ============================================================ */
 :root {
-  --toc-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b0b12' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'/%3E%3C/svg%3E");
-}
-
-[data-theme='dark'] {
   --toc-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f4f2f8' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01'/%3E%3C/svg%3E");
 }
 
@@ -859,10 +856,10 @@ pre code,
   display: block;
   padding: 0 var(--kiba-space-3) var(--kiba-space-3) 34px;
   background: var(--toc-icon) 12px 1px / 14px 14px no-repeat;
-  font-family: var(--font-display);
-  font-size: 0.75rem;
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--kiba-fg);
 }
@@ -909,7 +906,7 @@ html[lang='pt-BR'] .theme-doc-toc-desktop .table-of-contents::before {
 }
 
 /* ============================================================
-   10. FOOTER
+   9. FOOTER
    ============================================================ */
 .footer {
   border-top: 1px solid var(--kiba-border);
@@ -921,14 +918,19 @@ html[lang='pt-BR'] .theme-doc-toc-desktop .table-of-contents::before {
 }
 
 .footer__title {
-  font-family: var(--font-display);
-  font-size: 0.8125rem;
-  letter-spacing: 0.08em;
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
 }
 
 .footer__link-item {
   font-size: 0.9rem;
+}
+
+.footer__link-item:hover {
+  color: var(--blue-300);
 }
 
 .footer__copyright {
@@ -937,7 +939,7 @@ html[lang='pt-BR'] .theme-doc-toc-desktop .table-of-contents::before {
 }
 
 /* ============================================================
-   11. MÓVIL
+   10. MÓVIL
    ============================================================ */
 @media (max-width: 996px) {
   :root {
@@ -959,7 +961,7 @@ html[lang='pt-BR'] .theme-doc-toc-desktop .table-of-contents::before {
   }
 
   .navbar__logo {
-    height: 32px;
+    height: 30px;
   }
 
   /* El menú lateral hereda el fondo translúcido del navbar: lo hacemos opaco. */
@@ -992,6 +994,19 @@ html[lang='pt-BR'] .theme-doc-toc-desktop .table-of-contents::before {
   }
 }
 
+/* Teléfonos: en la barra no caben buscador e idiomas a la vez. El selector de
+   idioma sigue en el menú lateral. */
+@media (max-width: 600px) {
+  .navbar__items--right .kiba-lang-picker {
+    display: none;
+  }
+
+  .navbar .navbar__search-input,
+  .navbar [class*='searchBar'] input {
+    width: min(190px, 44vw);
+  }
+}
+
 /* Scrollbar del proyecto */
 ::-webkit-scrollbar {
   width: 8px;
@@ -1008,7 +1023,7 @@ html[lang='pt-BR'] .theme-doc-toc-desktop .table-of-contents::before {
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--blue-500) 40%, transparent);
+  background: color-mix(in srgb, var(--blue-300) 50%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

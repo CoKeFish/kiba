@@ -8,67 +8,65 @@ import styles from './index.module.css';
 
 const GITHUB_URL = 'https://github.com/CoKeFish/kiba';
 
-// Portada tipo landing: hero con las mascotas de Kiba, caminos y accesos rápidos.
+// Portada tipo landing: el mismo héroe de kiba.tools (halos y titular con resaltado),
+// caminos y accesos rápidos.
 
 function Hero(): ReactNode {
-  const agents = useBaseUrl('/img/agents');
+  const art = useBaseUrl('/img/home');
   return (
     <header className={styles.hero}>
-      <div className={styles.heroText}>
-        <h1 className={styles.heroTitle}>
-          <Translate id="kiba.home.hero.titleStart">Paga cualquier servicio desde cualquier</Translate>{' '}
-          <span className={styles.highlight}>
-            <Translate id="kiba.home.hero.titleHighlight">asistente de IA</Translate>
-          </span>
-        </h1>
-        <p className={styles.heroSub}>
-          <Translate id="kiba.home.hero.subtitle">
-            Kiba es el rail que permite que Claude, ChatGPT, Cursor y tus propios agentes descubran servicios especializados y los paguen por llamada en USDC sobre Stellar. Sin API keys ni configuración por servicio.
-          </Translate>
-        </p>
-        <div className={styles.heroActions}>
-          <Link className={clsx(styles.btn, styles.btnPrimary)} to="/conecta-tu-asistente">
-            <Translate id="kiba.home.hero.ctaConnect">Conecta tu asistente</Translate>
-            <span aria-hidden="true">→</span>
-          </Link>
-          <Link className={clsx(styles.btn, styles.btnSecondary)} to="/publica-un-servicio/quickstart">
-            <Translate id="kiba.home.hero.ctaPublish">Publica un servicio</Translate>
-            <span aria-hidden="true">🚀</span>
-          </Link>
-        </div>
-      </div>
-      <div className={styles.mascots} aria-hidden="true">
-        <img className={clsx(styles.mascot, styles.mBlob)} src={`${agents}/blob.png`} alt="" />
-        <img className={clsx(styles.mascot, styles.mHeart)} src={`${agents}/heart.png`} alt="" />
-        <img className={clsx(styles.mascot, styles.mStar)} src={`${agents}/star.png`} alt="" />
-        <img className={clsx(styles.mascot, styles.mCircle)} src={`${agents}/circle.png`} alt="" />
-        <img className={clsx(styles.mascot, styles.mTriangle)} src={`${agents}/triangle.png`} alt="" />
+      <img className={clsx(styles.halo, styles.haloBlue)} src={`${art}/halo-hero-azul.svg`} alt="" width={940} height={720} />
+      <img className={clsx(styles.halo, styles.haloViolet)} src={`${art}/halo-hero-violeta.svg`} alt="" width={560} height={500} />
+      <img className={clsx(styles.deco, styles.decoStar)} src={`${art}/decoracion-3.png`} alt="" width={210} height={136} />
+      <img className={clsx(styles.deco, styles.decoGear)} src={`${art}/decoracion-2.png`} alt="" width={139} height={139} />
+      <h1 className={styles.heroTitle}>
+        <span>
+          <Translate id="kiba.home.hero.titleStart">Paga cualquier servicio desde cualquier</Translate>
+        </span>{' '}
+        <mark className={styles.highlight}>
+          <Translate id="kiba.home.hero.titleHighlight">asistente de IA</Translate>
+        </mark>
+      </h1>
+      <p className={styles.heroSub}>
+        <Translate id="kiba.home.hero.subtitle">
+          Kiba es el rail que permite que Claude, ChatGPT, Cursor y tus propios agentes descubran servicios especializados y los paguen por llamada en USDC sobre Stellar. Sin API keys ni configuración por servicio.
+        </Translate>
+      </p>
+      <div className={styles.heroActions}>
+        <Link className={clsx(styles.btn, styles.btnPrimary)} to="/conecta-tu-asistente">
+          <Translate id="kiba.home.hero.ctaConnect">Conecta tu asistente</Translate>
+        </Link>
+        <Link className={clsx(styles.btn, styles.btnSecondary)} to="/publica-un-servicio/quickstart">
+          <Translate id="kiba.home.hero.ctaPublish">Publica un servicio</Translate>
+        </Link>
       </div>
     </header>
   );
 }
 
-type Path = {mascot: string; title: string; body: string; link: string; to: string};
+type Path = {icon: string; tone: 'blue' | 'yellow' | 'green'; title: string; body: string; link: string; to: string};
 
 function Paths(): ReactNode {
-  const agents = useBaseUrl('/img/agents');
   const paths: Path[] = [
     {
-      mascot: 'star',
+      icon: 'plug',
+      tone: 'blue',
       title: translate({id: 'kiba.home.paths.use.title', message: 'Usa servicios desde tu asistente'}),
       body: translate({id: 'kiba.home.paths.use.body', message: 'Conecta Claude, ChatGPT o tu IDE una vez y deja que encuentre y pague el servicio adecuado para cada tarea.'}),
       link: translate({id: 'kiba.home.paths.use.link', message: 'Conectar Claude'}),
       to: '/conecta-tu-asistente/claude',
     },
     {
-      mascot: 'triangle',
+      icon: 'upload',
+      tone: 'yellow',
       title: translate({id: 'kiba.home.paths.publish.title', message: 'Publica un servicio y cobra'}),
       body: translate({id: 'kiba.home.paths.publish.body', message: 'Envuelve un modelo, una API o un dataset con kiba-sdk, fija un precio por llamada y liquida en USDC.'}),
       link: translate({id: 'kiba.home.paths.publish.link', message: 'Quickstart de publisher'}),
       to: '/publica-un-servicio/quickstart',
     },
     {
-      mascot: 'circle',
+      icon: 'code',
+      tone: 'green',
       title: translate({id: 'kiba.home.paths.build.title', message: 'Construye con el SDK y la API'}),
       body: translate({id: 'kiba.home.paths.build.body', message: 'Llama servicios desde tus propios agentes, consulta saldos e historial o automatiza la publicación desde CI.'}),
       link: translate({id: 'kiba.home.paths.build.link', message: 'Visión general del SDK'}),
@@ -83,9 +81,7 @@ function Paths(): ReactNode {
       <div className={styles.pathGrid}>
         {paths.map((p) => (
           <Link key={p.to} to={p.to} className={styles.card}>
-            <span className={styles.pathMascot}>
-              <img src={`${agents}/${p.mascot}.png`} alt="" />
-            </span>
+            <span className={clsx(styles.pathIcon, styles[p.tone], `icon-${p.icon}`)} aria-hidden="true" />
             <span className={styles.cardTitle}>{p.title}</span>
             <span className={styles.cardBody}>{p.body}</span>
             <span className={styles.cardLink}>{p.link} →</span>

@@ -7,7 +7,7 @@
   padding: 3px;
   border: 1px solid var(--kiba-border-strong);
   border-radius: var(--kiba-radius-pill);
-  background: var(--kiba-bg);
+  background: var(--kiba-bg-card);
 }
 
 .option {
@@ -36,8 +36,8 @@
 
 .active,
 .active:hover {
-  background: var(--blue-500);
-  color: #ffffff;
+  background: var(--blue-300);
+  color: var(--bg-ink);
 }
 
 /* Menú lateral en móvil: ocupa el ancho disponible. */

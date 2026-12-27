@@ -1,0 +1,12 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="560" height="500" viewBox="0 0 560 500" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Halo violeta &#194;&#183; Hero" opacity="0.25" filter="url(#filter0_f_0_47)">
+<ellipse cx="280" cy="250" rx="165" ry="135" fill="#6C48FF"/>
+</g>
+<defs>
+<filter id="filter0_f_0_47" x="0" y="0" width="560" height="500" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="57.5" result="effect1_foregroundBlur_0_47"/>
+</filter>
+</defs>
+</svg>

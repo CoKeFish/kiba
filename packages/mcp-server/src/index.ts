@@ -92,11 +92,11 @@ async function authorize(): Promise<string> {
       if (code) {
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end(`<!DOCTYPE html><html><head><title>Autorizado</title>
-          <style>body{background:#0a0a0a;color:#f5f5f5;font-family:system-ui;text-align:center;padding:80px 20px}h1{color:#14F195}</style>
+          <style>body{background:#111111;color:#ffffff;font-family:Poppins,system-ui,sans-serif;text-align:center;padding:80px 20px;line-height:1.5}h1{font-family:"Space Grotesk",system-ui,sans-serif;font-size:40px;letter-spacing:-.04em;margin:0 0 12px;color:#4fb94f}a{color:#8ec8e0}.dim{color:rgba(255,255,255,.74)}</style>
           </head><body>
           <h1>✓ Autorizado</h1>
           <p>Tu agente IA ahora puede usar Kiba.</p>
-          <p style="color:#888">Puedes cerrar esta pestaña.</p>
+          <p class="dim">Puedes cerrar esta pestaña.</p>
           </body></html>`);
         server.close();
         resolve(code);

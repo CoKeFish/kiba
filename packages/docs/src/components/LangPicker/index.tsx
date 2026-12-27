@@ -40,7 +40,7 @@ export default function LangPicker({mobile, className}: Props): ReactNode {
 
   return (
     <div
-      className={clsx(styles.picker, mobile && styles.mobile, className)}
+      className={clsx('kiba-lang-picker', styles.picker, mobile && styles.mobile, className)}
       role="group"
       aria-label={translate({id: 'kiba.langPicker.label', message: 'Idioma'})}>
       {ordered.map((locale) => {

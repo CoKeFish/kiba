@@ -9,72 +9,68 @@ function escapeHtml(s: string): string {
   );
 }
 
-/* ── Legacy gateway pages (login, signup, dashboard) — original dark theme ── */
+/* ── Páginas internas del gateway (inicio y panel de prueba) — tema oscuro del rebrand ── */
 
 const css = `
+  @import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap");
   * { box-sizing: border-box; }
   body {
-    background: #0a0a0a; color: #f5f5f5; font-family: -apple-system, system-ui, sans-serif;
-    margin: 0; padding: 0;
+    background: #111111; color: #ffffff; color-scheme: dark;
+    font-family: "Poppins", -apple-system, system-ui, sans-serif;
+    margin: 0; padding: 0; -webkit-font-smoothing: antialiased;
   }
   .wrap { max-width: 480px; margin: 60px auto; padding: 0 24px; }
   .wrap-wide { max-width: 720px; margin: 60px auto; padding: 0 24px; }
-  h1 { font-size: 32px; margin: 0 0 8px; }
-  h1 span { color: #9945FF; }
-  h2 { font-size: 20px; margin: 32px 0 16px; }
-  p.muted { color: #888; margin: 0 0 24px; }
+  h1, h2 { font-family: "Space Grotesk", system-ui, sans-serif; font-weight: 700; }
+  h1 { font-size: 40px; line-height: 1.05; letter-spacing: -0.04em; margin: 0 0 8px; }
+  h1 span { color: #8ec8e0; }
+  h2 { font-size: 22px; letter-spacing: -0.03em; margin: 32px 0 16px; }
+  p.muted { color: rgba(255, 255, 255, 0.74); margin: 0 0 24px; }
   .panel {
-    background: #141414; border: 1px solid #272727; border-radius: 8px;
+    background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 20px;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.22);
     padding: 24px; margin-bottom: 16px;
   }
-  label { display: block; font-size: 14px; color: #aaa; margin-bottom: 6px; }
+  label { display: block; font-size: 14px; color: rgba(255, 255, 255, 0.8); margin-bottom: 6px; }
   input[type=email], input[type=password], input[type=text] {
-    width: 100%; padding: 10px 12px; background: #0a0a0a; color: #f5f5f5;
-    border: 1px solid #272727; border-radius: 4px; font-size: 14px;
+    width: 100%; height: 46px; padding: 0 16px; background: rgba(255, 255, 255, 0.12); color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 14px; font: inherit; font-size: 14px;
   }
-  input:focus { outline: none; border-color: #9945FF; }
+  input:focus { outline: none; border-color: #8ec8e0; box-shadow: 0 0 0 3px rgba(142, 200, 224, 0.28); }
   button {
-    background: #9945FF; color: white; border: 0; padding: 10px 20px;
-    border-radius: 4px; font-size: 14px; font-weight: 500; cursor: pointer;
+    background: #00d1c2; color: #0b0b12; border: 1.5px solid transparent; height: 46px; padding: 0 22px;
+    border-radius: 999px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
     margin-top: 12px;
   }
-  button:hover { background: #7c34d8; }
-  button.secondary { background: transparent; border: 1px solid #272727; }
-  button.secondary:hover { border-color: #9945FF; }
+  button:hover { background: #2ee0d2; }
+  button.secondary { background: rgba(255, 255, 255, 0.12); color: #ffffff; border-color: rgba(255, 255, 255, 0.22); }
+  button.secondary:hover { background: rgba(255, 255, 255, 0.2); }
+  button:focus-visible, a:focus-visible { outline: 2px solid #ffffff; outline-offset: 3px; }
   .row { display: flex; gap: 12px; align-items: center; }
   .row > * { flex: 1; }
-  a { color: #14F195; text-decoration: none; }
+  a { color: #8ec8e0; text-decoration: none; }
   a:hover { text-decoration: underline; }
-  .err { color: #ff6363; font-size: 13px; margin: 12px 0; }
-  .ok { color: #14F195; font-size: 13px; margin: 12px 0; }
+  .err { color: #f5556e; font-size: 13px; margin: 12px 0; }
+  .ok { color: #4fb94f; font-size: 13px; margin: 12px 0; }
   .stat-row { display: flex; gap: 16px; }
-  .stat { flex: 1; background: #141414; border: 1px solid #272727; border-radius: 8px; padding: 16px; }
-  .stat-label { color: #888; font-size: 12px; text-transform: uppercase; }
-  .stat-value { font-size: 28px; font-weight: 600; margin-top: 4px; }
-  .stat-value.green { color: #14F195; }
+  .stat { flex: 1; background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 20px; padding: 16px; }
+  .stat-label { color: rgba(255, 255, 255, 0.74); font-size: 11px; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; }
+  .stat-value { font-family: "Space Grotesk", system-ui, sans-serif; font-size: 28px; font-weight: 700; letter-spacing: -0.03em; margin-top: 4px; }
+  .stat-value.green { color: #4fb94f; }
   pre.code {
-    background: #0a0a0a; border: 1px solid #272727; border-radius: 4px;
-    padding: 12px; font-size: 12px; overflow-x: auto; white-space: pre-wrap;
-    color: #14F195; font-family: ui-monospace, Menlo, monospace;
+    background: #0b0b12; border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 14px;
+    padding: 14px; font-size: 12px; overflow-x: auto; white-space: pre-wrap;
+    color: #c5e4f2; font-family: "JetBrains Mono", ui-monospace, Menlo, monospace;
   }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #272727; }
-  th { color: #888; font-weight: 500; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+  th { color: rgba(255, 255, 255, 0.74); font-weight: 500; }
   .topup-pill {
-    display: inline-block; padding: 6px 16px; border: 1px solid #272727;
+    display: inline-block; padding: 6px 16px; border: 1px solid rgba(255, 255, 255, 0.22);
     border-radius: 999px; cursor: pointer; margin-right: 8px;
   }
-  .topup-pill:hover { border-color: #9945FF; }
-
-  .scopes { list-style: none; padding: 0; margin: 16px 0 0; }
-  .scopes li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; color: #d7d7d7; font-size: 14px; }
-  .scopes .tick { color: #14F195; font-weight: 700; flex-shrink: 0; }
-  .who {
-    display: flex; align-items: center; gap: 9px; background: #181818;
-    border: 1px solid #242424; border-radius: 10px; padding: 10px 12px;
-    margin-bottom: 18px; font-size: 13px; color: #bbb;
-  }
-  .who .dot { width: 8px; height: 8px; border-radius: 50%; background: #14F195; flex-shrink: 0; }
+  .topup-pill label { margin: 0; color: #ffffff; cursor: pointer; }
+  .topup-pill:hover { border-color: #8ec8e0; }
 `;
 
 const layout = (title: string, body: string) => `<!DOCTYPE html>
@@ -85,23 +81,24 @@ const layout = (title: string, body: string) => `<!DOCTYPE html>
 <style>${css}</style>
 </head><body>${body}</body></html>`;
 
-/* ── OAuth consent (/auth/consent) — light theme aligned with dashboard ── */
+/* ── OAuth consent (/auth/consent) — tema oscuro, liquid glass ── */
 
 const consentCss = `
-  @import url("https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap");
+  @import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap");
 
   *, *::before, *::after { box-sizing: border-box; }
 
   body {
     margin: 0;
     min-height: 100vh;
-    background: #ffffff;
-    color: #0b0b12;
-    font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    background: #111111;
+    color: #ffffff;
+    color-scheme: dark;
+    font-family: "Poppins", ui-sans-serif, system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
 
-  a { color: #6c48ff; text-decoration: none; font-weight: 600; }
+  a { color: #8ec8e0; text-decoration: none; font-weight: 500; }
   a:hover { text-decoration: underline; }
 
   .consent-page {
@@ -114,63 +111,49 @@ const consentCss = `
     overflow: hidden;
   }
 
-  .consent-blob {
+  .consent-halo {
     position: absolute;
-    width: 420px;
-    height: 420px;
-    bottom: -120px;
-    left: -100px;
-    border-radius: 50%;
-    background: color-mix(in srgb, #6c48ff 28%, transparent);
-    filter: blur(60px);
+    max-width: none;
+    transform: translate(-50%, -50%);
     pointer-events: none;
   }
-
-  .consent-dots {
-    position: absolute;
-    top: 72px;
-    right: 8%;
-    width: 120px;
-    height: 80px;
-    opacity: 0.35;
-    background-image: radial-gradient(circle, #c4c0d0 1.5px, transparent 1.5px);
-    background-size: 18px 18px;
-    pointer-events: none;
-  }
+  .consent-halo--blue { left: 62%; top: 34%; }
+  .consent-halo--violet { left: 30%; top: 72%; }
 
   .consent-card {
     position: relative;
     z-index: 1;
     width: 100%;
-    max-width: 420px;
-    background: #fff;
-    border: 1px solid color-mix(in srgb, #0b0b12 11%, transparent);
-    border-radius: 20px;
-    padding: 32px 28px 28px;
-    box-shadow:
-      0 1px 2px color-mix(in srgb, #0b0b12 4%, transparent),
-      0 16px 40px color-mix(in srgb, #0b0b12 6%, transparent);
+    max-width: 440px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 26px;
+    padding: 32px 30px 28px;
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.22);
+    backdrop-filter: blur(22px) saturate(140%);
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
   }
 
   .consent-brand img {
-    height: 28px;
-    width: auto;
+    width: 56px;
+    height: 30px;
     display: block;
     object-fit: contain;
-    margin-bottom: 22px;
+    margin-bottom: 24px;
   }
 
   .consent-app {
-    font-family: "Baloo 2", ui-rounded, system-ui, sans-serif;
-    font-size: 24px;
+    font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    font-size: 30px;
     font-weight: 700;
-    letter-spacing: -0.03em;
-    margin: 0 0 4px;
+    line-height: 1.05;
+    letter-spacing: -0.04em;
+    margin: 0 0 8px;
   }
 
   .consent-sub {
-    color: #8e89a0;
-    font-size: 14px;
+    color: rgba(255, 255, 255, 0.78);
+    font-size: 14.5px;
     line-height: 1.5;
     margin: 0 0 20px;
   }
@@ -178,29 +161,32 @@ const consentCss = `
   .consent-who {
     display: flex;
     align-items: center;
-    gap: 9px;
-    background: color-mix(in srgb, #4fa3c7 8%, transparent);
-    border: 1px solid color-mix(in srgb, #4fa3c7 18%, transparent);
-    border-radius: 12px;
-    padding: 10px 12px;
-    margin-bottom: 18px;
-    font-size: 13px;
-    color: #66626f;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 14px;
+    padding: 11px 14px;
+    margin-bottom: 22px;
+    font-size: 13.5px;
+    color: #ffffff;
+    overflow-wrap: anywhere;
   }
 
   .consent-who .dot {
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #22c55e;
+    background: #4fb94f;
     flex-shrink: 0;
   }
 
   .consent-label {
-    font-size: 14px;
-    color: #66626f;
-    margin: 0 0 8px;
-    font-weight: 600;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.78);
+    margin: 0 0 6px;
   }
 
   .consent-scopes {
@@ -211,60 +197,97 @@ const consentCss = `
 
   .consent-scopes li {
     display: flex;
-    gap: 10px;
+    gap: 12px;
     align-items: flex-start;
-    padding: 10px 0;
-    color: #66626f;
+    padding: 11px 0;
+    color: #ffffff;
     font-size: 14px;
     line-height: 1.45;
-    border-bottom: 1px solid color-mix(in srgb, #0b0b12 8%, transparent);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   }
 
   .consent-scopes li:last-child { border-bottom: 0; }
-  .consent-scopes .tick { color: #22c55e; font-weight: 700; flex-shrink: 0; }
+
+  .consent-scopes .tick {
+    flex-shrink: 0;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: #4fb94f;
+    color: #0b0b12;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 20px;
+    text-align: center;
+  }
 
   .consent-btn-primary {
     width: 100%;
+    height: 54px;
     margin-top: 20px;
-    padding: 13px;
     border-radius: 999px;
-    font-family: "Space Grotesk", sans-serif;
+    font-family: inherit;
     font-size: 15px;
     font-weight: 700;
-    color: #fff;
+    color: #0b0b12;
     cursor: pointer;
     border: 0;
-    background: linear-gradient(135deg, #4fa3c7 0%, #6c48ff 100%);
-    box-shadow: 0 8px 28px color-mix(in srgb, #4fa3c7 35%, transparent);
+    background: #00d1c2;
+    transition: background 140ms, box-shadow 140ms;
   }
 
-  .consent-btn-primary:hover { opacity: 0.92; }
+  .consent-btn-primary:hover {
+    background: #2ee0d2;
+    box-shadow: 0 10px 30px rgba(0, 209, 194, 0.28);
+  }
 
   .consent-btn-ghost {
-    display: block;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 100%;
+    height: 50px;
     margin-top: 10px;
-    padding: 12px;
     border-radius: 999px;
-    font-family: "Space Grotesk", sans-serif;
+    font-family: inherit;
     font-size: 14px;
     font-weight: 700;
     cursor: pointer;
-    text-align: center;
     text-decoration: none;
-    background: #fff;
-    color: #6c48ff;
-    border: 1.5px solid color-mix(in srgb, #6c48ff 55%, transparent);
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    border: 1.5px solid rgba(255, 255, 255, 0.22);
+    transition: background 140ms;
   }
 
   .consent-btn-ghost:hover {
-    background: color-mix(in srgb, #6c48ff 8%, transparent);
+    background: rgba(255, 255, 255, 0.2);
     text-decoration: none;
+  }
+
+  .consent-btn-primary:focus-visible,
+  .consent-btn-ghost:focus-visible,
+  a:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 3px;
+  }
+
+  .consent-check {
+    width: 48px;
+    height: 48px;
+    margin: 0 0 18px;
+    border-radius: 12px;
+    background: #4fb94f;
+    color: #0b0b12;
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 48px;
+    text-align: center;
   }
 
   .consent-foot {
     text-align: center;
-    color: #8e89a0;
+    color: rgba(255, 255, 255, 0.66);
     font-size: 13px;
     margin: 18px 0 0;
     line-height: 1.45;
@@ -280,7 +303,7 @@ const consentLayout = (title: string, body: string) => `<!DOCTYPE html>
 <style>${consentCss}</style>
 </head><body>${body}</body></html>`;
 
-/* ── Auth pages (login / signup) — light theme aligned with dashboard ── */
+/* ── Auth pages (login / signup) — mismo diseño oscuro que el dashboard ── */
 
 const authLayout = (title: string, body: string) => `<!DOCTYPE html>
 <html lang="en"><head>
@@ -291,15 +314,19 @@ const authLayout = (title: string, body: string) => `<!DOCTYPE html>
 <title>${escapeHtml(title)} · Kiba</title>
 </head><body>${body}</body></html>`;
 
-const ICON_MAIL = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>`;
+/** Chevrón de píxel: siete bloques de 12×6 en escalera. */
+function pixelChevron(color: string): string {
+  const rects = [0, 6, 12, 18, 12, 6, 0]
+    .map((x, i) => `<rect x="${x}" y="${i * 6}" width="12" height="6" fill="currentColor"/>`)
+    .join('');
+  return `<svg class="auth-chevron" width="30" height="42" viewBox="0 0 30 42" style="color:${color}" aria-hidden="true">${rects}</svg>`;
+}
 
-const ICON_LOCK = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`;
-
-const ICON_EYE = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
-
-const ICON_EYE_OFF = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>`;
-
-const TITLE_SPARKS = `<svg class="auth-sparks" viewBox="0 0 22 18" fill="none" aria-hidden="true"><path d="M11 10V3" stroke="#ffd54a" stroke-width="2.5" stroke-linecap="round"/><path d="M11 10L17 6" stroke="#ffd54a" stroke-width="2.5" stroke-linecap="round"/><path d="M11 10L15 16" stroke="#ffd54a" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+/** Mascota de la columna izquierda (versiones para fondo oscuro) y el color de sus chevrones. */
+const AUTH_MASCOTS = {
+  star: { src: '/auth/mascota-estrella.png', width: 238, height: 190, left: 'var(--c-yellow)', right: 'var(--c-green)' },
+  triangle: { src: '/auth/mascota-triangulo.png', width: 205, height: 210, left: 'var(--c-green)', right: 'var(--c-yellow)' },
+} as const;
 
 const AUTH_PW_TOGGLE_SCRIPT = `<script>
 (function(){
@@ -310,80 +337,88 @@ const AUTH_PW_TOGGLE_SCRIPT = `<script>
       if (!input) return;
       var show = input.type === 'password';
       input.type = show ? 'text' : 'password';
+      btn.textContent = show ? 'Hide' : 'Show';
       btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-      var open = btn.querySelector('[data-eye-open]');
-      var closed = btn.querySelector('[data-eye-closed]');
-      if (open && closed) { open.hidden = !show; closed.hidden = show; }
+      btn.setAttribute('aria-pressed', show ? 'true' : 'false');
     });
   });
 })();
 </script>`;
 
 function authPasswordToggle(): string {
-  return `<button type="button" class="auth-input-toggle" data-pw-toggle aria-label="Show password">
-    <span data-eye-closed>${ICON_EYE}</span>
-    <span data-eye-open hidden>${ICON_EYE_OFF}</span>
-  </button>`;
+  return `<button type="button" class="auth-input-toggle" data-pw-toggle aria-label="Show password" aria-pressed="false">Show</button>`;
 }
 
 function authEmailField(): string {
   return `<div class="auth-field">
     <label class="auth-label" for="email">Email</label>
+    <input id="email" class="auth-input" type="email" name="email" autocomplete="email" required placeholder="you@example.com">
+  </div>`;
+}
+
+function authPasswordField(opts: { autocomplete: string; placeholder: string; minlength?: number; invalid?: boolean }): string {
+  const minAttr = opts.minlength ? ` minlength="${opts.minlength}"` : '';
+  const invalidAttr = opts.invalid ? ' aria-invalid="true" aria-describedby="auth-error"' : '';
+  return `<div class="auth-field">
+    <label class="auth-label" for="password">Password</label>
     <div class="auth-input-wrap">
-      <span class="auth-input-icon">${ICON_MAIL}</span>
-      <input id="email" class="auth-input" type="email" name="email" autocomplete="email" required placeholder="you@example.com">
+      <input id="password" class="auth-input auth-input--toggle" type="password" name="password" autocomplete="${opts.autocomplete}" required${minAttr}${invalidAttr} placeholder="${escapeHtml(opts.placeholder)}">
+      ${authPasswordToggle()}
     </div>
   </div>`;
 }
 
-function authPasswordField(opts: { autocomplete: string; placeholder: string; minlength?: number }): string {
-  const minAttr = opts.minlength ? ` minlength="${opts.minlength}"` : '';
-  return `<div class="auth-field">
-    <label class="auth-label" for="password">Password</label>
-    <div class="auth-input-wrap">
-      <span class="auth-input-icon">${ICON_LOCK}</span>
-      <input id="password" class="auth-input" type="password" name="password" autocomplete="${opts.autocomplete}" required${minAttr} placeholder="${escapeHtml(opts.placeholder)}">
-      ${authPasswordToggle()}
-    </div>
-  </div>`;
+function authError(error?: string): string {
+  return error
+    ? `<p class="auth-error" id="auth-error" role="alert"><span class="auth-error__icon" aria-hidden="true">!</span>${escapeHtml(error)}</p>`
+    : '';
 }
 
 function authShell(opts: {
   headerPrompt: string;
   headerLinkLabel: string;
   headerLinkHref: string;
-  headerLinkAccent?: boolean;
-  mascot: 'heart' | 'triangle';
+  /** Título en dos partes: la segunda va resaltada sobre amarillo. */
+  titleLead: string;
+  titleMark: string;
+  /** El resaltado va en su propia línea (acceso) o a continuación (registro). */
+  titleStacked?: boolean;
+  subtitle: string;
+  mascot: keyof typeof AUTH_MASCOTS;
+  /** El formulario (columna derecha). */
   body: string;
 }): string {
-  const mascot =
-    opts.mascot === 'heart'
-      ? `<img src="/agents/heart-peek.png" alt="" class="auth-mascot auth-mascot--heart" width="140" height="140" aria-hidden="true" />`
-      : `<img src="/agents/triangle.png" alt="" class="auth-mascot auth-mascot--triangle" width="165" height="165" aria-hidden="true" />`;
-  const accentClass = opts.headerLinkAccent ? ' auth-header-btn--accent' : '';
+  const m = AUTH_MASCOTS[opts.mascot];
+  const stacked = opts.titleStacked ? ' auth-title--stacked' : '';
 
   return `<div class="auth-page">
-  <div class="auth-blob auth-blob--purple" aria-hidden="true"></div>
-  <div class="auth-dots" aria-hidden="true"></div>
+  <img class="auth-halo auth-halo--blue" src="/auth/halo-azul.svg" width="940" height="760" alt="" aria-hidden="true" />
+  <img class="auth-halo auth-halo--violet" src="/auth/halo-violeta.svg" width="720" height="660" alt="" aria-hidden="true" />
   <header class="auth-header">
     <a href="/" class="auth-brand" aria-label="Kiba home">
-      <img src="/logo.png" alt="Kiba" class="auth-brand-logo" />
+      <img src="/logo-mark-white.png" alt="Kiba" class="auth-brand-logo" width="68" height="36" />
     </a>
     <div class="auth-header-cta">
       <span class="auth-header-prompt">${escapeHtml(opts.headerPrompt)}</span>
-      <a href="${escapeHtml(opts.headerLinkHref)}" class="auth-header-btn${accentClass}">${escapeHtml(opts.headerLinkLabel)}</a>
+      <a href="${escapeHtml(opts.headerLinkHref)}" class="auth-header-btn">${escapeHtml(opts.headerLinkLabel)}</a>
     </div>
   </header>
   <main class="auth-main">
-    <div class="auth-scene">
-      <div class="auth-card-wrap">
-        ${mascot}
-        ${opts.body}
+    <section class="auth-intro">
+      <h1 class="auth-title${stacked}"><span>${escapeHtml(opts.titleLead)}</span> <mark class="auth-title__mark">${escapeHtml(opts.titleMark)}</mark></h1>
+      <p class="auth-subtitle">${escapeHtml(opts.subtitle)}</p>
+      <div class="auth-mascot" aria-hidden="true">
+        ${pixelChevron(m.left)}
+        <img src="${m.src}" alt="" width="${m.width}" height="${m.height}" class="auth-mascot__img" />
+        ${pixelChevron(m.right)}
       </div>
-    </div>
+    </section>
+    <section class="auth-panel">
+      ${opts.body}
+    </section>
   </main>
   <footer class="auth-footer">
-    <span>© 2024 Kiba Technologies, Inc.</span>
+    <span>© 2026 Kiba Technologies, Inc.</span>
     <span class="auth-footer-sep" aria-hidden="true">•</span>
     <a href="#">Privacy</a>
     <span class="auth-footer-sep" aria-hidden="true">•</span>
@@ -421,30 +456,18 @@ export function landingView(loggedIn: boolean): string {
 export function signupView(error?: string, next?: string): string {
   const action = next ? `/signup?next=${encodeURIComponent(next)}` : '/signup';
   const loginHref = next ? `/login?next=${encodeURIComponent(next)}` : '/login';
-  const card = `<div class="auth-card">
-    <div class="auth-title-wrap">
-      <h1 class="auth-title">
-        <span class="auth-title-create">
-          Create
-          <svg class="auth-squiggle" viewBox="0 0 72 12" aria-hidden="true"><path d="M2 9 C14 2, 28 10, 42 5 S62 7, 70 4"/></svg>
-        </span>
-        <span class="auth-title-account"> account${TITLE_SPARKS}</span>
-      </h1>
-    </div>
-    <p class="auth-subtitle">Start calling agents in seconds.</p>
-    <form method="POST" action="${action}">
+  const form = `<form class="auth-form" method="POST" action="${action}">
       ${authEmailField()}
-      ${authPasswordField({ autocomplete: 'new-password', placeholder: '8+ characters', minlength: 6 })}
-      ${error ? `<p class="auth-error">${escapeHtml(error)}</p>` : ''}
+      ${authPasswordField({ autocomplete: 'new-password', placeholder: '8+ characters', minlength: 6, invalid: !!error })}
+      ${authError(error)}
       <button type="submit" class="auth-submit">Create account →</button>
       <div class="auth-divider">
         <span class="auth-divider-line"></span>
-        <span class="auth-divider-text">or</span>
+        <span>or</span>
         <span class="auth-divider-line"></span>
       </div>
-      <p class="auth-footer-link">Already have an account? <a href="${loginHref}">Log in</a></p>
-    </form>
-  </div>`;
+      <p class="auth-footer-link">Already have an account?<a href="${loginHref}">Log in</a></p>
+    </form>`;
 
   return authLayout(
     'Create account',
@@ -452,8 +475,11 @@ export function signupView(error?: string, next?: string): string {
       headerPrompt: 'Already have an account?',
       headerLinkLabel: 'Log in',
       headerLinkHref: loginHref,
+      titleLead: 'Create',
+      titleMark: 'account',
+      subtitle: 'Start calling services in seconds.',
       mascot: 'triangle',
-      body: card,
+      body: form,
     }),
   );
 }
@@ -466,34 +492,19 @@ export function loginView(error?: string, next?: string): string {
     ? 'Log in to authorize the connection with your Kiba account.'
     : 'Log in to your Kiba account.';
 
-  const card = `<div class="auth-card">
-    <div class="auth-title-wrap">
-      <h1 class="auth-title">
-        <span class="auth-title-create">
-          Wel
-          <svg class="auth-squiggle auth-squiggle--short" viewBox="0 0 52 12" aria-hidden="true"><path d="M2 9 C12 2, 22 10, 32 5 S44 7, 50 4"/></svg>
-        </span>
-        come
-        <span class="auth-title-account">
-          bac<span class="auth-title-k">k${TITLE_SPARKS}</span>
-        </span>
-      </h1>
-    </div>
-    <p class="auth-subtitle">${escapeHtml(subtitle)}</p>
-    <form method="POST" action="${action}">
+  const form = `<form class="auth-form" method="POST" action="${action}">
       ${authEmailField()}
-      ${authPasswordField({ autocomplete: 'current-password', placeholder: 'Enter your password' })}
+      ${authPasswordField({ autocomplete: 'current-password', placeholder: 'Enter your password', invalid: !!error })}
       <p class="auth-forgot-wrap"><a href="#" class="auth-forgot">Forgot password?</a></p>
-      ${error ? `<p class="auth-error">${escapeHtml(error)}</p>` : ''}
+      ${authError(error)}
       <button type="submit" class="auth-submit">Sign in →</button>
       <div class="auth-divider">
         <span class="auth-divider-line"></span>
-        <span class="auth-divider-text">or</span>
+        <span>or</span>
         <span class="auth-divider-line"></span>
       </div>
-      <p class="auth-footer-link">No account? <a href="${signupHref}">Sign up free</a></p>
-    </form>
-  </div>`;
+      <p class="auth-footer-link">No account?<a href="${signupHref}">Sign up free</a></p>
+    </form>`;
 
   return authLayout(
     'Log in',
@@ -501,9 +512,12 @@ export function loginView(error?: string, next?: string): string {
       headerPrompt: 'New to Kiba?',
       headerLinkLabel: 'Sign up free',
       headerLinkHref: signupHref,
-      headerLinkAccent: true,
-      mascot: 'heart',
-      body: card,
+      titleLead: 'Welcome',
+      titleMark: 'back',
+      titleStacked: true,
+      subtitle,
+      mascot: 'star',
+      body: form,
     }),
   );
 }
@@ -550,7 +564,7 @@ export function dashboardView(data: DashboardData): string {
         </div>
         <div class="stat">
           <div class="stat-label">Saldo wallet on-chain</div>
-          <div class="stat-value">${data.walletSol.toFixed(4)} <span style="font-size:14px;color:#888">SOL</span></div>
+          <div class="stat-value">${data.walletSol.toFixed(4)} <span style="font-size:14px;color:rgba(255,255,255,.74)">SOL</span></div>
           <div class="muted" style="font-size:12px;margin-top:4px">≈ $${data.walletUsd.toFixed(2)}</div>
         </div>
       </div>
@@ -622,10 +636,10 @@ export function authorizeView(data: {
   return consentLayout(
     'Autorizar acceso',
     `<div class="consent-page">
-      <div class="consent-blob" aria-hidden="true"></div>
-      <div class="consent-dots" aria-hidden="true"></div>
+      <img class="consent-halo consent-halo--blue" src="/auth/halo-azul.svg" width="940" height="760" alt="" aria-hidden="true" />
+      <img class="consent-halo consent-halo--violet" src="/auth/halo-violeta.svg" width="720" height="660" alt="" aria-hidden="true" />
       <div class="consent-card">
-        <div class="consent-brand"><img src="/logo.png" alt="Kiba" /></div>
+        <div class="consent-brand"><img src="/logo-mark-white.png" alt="Kiba" width="56" height="30" /></div>
         <h1 class="consent-app">${escapeHtml(data.clientName)}</h1>
         <p class="consent-sub">quiere conectarse a tu cuenta de Kiba</p>
         <div class="consent-who"><span class="dot"></span> ${escapeHtml(data.email)} · Saldo $${data.balanceUsd.toFixed(2)}</div>
@@ -647,14 +661,18 @@ export function authorizeView(data: {
 }
 
 export function authorizedView(): string {
-  return layout(
+  return consentLayout(
     'Autorizado',
-    `<div class="auth-page"><div class="auth-card" style="text-align:center">
-      <div class="brand" style="justify-content:center"><div class="brand-logo">K</div><div class="brand-name">Kiba</div></div>
-      <div style="font-size:42px;line-height:1;margin:6px 0 4px;color:#14F195">✓</div>
-      <h1 class="auth-title" style="text-align:center">Conectado</h1>
-      <p class="auth-sub" style="text-align:center">Tu app de IA ya tiene acceso a Kiba. Puedes cerrar esta pestaña.</p>
-      <a href="/dashboard" class="btn-ghost">Ir al dashboard</a>
-    </div></div>`,
+    `<div class="consent-page">
+      <img class="consent-halo consent-halo--blue" src="/auth/halo-azul.svg" width="940" height="760" alt="" aria-hidden="true" />
+      <img class="consent-halo consent-halo--violet" src="/auth/halo-violeta.svg" width="720" height="660" alt="" aria-hidden="true" />
+      <div class="consent-card">
+        <div class="consent-brand"><img src="/logo-mark-white.png" alt="Kiba" width="56" height="30" /></div>
+        <div class="consent-check" aria-hidden="true">✓</div>
+        <h1 class="consent-app">Conectado</h1>
+        <p class="consent-sub">Tu app de IA ya tiene acceso a Kiba. Puedes cerrar esta pestaña.</p>
+        <a href="/dashboard" class="consent-btn-ghost">Ir al dashboard</a>
+      </div>
+    </div>`,
   );
 }

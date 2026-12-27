@@ -675,12 +675,12 @@ app.post('/auth/authorize', requireSession, async (req, res) => {
   res.send(`<!DOCTYPE html><html><head>
     <title>Autorizado · Kiba</title>
     <meta http-equiv="refresh" content="0;url=${url.toString()}">
-    <style>body{background:#0a0a0a;color:#f5f5f5;font-family:system-ui;text-align:center;padding:80px 20px}h1{color:#14F195}</style>
+    <style>body{background:#111111;color:#ffffff;font-family:Poppins,system-ui,sans-serif;text-align:center;padding:80px 20px;line-height:1.5}h1{font-family:"Space Grotesk",system-ui,sans-serif;font-size:40px;letter-spacing:-.04em;margin:0 0 12px;color:#4fb94f}a{color:#8ec8e0}.dim{color:rgba(255,255,255,.74)}</style>
   </head><body>
     <h1>✓ Autorizado</h1>
     <p>Redirigiendo a tu cliente local...</p>
-    <p><a href="${url.toString()}" style="color:#14F195">Click si no redirige automáticamente</a></p>
-    <p style="color:#888;margin-top:40px">Puedes cerrar esta pestaña una vez tu cliente confirme.</p>
+    <p><a href="${url.toString()}">Click si no redirige automáticamente</a></p>
+    <p class="dim" style="margin-top:40px">Puedes cerrar esta pestaña una vez tu cliente confirme.</p>
   </body></html>`);
 });
 

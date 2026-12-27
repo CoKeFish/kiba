@@ -132,8 +132,8 @@ pre {
   box-shadow: 0 18px 48px color-mix(in srgb, var(--color-primary) 20%, transparent);
 }
 
-/* Headings use the playful display face (Baloo 2) across the whole dashboard,
-   matching the landing + auth screens. */
+/* Los titulares usan la tipografía de display (Space Grotesk) en todo el dashboard,
+   igual que la landing y las pantallas de acceso. */
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-display);
   letter-spacing: -0.02em;
