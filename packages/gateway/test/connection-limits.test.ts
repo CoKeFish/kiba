@@ -568,6 +568,30 @@ test('una API externa de pago también cuenta en el límite de la conexión, y l
   await calls(1, claude.headers);
 });
 
+test('una API externa recibe el pago y falla en bucle: cada pago entregado y devuelto cuenta en la conexión y en la cuenta, y el bucle se detiene', async () => {
+  const u = await account();
+  const claude = await connectAssistant(u);
+  const script = await apiKey(u);
+  await ownerSetsLimit(u, claude, 0.02);
+  paid.seller.price = String(USD(0.01));
+  paid.seller.onPaid = 'fail';
+
+  for (let i = 0; i < 2; i++) assert.equal((await callUrl(claude.headers)).status, 502);
+  // Al tercer intento ya no se firma ni se entrega otro pago.
+  refusedByConnection(await callUrl(claude.headers), claude);
+  const viaTool = await tool(claude.secret, 'call_url', { url: `${paid.seller.base}/datos`, maxUsd: 1 });
+  assert.equal(viaTool.isError, true);
+  assert.match(viaTool.text, /^Error: límite diario de esta conexión alcanzado/);
+  assert.equal(paid.seller.paid, 2);
+  // No le costó nada a la cuenta, pero cuenta contra el día, y la vista dice cuánto es devuelto.
+  assert.equal(await credits(u), USD(5));
+  const v = await view(session(u));
+  assert.deepEqual([v.data.daily.spent_usd, v.data.daily.returned_usd, v.data.daily.returned_base_units], [0.02, 0.02, USD(0.02)]);
+  assert.equal((await row(u, claude))!.spent_usd, 0.02);
+  // A otra conexión de la cuenta no la frena lo de esta.
+  await calls(1, script.headers);
+});
+
 test('la persona en el Playground no es una conexión: no la frena el límite de ninguna, solo el de la cuenta', async () => {
   const u = await account();
   await setDailyLimit(u.id, USD(0.02));

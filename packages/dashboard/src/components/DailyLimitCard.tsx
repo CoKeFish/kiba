@@ -143,6 +143,11 @@ export function DailyLimitCard() {
         <div className="billing-limit__bar-fill" style={{ width: `${pct}%` }} />
       </div>
       <p className="billing-limit__note">{t("billing.limit_resets", { time: resetsAt })}</p>
+      {(daily.returned_usd ?? 0) > 0 && (
+        <p className="billing-limit__note">
+          {t("billing.limit_returned", { amount: formatUsd(daily.returned_usd ?? 0) })}
+        </p>
+      )}
 
       <form className="billing-limit__form" onSubmit={submit} noValidate>
         <label className="billing-limit__label" htmlFor={`${id}-input`}>

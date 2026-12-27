@@ -188,6 +188,7 @@
     "limit_body": "The most your assistants and services can spend from this account in a day. Kiba checks it before every charge.",
     "limit_today": "Today: {{spent}} of {{limit}}",
     "limit_resets": "Resets at {{time}} (00:00 UTC)",
+    "limit_returned": "Of that, {{amount}} is payments to external APIs that were delivered and then refunded to you. They cost you nothing, but they count toward today's limit.",
     "limit_label": "Limit per day (USD)",
     "limit_save": "Save",
     "limit_saving": "Saving…",

@@ -465,6 +465,8 @@ test('el estado del límite: límite, gastado, lo que queda y cuándo se renueva
     max_usd: DAILY_LIMIT_MAX_USD,
     spent_usd: 0.3,
     spent_base_units: USD(0.3),
+    returned_usd: 0,
+    returned_base_units: 0,
     remaining_usd: 0.2,
     remaining_base_units: USD(0.2),
     resets_at: (D + 1) * DAY,

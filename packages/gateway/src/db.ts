@@ -1029,6 +1029,7 @@ async function runInit(): Promise<void> {
       day INTEGER NOT NULL,
       amount BIGINT NOT NULL,
       -- 'held' (cobro en curso) | 'confirmed' (cobrado) | 'released' (el cobro no se hizo o se devolvió)
+      -- | 'returned' (el pago salió hacia una API externa y se devolvió: sigue contando ese día)
       status TEXT NOT NULL,
       -- De dónde salió el pago cuando se confirma: 'credit' | 'deposit'.
       paid_with TEXT,

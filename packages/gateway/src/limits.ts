@@ -17,7 +17,10 @@
  * con créditos o con el depósito. Después el cupo sigue al dinero:
  *
  *   - se cobró y el servicio respondió  → `confirmSpend` (queda `confirmed`);
- *   - no se cobró, o se cobró y se devolvió → `releaseSpend` (queda `released` y deja de contar).
+ *   - no se cobró, o se cobró y se devolvió → `releaseSpend` (queda `released` y deja de contar);
+ *   - se cobró, el pago salió hacia una API externa y después se devolvió → `keepReturnedSpend`
+ *     (queda `returned` y sigue contando ese día: una API que recibe pagos y falla en bucle se
+ *     detiene en el límite, aunque a la cuenta no le cueste dinero).
  *
  * Si el proceso se cae a mitad, lo apartado sigue contando ese día. Es a propósito: ante la duda
  * se cuenta de más, nunca de menos.
@@ -536,6 +539,20 @@ export async function releaseSpend(r: SpendReservation | null): Promise<void> {
     .catch((err: Error) => console.log(`[límite] no se pudo soltar el gasto apartado ${r.id}:`, err.message));
 }
 
+/**
+ * La llamada se cobró, el pago firmado salió hacia una API externa y después el dinero se le
+ * devolvió a la cuenta: lo apartado sigue contando ese día, aunque no haya costado nada. Se llama
+ * solo después de devolver el dinero. No lanza: si la base de datos falla aquí, lo apartado sigue
+ * contando igual.
+ */
+export async function keepReturnedSpend(r: SpendReservation | null): Promise<void> {
+  if (!r) return;
+  await db
+    .prepare(`UPDATE spend_reservations SET status = 'returned', settled_at = ? WHERE id = ? AND status = 'held'`)
+    .run(nowS(), r.id)
+    .catch((err: Error) => console.log(`[límite] no se pudo anotar el pago devuelto ${r.id}:`, err.message));
+}
+
 // ─── Consultar y fijar el límite ────────────────────────────────────────────
 
 export interface LimitStatus {
@@ -544,8 +561,10 @@ export interface LimitStatus {
   /** true si la cuenta no fijó un límite propio y usa el valor por defecto. */
   isDefault: boolean;
   defaultLamports: number;
-  /** Gastado hoy (cobrado y en curso). */
+  /** Gastado hoy (cobrado y en curso). Incluye `returnedLamports`. */
   spentLamports: number;
+  /** De lo gastado hoy, lo que se pagó a una API externa y después se le devolvió a la cuenta. */
+  returnedLamports: number;
   remainingLamports: number;
   /** Cuándo vuelve a cero el gasto de hoy (segundos Unix). */
   resetsAt: number;
@@ -563,12 +582,16 @@ export async function limitStatus(userId: number, now = nowS()): Promise<LimitSt
   const isDefault = user.daily_limit_lamports == null;
   const limitLamports = isDefault ? defaultLamports : Number(user.daily_limit_lamports);
   const spentLamports = await spentOn(db, userId, day);
+  const returned = (await db
+    .prepare(`SELECT COALESCE(SUM(amount), 0)::bigint AS total FROM spend_reservations WHERE user_id = ? AND day = ? AND status = 'returned'`)
+    .get(userId, day)) as { total: number };
   return {
     mode: limitMode(),
     limitLamports,
     isDefault,
     defaultLamports,
     spentLamports,
+    returnedLamports: Number(returned.total),
     remainingLamports: Math.max(0, limitLamports - spentLamports),
     resetsAt: dayResetsAt(day),
     stoppedAt: user.spending_stopped_at == null ? null : Number(user.spending_stopped_at),
@@ -767,6 +790,9 @@ export function limitStatusDto(s: LimitStatus): Record<string, unknown> {
       max_usd: DAILY_LIMIT_MAX_USD,
       spent_usd: toUsd(s.spentLamports),
       spent_base_units: s.spentLamports,
+      // De lo gastado, lo que se pagó a una API externa y se devolvió: cuenta contra el día, no costó dinero.
+      returned_usd: toUsd(s.returnedLamports),
+      returned_base_units: s.returnedLamports,
       remaining_usd: toUsd(s.remainingLamports),
       remaining_base_units: s.remainingLamports,
       resets_at: s.resetsAt,

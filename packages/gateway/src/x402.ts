@@ -42,7 +42,7 @@ import { enqueueChainTask } from './treasury-queue';
 import { isMppChallenge, mppAuthorization, readMppQuote, readMppReceipt } from './mpp';
 import { resultUrl } from './results';
 import type { ConnectionId } from './connections';
-import { chargeAmount, confirmSpend, releaseSpend, reserveSpend, type SpendReservation } from './limits';
+import { chargeAmount, confirmSpend, keepReturnedSpend, releaseSpend, reserveSpend, type SpendReservation } from './limits';
 
 /** Red x402 (CAIP-2) derivada de STELLAR_NETWORK, igual que el resto del gateway. */
 export const X402_NETWORK: `stellar:${string}` =
@@ -434,11 +434,16 @@ export async function callX402Url(args: X402CallArgs): Promise<X402CallResult> {
     await closeResult(resultId, { error: msg });
     throw new Error(msg);
   }
+  // true desde que el pago firmado sale hacia la API: a partir de ahí, aunque se devuelva el
+  // dinero, la llamada cuenta contra el día.
+  let paymentSent = false;
   const refund = async (reason: string) => {
     if (paidWith === 'credit') await refundCredit(args.userId, lamports, service, reason);
     else if (hold.ok) await releaseChannel(hold);
-    // El dinero volvió: lo apartado del día también.
-    await releaseSpend(cap);
+    // El dinero volvió. El cupo del día vuelve solo si el pago no llegó a salir: una API que
+    // recibe el pago y falla una y otra vez se detiene en el límite.
+    if (paymentSent) await keepReturnedSpend(cap);
+    else await releaseSpend(cap);
   };
 
   // 4. Firma de la treasury + llamada pagada.
@@ -454,6 +459,7 @@ export async function callX402Url(args: X402CallArgs): Promise<X402CallResult> {
     } catch (err) {
       throw new Error(`no se pudo firmar el pago: ${(err as Error).message}`);
     }
+    paymentSent = true;
     try {
       return await send(u, method, { ...headers, ...payHeaders }, bodyText);
     } catch (err) {

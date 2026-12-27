@@ -413,6 +413,8 @@ export type LimitsResponse = {
     max_usd: number;
     spent_usd: number;
     spent_base_units: number;
+    /** De lo gastado hoy, lo que se pagó a una API externa y se devolvió: cuenta, pero no costó nada. */
+    returned_usd?: number;
     remaining_usd: number;
     remaining_base_units: number;
     /** Cuándo se renueva (segundos Unix): las próximas 00:00 UTC. */

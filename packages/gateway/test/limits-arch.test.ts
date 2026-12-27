@@ -247,6 +247,22 @@ test('un rechazo por límite o por cuenta detenida no cuenta como fallo del serv
   assert.ok(/return text\.startsWith\(LIMIT_MESSAGE_PREFIX\) \|\| text\.startsWith\(STOPPED_MESSAGE_PREFIX\);/.test(limits));
 });
 
+test('un pago que salió hacia una API externa y se devolvió sigue contando; uno que no llegó a firmarse, no', () => {
+  assert.deepEqual(where(/\bkeepReturnedSpend\(/), ['limits.ts', 'x402.ts']);
+  const s = src('x402.ts');
+  // «Salió» se marca en un solo sitio: después de firmar y justo antes de enviar la llamada pagada.
+  assert.equal((s.match(/paymentSent = true;/g) ?? []).length, 1);
+  assert.ok(/paymentSent = true;\s*try \{\s*return await send\(u, method, \{ \.\.\.headers, \.\.\.payHeaders \}, bodyText\);/.test(s));
+  assert.ok(s.indexOf('no se pudo firmar el pago') >= 0 && s.indexOf('no se pudo firmar el pago') < s.indexOf('paymentSent = true;'));
+  assert.ok(s.includes('let paymentSent = false;'));
+  // Al devolver el dinero: el cupo vuelve solo si el pago no salió.
+  assert.ok(/if \(paymentSent\) await keepReturnedSpend\(cap\);\s*else await releaseSpend\(cap\);/.test(s));
+  // Lo devuelto sigue contando porque lo gastado suma todo lo que no se soltó.
+  const limits = src('limits.ts');
+  assert.ok(/SET status = 'returned', settled_at = \? WHERE id = \? AND status = 'held'/.test(limits));
+  assert.equal((limits.match(/status <> 'released'/g) ?? []).length, 2, 'lo gastado por la cuenta y por cada conexión');
+});
+
 test('al apartar cupo se mira, con la fila de la cuenta tomada y en este orden: detenida, cuenta, conexión', () => {
   const limits = src('limits.ts');
   const fn = limits.slice(limits.indexOf('export async function reserveSpend('), limits.indexOf('export async function confirmSpend('));
