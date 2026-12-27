@@ -747,6 +747,23 @@
     "andes-stock": "Andes Stock",
     "tipos-del-sur": "Tipos del Sur"
   },
+  "service_descriptions": {
+    "translator-pro": "Translates text between English, Spanish, Portuguese, French, German, Japanese and Chinese. Keeps names, numbers and line breaks. The price depends on the length of the text.",
+    "price-oracle": "Demo: looks up the price of one or more cryptocurrencies. It answers with sample prices, not market prices.",
+    "yield-hunter": "Demo: compares how much a token earns across DeFi protocols on Stellar. It uses sample data; don't base an investment on it.",
+    "risk-auditor": "Demo: gives a risk score to one or more DeFi protocols on Stellar and explains why. It uses sample data; it is not a real audit.",
+    "code-reviewer": "Demo: looks for a few problematic patterns in your code and tells you which line they are on. It is a very basic check; it does not replace a real review.",
+    "web-scraper": "Reads a web page, including many your assistant can't open, and returns clean text or the data you ask for, such as prices or stock.",
+    "web-brief": "Summarizes a web page in your language and highlights its key facts. To do it, it hires and pays other Kiba services.",
+    "compara-precios": "Compares the price of a product at Éxito, Falabella and Alkosto (Colombia) and tells you where it is cheapest, with links. If a store doesn't respond, it uses a reference price and says so.",
+    "world-clock": "Tells you the time in any city and finds the best slot for a meeting between teams in different countries.",
+    "randomizer": "Picks a random number, rolls dice, flips a coin, draws a winner from a list or shuffles it.",
+    "3d-generator": "Creates a 3D model from a text or a photo. It takes 1 to 3 minutes and you download it as GLB, FBX or OBJ.",
+    "music-generator": "Creates a song of up to about 3 minutes, or a 30-second clip, from a text. With lyrics or instrumental only, as an MP3.",
+    "media-catalog": "Images, backgrounds and music clips from an independent creator for your videos, posts and apps. Each file has its own price and comes with a license.",
+    "andes-stock": "Photos and music from Latin America, with a standard or extended license. Each file has its own price.",
+    "tipos-del-sur": "Fonts for logos, menus, websites and games. Each one has its own price and license: desktop, desktop and web, or full."
+  },
   "movement_names": {
     "signup-bonus": "Welcome bonus",
     "fake-stripe": "Test top-up",

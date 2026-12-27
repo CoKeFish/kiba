@@ -2,7 +2,7 @@
 // `en` es la FUENTE DE VERDAD: tiene TODAS las claves. `es` y `pt` (Brasil) las traducen.
 // NO se traducen: marca/técnico (Kiba, Kibix, Stellar, USDC, USD, XLM, MCP, x402,
 // Soroban, SDK, API, Claude, Cursor, Claude Code, Windows, macOS, Linux, Freighter),
-// direcciones, snippets de código y URLs. Los nombres de los servicios están en serviceNames.ts.
+// direcciones, snippets de código y URLs. Los nombres de los servicios están en serviceTexts.ts.
 
 export const languages = { en: "EN", es: "ES", pt: "PT" } as const;
 export const defaultLang = "en";

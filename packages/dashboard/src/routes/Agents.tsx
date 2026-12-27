@@ -5,7 +5,7 @@ import { api, type Agent, type AgentSearchHit } from "@/lib/api";
 import { formatUsd } from "@/lib/format";
 import { chain } from "@/lib/chain";
 import { solToUsd } from "@/components/AgentManager";
-import { serviceToName } from "@/lib/serviceNames";
+import { serviceToDescription, serviceToName } from "@/lib/serviceNames";
 import { ArrowRight, BookOpen, Images, Search } from "lucide-react";
 import { DEMO_AGENTS, DEMO_AGENT_TAGS } from "@/lib/demoAgents";
 import { mascotFor } from "@/lib/agentMascots";
@@ -144,7 +144,7 @@ export default function Agents() {
                 </div>
                 <div className="agents-card__body">
                   <h2 className="agents-card__title">{serviceToName(a.service)}</h2>
-                  <p className="agents-card__desc">{a.description}</p>
+                  <p className="agents-card__desc">{serviceToDescription(a)}</p>
                   {a.reputation && (
                     <div className="agents-card__trust">
                       <TrustChips reputation={a.reputation} />

@@ -747,6 +747,23 @@
     "andes-stock": "Andes Stock",
     "tipos-del-sur": "Tipos del Sur"
   },
+  "service_descriptions": {
+    "translator-pro": "Traduce textos entre español, inglés, portugués, francés, alemán, japonés y chino. Respeta nombres, números y saltos de línea. El precio depende del largo del texto.",
+    "price-oracle": "Demostración: consulta el precio de una o varias criptomonedas. Responde con precios de ejemplo, no con los del mercado.",
+    "yield-hunter": "Demostración: compara cuánto rinde un token en varios protocolos DeFi de Stellar. Usa datos de ejemplo; no sirve para decidir una inversión.",
+    "risk-auditor": "Demostración: da un puntaje de riesgo a uno o varios protocolos DeFi de Stellar y explica por qué. Usa datos de ejemplo; no es una auditoría real.",
+    "code-reviewer": "Demostración: busca en tu código unos pocos patrones problemáticos y te dice en qué línea están. Es una revisión muy básica; no reemplaza una real.",
+    "web-scraper": "Lee una página web, incluso muchas que tu asistente no puede abrir, y te devuelve el texto limpio o los datos que pidas, como precios o existencias.",
+    "web-brief": "Resume una página web en tu idioma y destaca sus datos clave. Para hacerlo contrata y paga a otros servicios de Kiba.",
+    "compara-precios": "Compara el precio de un producto en Éxito, Falabella y Alkosto (Colombia) y te dice dónde está más barato, con los enlaces. Si una tienda no responde, usa un precio de referencia y lo indica.",
+    "world-clock": "Te dice la hora en cualquier ciudad y encuentra el mejor horario para una reunión entre equipos de distintos países.",
+    "randomizer": "Elige un número al azar, lanza dados o una moneda, saca un ganador de una lista o la mezcla.",
+    "3d-generator": "Crea un modelo 3D a partir de un texto o una foto. Tarda entre 1 y 3 minutos y lo descargas en GLB, FBX u OBJ.",
+    "music-generator": "Crea una canción de hasta unos 3 minutos, o un clip de 30 segundos, a partir de un texto. Con letra o solo instrumental, en MP3.",
+    "media-catalog": "Imágenes, fondos y clips de música de un creador independiente para tus videos, publicaciones y apps. Cada archivo tiene su precio e incluye licencia.",
+    "andes-stock": "Fotos y música de América Latina, con licencia estándar o ampliada. Cada archivo tiene su precio.",
+    "tipos-del-sur": "Fuentes tipográficas para logos, menús, sitios web y juegos. Cada una tiene su precio y su licencia: escritorio, escritorio y web, o completa."
+  },
   "movement_names": {
     "signup-bonus": "Bono de bienvenida",
     "fake-stripe": "Recarga de prueba",

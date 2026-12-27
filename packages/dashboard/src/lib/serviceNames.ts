@@ -1,11 +1,11 @@
 import i18n from "@/i18n";
-import type { Transaction } from "@/lib/api";
+import type { Agent, Transaction } from "@/lib/api";
 
 const SLUG = /^[a-z0-9][a-z0-9_-]*$/i;
 const EXTERNAL_PREFIX = "ext:";
 const URL_PREFIX = "x402:";
 
-function known(group: "service_names" | "movement_names", id: string): string {
+function known(group: "service_names" | "service_descriptions" | "movement_names", id: string): string {
   return SLUG.test(id) ? i18n.t(`${group}.${id}`, { defaultValue: "" }) : "";
 }
 
@@ -29,6 +29,15 @@ export function serviceToName(service: string): string {
   if (service.startsWith(EXTERNAL_PREFIX)) return prettify(service.slice(EXTERNAL_PREFIX.length));
   if (service.startsWith(URL_PREFIX)) return service.slice(URL_PREFIX.length);
   return known("service_names", service) || prettify(service);
+}
+
+/**
+ * Descripción de un servicio en el idioma del panel. La del contrato es una sola y está escrita
+ * para el asistente (parámetros, palabras de búsqueda); los servicios de Kiba tienen aquí una
+ * para personas. Los demás muestran la suya.
+ */
+export function serviceToDescription(agent: Pick<Agent, "service" | "description">): string {
+  return known("service_descriptions", agent.service) || agent.description;
 }
 
 /** Lo que se muestra de un movimiento: el servicio, o de dónde vino el dinero si no fue una llamada. */

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { serviceNames } from "../i18n/serviceNames";
+import { serviceTexts, type ServiceText } from "../i18n/serviceTexts";
 
 type Mode = "keyword" | "semantic" | "hybrid";
 
@@ -49,7 +49,7 @@ export type CatalogStrings = {
   loading: string;
   noResults: string; // usa el placeholder {query}
   readDocs: string;
-  serviceNames: Record<string, string>; // identificador → nombre para mostrar
+  serviceTexts: Record<string, ServiceText>; // identificador → nombre y descripción para mostrar
 };
 
 const DEFAULT_STRINGS: CatalogStrings = {
@@ -62,7 +62,7 @@ const DEFAULT_STRINGS: CatalogStrings = {
   loading: "Searching…",
   noResults: 'No results for "{query}". Try a different query.',
   readDocs: "Read the docs →",
-  serviceNames: serviceNames.en,
+  serviceTexts: serviceTexts.en,
 };
 
 const MODES: Mode[] = ["keyword", "semantic", "hybrid"];
@@ -78,8 +78,7 @@ const DOCS_ROUTES: Record<string, string> = {
   firecrawl: "/agents/firecrawl",
 };
 
-function serviceToName(service: string, names: Record<string, string>): string {
-  if (Object.hasOwn(names, service)) return names[service];
+function serviceToName(service: string): string {
   return service
     .split(/[-_]/)
     .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
@@ -323,7 +322,7 @@ export default function AgentsCatalog({ strings }: { strings?: CatalogStrings })
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {agents.map((a, i) => (
-            <AgentCard key={a.service} agent={a} hasQuery={hasQuery} index={i} readDocs={s.readDocs} names={s.serviceNames} />
+            <AgentCard key={a.service} agent={a} hasQuery={hasQuery} index={i} readDocs={s.readDocs} text={Object.hasOwn(s.serviceTexts, a.service) ? s.serviceTexts[a.service] : undefined} />
           ))}
         </div>
       )}
@@ -334,7 +333,7 @@ export default function AgentsCatalog({ strings }: { strings?: CatalogStrings })
 const ACCENTS = ["var(--c-pink)", "var(--c-yellow)", "var(--c-green)", "var(--c-purple)", "var(--c-teal)"];
 const AVATAR_BG = ["#FFF0F9", "#FFFBE6", "#F0FFF0", "#F0EDFF", "#E6FFFE"];
 
-function AgentCard({ agent: a, hasQuery, index, readDocs, names }: { agent: Agent; hasQuery: boolean; index: number; readDocs: string; names: Record<string, string> }) {
+function AgentCard({ agent: a, hasQuery, index, readDocs, text }: { agent: Agent; hasQuery: boolean; index: number; readDocs: string; text?: ServiceText }) {
   const accent = ACCENTS[index % ACCENTS.length];
   const avatarBg = AVATAR_BG[index % AVATAR_BG.length];
   return (
@@ -356,10 +355,10 @@ function AgentCard({ agent: a, hasQuery, index, readDocs, names }: { agent: Agen
         <div style={{
           fontFamily: "var(--font-display)", fontSize: 16, fontWeight: 800,
           letterSpacing: "-0.02em", color: "var(--fg-1)", marginBottom: 3,
-        }}>{serviceToName(a.service, names)}</div>
+        }}>{text?.name ?? serviceToName(a.service)}</div>
         <p style={{
           fontFamily: "var(--font-sans)", fontSize: 13, color: "var(--fg-2)", lineHeight: 1.5,
-        }}>{a.description}</p>
+        }}>{text?.description ?? a.description}</p>
         {DOCS_ROUTES[a.service] && (
           <a
             href={DOCS_ROUTES[a.service]}
