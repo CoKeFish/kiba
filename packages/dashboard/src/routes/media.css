@@ -48,7 +48,7 @@
 .media-card {
   border-radius: 20px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -89,7 +89,7 @@
 
 /* Fuentes: el texto de prueba escrito con la fuente (vista previa con solo las letras básicas). */
 .media-card__preview--font {
-  background: #fff;
+  background: var(--color-bg-card);
   color: var(--color-fg);
   padding: 0 18px;
 }
@@ -115,7 +115,7 @@
   padding: 12px 16px;
   border-radius: 14px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   font-family: var(--font-sans);
 }
 
@@ -279,7 +279,7 @@
   display: inline-flex;
   padding: 8px;
   border-radius: 10px;
-  background: #fff;
+  background: var(--color-bg-card);
   color: var(--c-purple);
 }
 

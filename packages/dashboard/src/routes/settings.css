@@ -48,7 +48,7 @@
   overflow: visible;
   border-radius: 20px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   box-shadow:
     0 1px 2px color-mix(in srgb, var(--color-fg) 4%, transparent),
     0 8px 24px color-mix(in srgb, var(--color-fg) 4%, transparent);
@@ -103,7 +103,7 @@
   height: 34px;
   border-radius: 10px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   color: var(--color-fg-muted);
   display: inline-flex;
   align-items: center;
@@ -217,7 +217,7 @@
   height: 30px;
   border-radius: 8px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   color: var(--color-fg-muted);
   display: inline-flex;
   align-items: center;

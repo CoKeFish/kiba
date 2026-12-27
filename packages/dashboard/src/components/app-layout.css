@@ -183,7 +183,7 @@
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   padding: 24px;
-  background: #f4f7fb;
+  background: var(--color-bg-card);
 }
 
 /* Botón icono redondo (☰ y ✕) */
@@ -195,7 +195,7 @@
   height: 40px;
   border-radius: 12px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   color: var(--color-fg);
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease-out);
@@ -291,5 +291,170 @@
   .app-sidebar,
   .app-backdrop {
     transition: none !important;
+  }
+}
+
+/* ============================================================
+   REBRAND — liquid glass
+   Panel lateral flotante de vidrio, barra superior sin borde y
+   fondo reactivo (halos de color que siguen al puntero).
+   ============================================================ */
+.app-shell {
+  position: relative;
+  isolation: isolate;
+  --mx: 70%;
+  --my: 18%;
+}
+
+.app-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(520px 380px at var(--mx) var(--my), color-mix(in srgb, #236688 70%, transparent), transparent 70%),
+    radial-gradient(340px 220px at 26% 8%, color-mix(in srgb, var(--c-yellow) 16%, transparent), transparent 70%),
+    radial-gradient(460px 340px at 22% 62%, color-mix(in srgb, var(--c-green) 20%, transparent), transparent 70%),
+    radial-gradient(520px 360px at 84% 82%, color-mix(in srgb, var(--c-purple) 34%, transparent), transparent 70%),
+    radial-gradient(380px 380px at 0% 92%, color-mix(in srgb, #236688 55%, transparent), transparent 70%),
+    var(--color-bg);
+  transition: background-position var(--dur-base) var(--ease-out);
+}
+
+.app-sidebar {
+  margin: 16px 0 16px 16px;
+  width: 248px;
+  border: 1.5px solid var(--color-border);
+  border-radius: 24px;
+  background: var(--color-bg-card);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(140%);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #ffffff 14%, transparent);
+  overflow: hidden;
+}
+
+.app-sidebar__brand,
+.app-sidebar__foot {
+  border: none;
+}
+
+.app-nav-item {
+  font-size: 14px;
+  color: var(--color-fg);
+  border: 1px solid transparent;
+  width: 100%;
+  cursor: pointer;
+  text-align: left;
+}
+
+.app-nav-item:hover {
+  background: color-mix(in srgb, #ffffff 7%, transparent);
+}
+
+.app-nav-item.is-active {
+  font-weight: 500;
+  color: #ffffff;
+  background: color-mix(in srgb, #ffffff 12%, transparent);
+  border-color: var(--color-border);
+}
+
+.app-nav-item.is-active svg {
+  color: var(--color-primary);
+}
+
+.app-nav-item__ext {
+  margin-left: auto;
+  color: var(--color-fg-subtle);
+}
+
+.app-sidebar__link {
+  margin-bottom: 8px;
+}
+
+.app-sidebar__email {
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+
+.app-logout {
+  color: var(--color-primary);
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.app-topbar {
+  height: 72px;
+  border: none;
+  background: transparent;
+  padding: 0 32px;
+}
+
+.app-topbar__email {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--color-fg);
+  letter-spacing: 0;
+}
+
+.app-topbar__right {
+  padding: 5px 5px 5px 20px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-card);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  gap: 16px;
+}
+
+.app-topbar__balance {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-fg);
+}
+
+.app-content {
+  background: transparent;
+  padding: 8px 32px 32px;
+}
+
+.app-icon-btn {
+  background: var(--color-bg-card);
+}
+
+.app-icon-btn:hover {
+  background: color-mix(in srgb, #ffffff 16%, transparent);
+}
+
+@media (max-width: 900px) {
+  .app-sidebar {
+    margin: 0;
+    border-radius: 0 24px 24px 0;
+    background: var(--color-bg-elevated);
+  }
+
+  .app-backdrop {
+    background: color-mix(in srgb, #000000 62%, transparent);
+  }
+
+  .app-topbar {
+    height: 56px;
+    padding: 0 12px;
+  }
+
+  .app-topbar__right {
+    padding: 4px 4px 4px 14px;
+    gap: 10px;
+  }
+
+  .app-content {
+    padding: 8px 16px 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell::before {
+    transition: none;
   }
 }

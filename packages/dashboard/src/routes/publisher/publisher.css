@@ -83,7 +83,7 @@
 }
 
 .pub-btn--secondary {
-  background: #fff;
+  background: var(--color-bg-card);
   color: var(--c-purple);
   border: 1.5px solid color-mix(in srgb, var(--c-purple) 38%, transparent);
 }
@@ -93,7 +93,7 @@
 }
 
 .pub-btn--ghost {
-  background: #fff;
+  background: var(--color-bg-card);
   color: var(--color-fg-subtle);
   border: 1px solid var(--color-border);
 }
@@ -109,7 +109,7 @@
   overflow: visible;
   border-radius: 20px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   box-shadow:
     0 1px 2px color-mix(in srgb, var(--color-fg) 4%, transparent),
     0 8px 24px color-mix(in srgb, var(--color-fg) 4%, transparent);
@@ -237,7 +237,7 @@
 .pub-kpi {
   border-radius: 20px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   padding: 18px 20px;
   box-shadow:
     0 1px 2px color-mix(in srgb, var(--color-fg) 4%, transparent),
@@ -635,7 +635,7 @@
 .pub-benefit {
   border-radius: 14px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   padding: 14px;
 }
 
@@ -909,7 +909,7 @@
   height: 32px;
   border-radius: 8px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   color: var(--color-fg-muted);
   display: inline-flex;
   align-items: center;

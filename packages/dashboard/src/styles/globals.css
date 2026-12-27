@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap");
 @import "tailwindcss";
 
 /* ============================================================
@@ -36,30 +36,30 @@
   --c-green: #4fb94f;
 
   /* Semantic surface tokens */
-  --color-bg: #ffffff;
-  --color-bg-soft: #ffffff;
-  --color-bg-card: #ffffff;
-  --color-bg-elevated: #ffffff;
-  --color-fg: #0b0b12;
-  --color-fg-muted: #66626f;
-  --color-fg-subtle: #8e89a0;
-  --color-border: color-mix(in srgb, #0b0b12 11%, transparent);
-  --color-border-strong: color-mix(in srgb, #0b0b12 18%, transparent);
-  --color-primary: #4fa3c7;
-  --color-primary-fg: #ffffff;
+  --color-bg: #0b0b12;
+  --color-bg-soft: color-mix(in srgb, #ffffff 5%, transparent);
+  --color-bg-card: color-mix(in srgb, #ffffff 9%, transparent);
+  --color-bg-elevated: #14141f;
+  --color-fg: #f8fafc;
+  --color-fg-muted: color-mix(in srgb, #ffffff 72%, transparent);
+  --color-fg-subtle: color-mix(in srgb, #ffffff 55%, transparent);
+  --color-border: color-mix(in srgb, #ffffff 12%, transparent);
+  --color-border-strong: color-mix(in srgb, #ffffff 22%, transparent);
+  --color-primary: #8ec8e0;
+  --color-primary-fg: #0b0b12;
   --color-success: #22c55e;
   --color-warning: #f5a524;
   --color-danger: #f5556e;
-  --color-accent: color-mix(in srgb, #4fa3c7 10%, transparent);
+  --color-accent: color-mix(in srgb, #8ec8e0 14%, transparent);
 
   /* Fonts — match landing */
-  --font-display: "Baloo 2", ui-rounded, "Segoe UI", system-ui, sans-serif;
-  --font-sans: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Poppins", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", monospace;
 
-  --radius: 0.875rem;
+  --radius: 1rem;
   --radius-sm: 0.625rem;
-  --radius-lg: 1.25rem;
+  --radius-lg: 1.5rem;
 
   --dur-fast: 140ms;
   --dur-base: 220ms;
@@ -140,9 +140,11 @@ h1, h2, h3, h4, h5, h6 {
 
 /* Soft lifted card shadow — the new UI is shadow-based, not flat. */
 .card-soft {
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  backdrop-filter: blur(22px) saturate(140%);
   box-shadow:
-    0 1px 2px color-mix(in srgb, var(--color-fg) 4%, transparent),
-    0 12px 32px color-mix(in srgb, var(--color-fg) 5%, transparent);
+    inset 0 1px 0 color-mix(in srgb, #ffffff 14%, transparent),
+    0 18px 48px color-mix(in srgb, #000000 28%, transparent);
 }
 
 /* Brand logo — shared across sidebar and auth */

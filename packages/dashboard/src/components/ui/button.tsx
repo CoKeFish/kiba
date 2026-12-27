@@ -11,7 +11,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<Variant, string> = {
   default:
-    "bg-[var(--color-primary)] text-white hover:opacity-90 shadow-[0_0_20px_color-mix(in_srgb,var(--color-primary)_35%,transparent)]",
+    "bg-[var(--color-primary)] text-[var(--color-primary-fg)] font-bold hover:opacity-90 shadow-[0_0_20px_color-mix(in_srgb,var(--color-primary)_35%,transparent)]",
   outline:
     "border border-[var(--color-border)] bg-transparent text-[var(--color-fg)] hover:bg-[var(--color-accent)] hover:border-[var(--color-border-strong)]",
   ghost:

@@ -106,7 +106,7 @@
   padding: 10px 18px;
   border-radius: 999px;
   border: 1.5px solid color-mix(in srgb, var(--c-purple) 38%, transparent);
-  background: #fff;
+  background: var(--color-bg-card);
   color: var(--c-purple);
   font-family: var(--font-sans);
   font-size: 14px;
@@ -150,7 +150,7 @@
 .overview-kpi {
   border-radius: 20px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   padding: 20px 22px;
   box-shadow:
     0 1px 2px color-mix(in srgb, var(--color-fg) 4%, transparent),
@@ -203,7 +203,7 @@
 .overview-tx-card {
   border-radius: 20px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   overflow: hidden;
   box-shadow:
     0 1px 2px color-mix(in srgb, var(--color-fg) 4%, transparent),
@@ -396,7 +396,7 @@
   padding: 9px 16px;
   border-radius: 999px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   color: var(--color-fg);
   font-family: var(--font-sans);
   font-size: 13px;
@@ -428,4 +428,12 @@
     flex-direction: column;
     align-items: flex-start;
   }
+}
+
+/* Rebrand: cabecera del resumen de uso (título + enlace al detalle en Configuración). */
+.overview-usage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }

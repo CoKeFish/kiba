@@ -52,7 +52,7 @@
   overflow: visible;
   border-radius: 20px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   padding: 18px 20px;
   box-shadow:
     0 1px 2px color-mix(in srgb, var(--color-fg) 4%, transparent),
@@ -139,7 +139,7 @@
 .usage-chart-card {
   border-radius: 20px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   box-shadow:
     0 1px 2px color-mix(in srgb, var(--color-fg) 4%, transparent),
     0 8px 24px color-mix(in srgb, var(--color-fg) 4%, transparent);
@@ -258,7 +258,7 @@
   padding: 10px 18px;
   border-radius: 999px;
   border: 1.5px solid color-mix(in srgb, var(--c-purple) 38%, transparent);
-  background: #fff;
+  background: var(--color-bg-card);
   color: var(--c-purple);
   font-family: var(--font-sans);
   font-size: 13px;

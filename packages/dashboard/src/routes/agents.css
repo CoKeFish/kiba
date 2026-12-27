@@ -31,7 +31,7 @@
 .agents-search-card {
   border-radius: 20px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   padding: 14px 16px;
   display: flex;
   flex-wrap: wrap;
@@ -124,7 +124,7 @@
 .agents-card {
   border-radius: 20px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   padding: 18px 20px;
   display: flex;
   gap: 16px;
@@ -238,7 +238,7 @@
   padding: 9px 16px;
   border-radius: 999px;
   border: 1.5px solid color-mix(in srgb, var(--color-primary) 45%, transparent);
-  background: #fff;
+  background: var(--color-bg-card);
   color: var(--color-primary);
   font-family: var(--font-sans);
   font-size: 13px;
@@ -254,7 +254,7 @@
 .agents-empty {
   border-radius: 20px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   padding: 48px 24px;
   text-align: center;
   font-family: var(--font-sans);
@@ -323,7 +323,7 @@
   padding: 9px 16px;
   border-radius: 999px;
   border: 1px solid var(--color-border);
-  background: #fff;
+  background: var(--color-bg-card);
   color: var(--color-fg);
   font-family: var(--font-sans);
   font-size: 13px;
