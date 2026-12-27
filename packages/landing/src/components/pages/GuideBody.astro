@@ -1,5 +1,8 @@
 ---
-import { getLangFromUrl, useTranslations, localizePath } from "../../i18n/utils";
+// Guía (tema oscuro «liquid glass»): mismas piezas que el Home (styles/home.css).
+import "../../styles/home.css";
+import Footer from "../home/Footer.astro";
+import { getLangFromUrl, useTranslations } from "../../i18n/utils";
 import { INSTALLER_OS, INSTALLERS, installerUrl, installerGuideUrl } from "../../installers";
 
 const lang = getLangFromUrl(Astro.url);
@@ -10,7 +13,10 @@ const GATEWAY_URL = import.meta.env.PUBLIC_GATEWAY_URL || "https://api.kiba.tool
 const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
 ---
 
+<div class="hm-page">
 <section class="guide">
+  <img class="guide__halo guide__halo--blue" src="/home/halo-hero-azul.svg" alt="" width="940" height="720" />
+  <img class="guide__halo guide__halo--violet" src="/home/halo-hero-violeta.svg" alt="" width="560" height="500" />
   <header class="guide-head">
     <h1>{t("guide.h1")}</h1>
     <p>{t("guide.intro")}</p>
@@ -36,8 +42,8 @@ const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
   </div>
 
   <!-- 1 · Download installer -->
-  <article class="guide-card">
-    <div class="guide-card__num">1</div>
+  <article class="guide-card guide-card--blue">
+    <div class="guide-card__num">01</div>
     <div class="guide-card__body">
       <h2>{t("guide.c1.h2")} <span class="guide-beta">{t("guide.c1.badge")}</span></h2>
       <p>
@@ -61,8 +67,8 @@ const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
   </article>
 
   <!-- 2 · Claude (web) -->
-  <article class="guide-card">
-    <div class="guide-card__num">2</div>
+  <article class="guide-card guide-card--yellow">
+    <div class="guide-card__num">02</div>
     <div class="guide-card__body">
       <h2><svg class="guide-h2-logo" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg> {t("guide.c2.h2")} <span class="guide-beta">{t("guide.c2.badge")}</span></h2>
       <p>{t("guide.c2.body")}</p>
@@ -86,8 +92,8 @@ const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
   </article>
 
   <!-- 3 · ChatGPT (web) -->
-  <article class="guide-card">
-    <div class="guide-card__num">3</div>
+  <article class="guide-card guide-card--green">
+    <div class="guide-card__num">03</div>
     <div class="guide-card__body">
       <h2><svg class="guide-h2-logo" viewBox="0 0 256 260" fill="currentColor" aria-hidden="true"><path d="M239.184 106.203a64.716 64.716 0 0 0-5.576-53.103C219.452 28.459 191 15.784 163.213 21.74A65.586 65.586 0 0 0 52.096 45.22a64.716 64.716 0 0 0-43.23 31.36c-14.31 24.602-11.061 55.634 8.033 76.74a64.665 64.665 0 0 0 5.525 53.102c14.174 24.65 42.644 37.324 70.446 31.36a64.72 64.72 0 0 0 48.754 21.744c28.481.025 53.714-18.361 62.414-45.481a64.767 64.767 0 0 0 43.229-31.36c14.137-24.558 10.875-55.423-8.083-76.483Zm-97.56 136.338a48.397 48.397 0 0 1-31.105-11.255l1.535-.87 51.67-29.825a8.595 8.595 0 0 0 4.247-7.367v-72.85l21.845 12.636c.218.111.37.32.409.563v60.367c-.056 26.818-21.783 48.545-48.601 48.601Zm-104.466-44.61a48.345 48.345 0 0 1-5.781-32.589l1.534.921 51.722 29.826a8.339 8.339 0 0 0 8.441 0l63.181-36.425v25.221a.87.87 0 0 1-.358.665l-52.335 30.184c-23.257 13.398-52.97 5.431-66.404-17.803ZM23.549 85.38a48.499 48.499 0 0 1 25.58-21.333v61.39a8.288 8.288 0 0 0 4.195 7.316l62.874 36.272-21.845 12.636a.819.819 0 0 1-.767 0L41.353 151.53c-23.211-13.454-31.171-43.144-17.804-66.405v.256Zm179.466 41.695-63.08-36.63L161.73 77.86a.819.819 0 0 1 .768 0l52.233 30.184a48.6 48.6 0 0 1-7.316 87.635v-61.391a8.544 8.544 0 0 0-4.4-7.213Zm21.742-32.69-1.535-.922-51.619-30.081a8.39 8.39 0 0 0-8.492 0L99.98 99.808V74.587a.716.716 0 0 1 .307-.665l52.233-30.133a48.652 48.652 0 0 1 72.236 50.391v.205ZM88.061 139.097l-21.845-12.585a.87.87 0 0 1-.41-.614V65.685a48.652 48.652 0 0 1 79.757-37.346l-1.535.87-51.67 29.825a8.595 8.595 0 0 0-4.246 7.367l-.051 72.697Zm11.868-25.58 28.138-16.217 28.188 16.218v32.434l-28.086 16.218-28.188-16.218-.052-32.434Z"/></svg> {t("guide.c3.h2")} <span class="guide-beta">{t("guide.c3.badge")}</span></h2>
       <p>{t("guide.c3.body")}</p>
@@ -114,32 +120,50 @@ const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
     {t("guide.foot.pre")}<a href={`${DASHBOARD_URL}/signup`} data-kb-event="guía: crear cuenta">{t("guide.foot.link")}</a>{t("guide.foot.post")}
   </p>
 </section>
+<Footer />
+</div>
 
 <style>
+  /* Tema oscuro «liquid glass». Botones, vidrio y colores salen de los
+     tokens de global.css; el pie y la base de página, de styles/home.css. */
   .guide {
+    position: relative;
+    isolation: isolate;
     max-width: 820px;
     margin: 0 auto;
-    padding: 64px 24px 96px;
+    padding: clamp(64px, 7vw, 104px) 24px 96px;
   }
+  .guide__halo {
+    position: absolute;
+    left: 50%;
+    max-width: none;
+    pointer-events: none;
+    user-select: none;
+    z-index: -1;
+  }
+  .guide__halo--blue { top: -210px; margin-left: -470px; }
+  .guide__halo--violet { top: -70px; margin-left: -60px; }
+
   .guide-head {
     text-align: center;
-    margin-bottom: 38px;
+    margin-bottom: 36px;
   }
   .guide-head h1 {
     font-family: var(--font-display);
-    font-size: clamp(30px, 4vw, 44px);
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    color: var(--fg-1);
-    margin: 0 0 12px;
+    font-size: clamp(34px, 4vw, 52px);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.045em;
+    color: #fff;
+    margin: 0 0 18px;
   }
   .guide-head p {
     font-family: var(--font-sans);
-    font-size: 16px;
-    color: var(--fg-2);
+    font-size: 15px;
+    color: #fff;
     margin: 0 auto;
-    max-width: 580px;
-    line-height: 1.55;
+    max-width: 600px;
+    line-height: 1.6;
   }
 
   .guide-clients {
@@ -147,15 +171,15 @@ const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
     flex-direction: column;
     align-items: center;
     gap: 12px;
-    margin: -10px 0 34px;
+    margin: -6px 0 38px;
   }
   .guide-clients__label {
     font-family: var(--font-sans);
     font-size: 11px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--fg-3);
+    letter-spacing: 0.2em;
+    color: #fff;
   }
   .guide-clients__row {
     display: flex;
@@ -170,52 +194,59 @@ const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: var(--bg-card);
-    border: 1px solid var(--border-subtle);
+    background: var(--glass-fill);
+    border: 1px solid var(--glass-border);
     border-radius: 999px;
     padding: 8px 16px;
     font-family: var(--font-sans);
     font-size: 14px;
-    font-weight: 600;
-    color: var(--fg-1);
-    box-shadow: var(--shadow-sm);
+    font-weight: 500;
+    color: #fff;
+    backdrop-filter: blur(22px) saturate(140%);
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
   }
   .client-chip svg {
     flex-shrink: 0;
-    color: var(--fg-1);
+    color: #fff;
   }
   .guide-h2-logo {
     width: 22px;
     height: 22px;
     flex-shrink: 0;
-    color: var(--fg-1);
+    color: #fff;
   }
 
   .guide-card {
     display: flex;
-    gap: 18px;
+    gap: 20px;
     align-items: flex-start;
-    background: var(--bg-card);
-    border: 1px solid var(--border-subtle);
-    border-radius: 22px;
-    padding: 26px 28px;
-    box-shadow: var(--shadow-sm);
+    background: var(--glass-fill);
+    border: 1px solid var(--glass-border);
+    border-radius: 26px;
+    padding: 28px 30px;
+    box-shadow: var(--glass-shadow);
+    backdrop-filter: blur(22px) saturate(140%);
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
     margin-bottom: 18px;
   }
+  .guide-card--blue { --tone: var(--blue-300); }
+  .guide-card--yellow { --tone: var(--c-yellow); }
+  .guide-card--green { --tone: var(--c-green); }
+  /* Número del paso: el mismo distintivo de color que en el Home */
   .guide-card__num {
     flex-shrink: 0;
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    background: var(--accent);
-    color: #fff;
+    height: 42px;
+    padding: 0 10px;
+    border-radius: 8px;
+    background: var(--tone);
+    color: var(--bg-ink);
     font-family: var(--font-display);
-    font-size: 18px;
-    font-weight: 800;
-    box-shadow: var(--glow-sm);
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.02em;
   }
   .guide-card__body {
     flex: 1;
@@ -223,11 +254,12 @@ const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
   }
   .guide-card__body h2 {
     font-family: var(--font-display);
-    font-size: 20px;
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    color: var(--fg-1);
-    margin: 4px 0 6px;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.03em;
+    color: #fff;
+    margin: 6px 0 10px;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -236,35 +268,54 @@ const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
   .guide-card__body p {
     font-family: var(--font-sans);
     font-size: 14.5px;
-    color: var(--fg-2);
+    color: var(--paper-400);
     margin: 0 0 14px;
-    line-height: 1.55;
+    line-height: 1.6;
   }
+  .guide-card__body p strong { color: #fff; font-weight: 600; }
 
   .guide-btn {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 9px;
-    background: var(--accent);
-    color: #fff;
+    min-height: 48px;
+    background: var(--c-teal);
+    color: var(--bg-ink);
+    border: 1.5px solid transparent;
     font-family: var(--font-sans);
     font-size: 15px;
     font-weight: 700;
-    padding: 13px 24px;
+    padding: 0 24px;
     border-radius: 999px;
     text-decoration: none;
-    box-shadow: var(--glow-sm);
-    transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+    transition: transform var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out);
   }
   .guide-btn:hover {
-    transform: translateY(-1px);
-    box-shadow: var(--glow-md);
+    transform: translateY(-2px);
+    background: #2ee0d2;
+    color: var(--bg-ink);
+    box-shadow: 0 10px 30px rgba(0, 209, 194, .28);
+  }
+  .guide-btn:focus-visible,
+  .guide-copy:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 3px;
   }
   .guide-note {
     font-size: 12.5px !important;
     color: var(--fg-3) !important;
-    margin: 12px 0 0 !important;
+    margin: 14px 0 0 !important;
   }
+  .guide-note a,
+  .guide-foot a {
+    color: var(--blue-300);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .guide-note a:hover,
+  .guide-foot a:hover { color: #fff; }
 
   .guide-btns {
     display: flex;
@@ -273,26 +324,40 @@ const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
     align-items: center;
     margin-top: 18px;
   }
+  /* «Próximamente»: vidrio apagado, sin elevación */
   .guide-btn--soon {
-    background: var(--bg-inset);
+    background: rgba(255, 255, 255, .06);
+    border-color: var(--glass-border);
     color: var(--fg-3);
-    box-shadow: none;
     cursor: not-allowed;
   }
   .guide-btn--soon:hover {
     transform: none;
+    background: rgba(255, 255, 255, .06);
+    color: var(--fg-3);
     box-shadow: none;
   }
-  .guide-soon {
-    font-family: var(--font-sans);
-    font-size: 10px;
-    font-weight: 800;
+  .guide-soon,
+  .guide-beta {
+    font-family: var(--font-display);
+    font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
-    background: var(--accent-soft);
-    color: var(--accent);
-    padding: 2px 8px;
-    border-radius: 999px;
+    letter-spacing: 0.12em;
+    border-radius: 6px;
+    white-space: nowrap;
+  }
+  .guide-soon {
+    font-size: 10px;
+    background: var(--glass-fill);
+    color: #fff;
+    padding: 3px 8px;
+  }
+  .guide-beta {
+    font-size: 10.5px;
+    line-height: 1.5;
+    background: var(--glass-fill);
+    color: #fff;
+    padding: 4px 10px;
   }
 
   .guide-url {
@@ -300,16 +365,16 @@ const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
     gap: 8px;
     align-items: center;
     flex-wrap: wrap;
-    margin-bottom: 16px;
+    margin-bottom: 18px;
   }
   .guide-url code {
     flex: 1;
     min-width: 220px;
     font-family: var(--font-mono);
     font-size: 13px;
-    color: var(--fg-1);
-    background: var(--bg-inset);
-    border: 1px solid var(--border-subtle);
+    color: #fff;
+    background: var(--bg-ink);
+    border: 1px solid rgba(255, 255, 255, .16);
     border-radius: 12px;
     padding: 12px 14px;
     word-break: break-all;
@@ -317,19 +382,19 @@ const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
   .guide-copy {
     flex-shrink: 0;
     cursor: pointer;
-    background: var(--accent);
-    color: #fff;
+    background: var(--blue-300);
+    color: var(--bg-ink);
     border: none;
     font-family: var(--font-sans);
     font-size: 14px;
     font-weight: 700;
-    padding: 0 18px;
+    padding: 0 20px;
     height: 44px;
     border-radius: 999px;
     transition: background var(--dur-fast) var(--ease-out);
   }
   .guide-copy:hover {
-    background: var(--accent-hover);
+    background: var(--blue-200);
   }
 
   .guide-card ol {
@@ -347,8 +412,8 @@ const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
     align-items: flex-start;
     font-family: var(--font-sans);
     font-size: 14px;
-    color: var(--fg-2);
-    line-height: 1.45;
+    color: var(--paper-400);
+    line-height: 1.5;
     counter-increment: step;
   }
   .guide-card ol li::before {
@@ -356,9 +421,10 @@ const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
     flex-shrink: 0;
     width: 22px;
     height: 22px;
-    border-radius: 50%;
-    background: var(--accent-soft);
-    color: var(--accent);
+    border-radius: 6px;
+    background: var(--glass-fill);
+    color: #fff;
+    font-family: var(--font-display);
     font-size: 12px;
     font-weight: 700;
     display: inline-flex;
@@ -366,32 +432,12 @@ const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
     justify-content: center;
   }
 
-  .guide-beta {
-    font-family: var(--font-sans);
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    background: var(--accent-soft);
-    color: var(--accent);
-    padding: 3px 10px;
-    border-radius: 999px;
-  }
-
   .guide-foot {
     text-align: center;
-    margin-top: 28px;
+    margin-top: 30px;
     font-family: var(--font-sans);
     font-size: 14px;
-    color: var(--fg-2);
-  }
-  .guide-foot a {
-    color: var(--accent);
-    text-decoration: none;
-    font-weight: 600;
-  }
-  .guide-foot a:hover {
-    text-decoration: underline;
+    color: #fff;
   }
 
   @media (max-width: 560px) {
@@ -400,22 +446,21 @@ const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
     }
     .guide-card {
       flex-direction: column;
-      padding: 20px 18px;
-      gap: 10px;
+      padding: 22px 18px;
+      gap: 12px;
+      border-radius: 22px;
     }
     .guide-card__num {
-      width: 32px;
-      height: 32px;
-      font-size: 16px;
+      height: 36px;
+      font-size: 28px;
     }
     .guide-card__body h2 {
-      font-size: 18px;
+      font-size: 19px;
     }
     /* Botones a todo el ancho: nada de textos partidos en dos líneas */
     .guide-btn {
       width: 100%;
-      justify-content: center;
-      padding: 13px 18px;
+      padding: 0 18px;
     }
     .guide-btns {
       flex-direction: column;
@@ -424,7 +469,7 @@ const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
     .guide-btn--soon {
       font-size: 14px;
       gap: 8px;
-      padding: 12px 12px;
+      padding: 0 12px;
       white-space: nowrap;
     }
     .guide-btn--soon svg {
@@ -440,6 +485,9 @@ const MCP_URL = `${GATEWAY_URL.replace(/\/+$/, "")}/mcp`;
     .guide-copy {
       width: 100%;
     }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .guide-btn:hover { transform: none; }
   }
 </style>
 

@@ -1,0 +1,24 @@
+---
+import { getLangFromUrl, useTranslations, localizePath } from "../../i18n/utils";
+import PixelChevron from "./PixelChevron.astro";
+
+const lang = getLangFromUrl(Astro.url);
+const t = useTranslations(lang);
+---
+
+<section class="hm-close">
+  <div class="hm-wrap">
+    <h2 class="hm-close__title">
+      <span>{t("home.close.l1")}</span>
+      <mark class="hm-mark hm-mark--yellow">{t("home.close.mark")}</mark>
+    </h2>
+
+    <div class="hm-close__action">
+      <PixelChevron class="hm-close__chev hm-close__chev--green" />
+      <PixelChevron class="hm-close__chev hm-close__chev--yellow" />
+      <a href={localizePath("/guide", lang)} class="hm-btn hm-btn--blue" data-kb-event="cierre: conectar mi asistente">{t("home.cta.connect")}</a>
+      <PixelChevron class="hm-close__chev hm-close__chev--yellow" flip />
+      <PixelChevron class="hm-close__chev hm-close__chev--green" flip />
+    </div>
+  </div>
+</section>

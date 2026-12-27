@@ -1,4 +1,7 @@
 ---
+// Ficha de Firecrawl (tema oscuro «liquid glass»): botones y pie del Home (styles/home.css).
+import "../../styles/home.css";
+import Footer from "../home/Footer.astro";
 import { getLangFromUrl, useTranslations, localizePath } from "../../i18n/utils";
 
 const lang = getLangFromUrl(Astro.url);
@@ -88,12 +91,13 @@ const warnings = [
 
 const sectionPad = "padding: 88px 24px;";
 const wrap = "max-width: 920px; margin: 0 auto;";
-const h2 = "font-family: var(--font-display); font-size: clamp(26px, 3vw, 34px); font-weight: 600; color: var(--fg-1); letter-spacing: -0.02em; margin-bottom: 16px;";
+const h2 = "font-family: var(--font-display); font-size: clamp(26px, 3vw, 40px); font-weight: 700; color: var(--fg-1); letter-spacing: -0.04em; line-height: 1.05; margin-bottom: 16px;";
 const lead = "font-family: var(--font-sans); font-size: 16px; color: var(--fg-2); line-height: 1.65;";
-const card = "background: var(--bg-card); border: 1px solid var(--border-default); border-radius: var(--radius-lg); padding: 22px; box-shadow: var(--shadow-sm);";
-const pre = "background: var(--bg-inset); border: 1px solid var(--border-default); border-radius: var(--radius-md); padding: 18px; overflow-x: auto; font-family: var(--font-mono); font-size: 13px; line-height: 1.6; color: var(--fg-1);";
+const card = "background: var(--glass-fill); border: 1px solid var(--glass-border); border-radius: var(--radius-lg); padding: 22px; box-shadow: var(--glass-shadow);";
+const pre = "background: var(--bg-ink); border: 1px solid rgba(255, 255, 255, .16); border-radius: var(--radius-md); padding: 18px; overflow-x: auto; font-family: var(--font-mono); font-size: 13px; line-height: 1.6; color: var(--fg-1);";
 ---
 
+<div class="hm-page">
 <!-- Hero -->
 <section style={`${sectionPad} background: radial-gradient(ellipse at top, color-mix(in srgb, var(--accent) 12%, transparent), transparent 55%), var(--bg-canvas); border-bottom: 1px solid var(--border-subtle);`}>
   <div style={wrap}>
@@ -109,7 +113,7 @@ const pre = "background: var(--bg-inset); border: 1px solid var(--border-default
         font-size: 28px;
       ">🔥</div>
       <div>
-        <h1 style="font-family: var(--font-display); font-size: clamp(34px, 5vw, 52px); font-weight: 600; color: var(--fg-1); letter-spacing: -0.03em; line-height: 1;">Firecrawl</h1>
+        <h1 style="font-family: var(--font-display); font-size: clamp(36px, 5vw, 58px); font-weight: 700; color: var(--fg-1); letter-spacing: -0.045em; line-height: 1;">Firecrawl</h1>
         <code style="font-family: var(--font-mono); font-size: 13px; color: var(--fg-3);">{t("firecrawl.settles")}</code>
       </div>
     </div>
@@ -117,8 +121,8 @@ const pre = "background: var(--bg-inset); border: 1px solid var(--border-default
     <p style="font-family: var(--font-sans); font-size: clamp(18px, 2.4vw, 22px); color: var(--fg-1); line-height: 1.5; margin-top: 28px; max-width: 720px;" set:html={t("firecrawl.hero.lead")}></p>
 
     <div style="display: flex; gap: 12px; margin-top: 28px; flex-wrap: wrap;">
-      <a href={`${DASHBOARD_URL}/signup`} data-kb-event="firecrawl: probar gratis (arriba)" style="font-family: var(--font-sans); font-size: 15px; font-weight: 600; background: var(--accent); color: #fff; padding: 13px 26px; border-radius: 999px; text-decoration: none; box-shadow: 0 0 26px color-mix(in srgb, var(--accent) 45%, transparent);">{t("firecrawl.hero.try")}</a>
-      <a href="#how-to-use" data-kb-event="firecrawl: cómo usarlo" style="font-family: var(--font-sans); font-size: 15px; font-weight: 600; background: transparent; color: var(--fg-1); border: 1px solid var(--border-strong); padding: 13px 22px; border-radius: 999px; text-decoration: none;">{t("firecrawl.hero.howto")}</a>
+      <a href={`${DASHBOARD_URL}/signup`} data-kb-event="firecrawl: probar gratis (arriba)" class="hm-btn hm-btn--teal">{t("firecrawl.hero.try")}</a>
+      <a href="#how-to-use" data-kb-event="firecrawl: cómo usarlo" class="hm-btn hm-btn--glass">{t("firecrawl.hero.howto")}</a>
     </div>
 
     <!-- price chips -->
@@ -159,14 +163,13 @@ const pre = "background: var(--bg-inset); border: 1px solid var(--border-default
         <div style={`${card} display: flex; gap: 18px; align-items: flex-start;`}>
           <div style="
             width: 34px; height: 34px; flex-shrink: 0;
-            border-radius: 999px;
-            background: color-mix(in srgb, var(--accent) 16%, transparent);
-            border: 1px solid var(--border-accent);
+            border-radius: 8px;
+            background: var(--accent);
             display: flex; align-items: center; justify-content: center;
-            font-family: var(--font-mono); font-weight: 600; color: var(--accent);
+            font-family: var(--font-display); font-size: 18px; font-weight: 700; color: var(--accent-on);
           ">{s.n}</div>
           <div>
-            <div style="font-family: var(--font-display); font-size: 17px; font-weight: 600; color: var(--fg-1); margin-bottom: 4px;">{s.t}</div>
+            <div style="font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: -0.02em; color: var(--fg-1); margin-bottom: 4px;">{s.t}</div>
             <p style="font-family: var(--font-sans); font-size: 14px; color: var(--fg-2); line-height: 1.55;">{s.d}</p>
           </div>
         </div>
@@ -263,8 +266,10 @@ const pre = "background: var(--bg-inset); border: 1px solid var(--border-default
     <h2 style={`${h2} text-align: center;`}>{t("firecrawl.final.h2")}</h2>
     <p style={`${lead} margin-bottom: 28px;`}>{t("firecrawl.final.p")}</p>
     <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
-      <a href={`${DASHBOARD_URL}/signup`} data-kb-event="firecrawl: empezar gratis (final)" style="font-family: var(--font-sans); font-size: 15px; font-weight: 600; background: var(--accent); color: #fff; padding: 14px 28px; border-radius: 999px; text-decoration: none; box-shadow: 0 0 30px color-mix(in srgb, var(--accent) 45%, transparent);">{t("firecrawl.final.cta1")}</a>
-      <a href={`${home}#agents`} data-kb-event="firecrawl: ver otros servicios" style="font-family: var(--font-sans); font-size: 15px; font-weight: 600; background: transparent; color: var(--fg-1); border: 1px solid var(--border-strong); padding: 14px 24px; border-radius: 999px; text-decoration: none;">{t("firecrawl.final.cta2")}</a>
+      <a href={`${DASHBOARD_URL}/signup`} data-kb-event="firecrawl: empezar gratis (final)" class="hm-btn hm-btn--teal">{t("firecrawl.final.cta1")}</a>
+      <a href={`${home}#agents`} data-kb-event="firecrawl: ver otros servicios" class="hm-btn hm-btn--glass">{t("firecrawl.final.cta2")}</a>
     </div>
   </div>
 </section>
+<Footer />
+</div>

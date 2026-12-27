@@ -1,0 +1,71 @@
+---
+// Pie del Home oscuro.
+import { getLangFromUrl, useTranslations, localizePath } from "../../i18n/utils";
+import { publishDocsUrl } from "./format";
+
+const lang = getLangFromUrl(Astro.url);
+const t = useTranslations(lang);
+const home = localizePath("/", lang);
+
+const cols = [
+  {
+    heading: t("home.footer.col.product"),
+    links: [
+      { label: t("nav.agents"), href: `${home}#agents`, kbEvent: "pie producto: servicios" },
+      { label: t("nav.how"), href: `${home}#how-it-works`, kbEvent: "pie producto: cómo funciona" },
+      { label: t("nav.pricing"), href: `${home}#pricing`, kbEvent: "pie producto: precios" },
+    ],
+  },
+  {
+    heading: t("home.footer.col.dev"),
+    links: [
+      { label: t("home.footer.inside"), href: `${home}#inside`, kbEvent: "pie desarrolladores: por dentro" },
+      { label: t("home.footer.publish"), href: publishDocsUrl(lang), kbEvent: "pie desarrolladores: publicar" },
+    ],
+  },
+];
+
+// Los tres enlaces apuntan al repositorio, igual que en el pie anterior.
+const socials = [
+  { label: "X", icon: "/home/red-x.svg", w: 16.18, h: 14.63, kbEvent: "pie redes: x" },
+  { label: "Discord", icon: "/home/red-discord.svg", w: 18, h: 13.72, kbEvent: "pie redes: discord" },
+  { label: "GitHub", icon: "/home/red-github.svg", w: 18, h: 17.55, kbEvent: "pie redes: github" },
+];
+---
+
+<footer class="hm-footer">
+  <div class="hm-wrap">
+    <div class="hm-footer__top">
+      <div class="hm-footer__brand">
+        <a href={home} aria-label="Kiba">
+          <img src="/logo-mark-white.png" alt="Kiba" width="107" height="57" />
+        </a>
+        <p>{t("home.footer.tagline")}</p>
+        <ul class="hm-footer__socials">
+          {socials.map((s) => (
+            <li>
+              <a href="https://github.com/CoKeFish/kiba" target="_blank" rel="noopener" aria-label={s.label} data-kb-event={s.kbEvent}>
+                <img src={s.icon} alt="" width={s.w} height={s.h} />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      {cols.map((col) => (
+        <nav class="hm-footer__col" aria-label={col.heading}>
+          <h2>{col.heading}</h2>
+          {col.links.map((link) => (
+            <a href={link.href} data-kb-event={link.kbEvent}>{link.label}</a>
+          ))}
+        </nav>
+      ))}
+    </div>
+
+    <p class="hm-footer__note">
+      {t("home.footer.analytics")}
+      <a href="?metrics=off" data-kb-event="pie: desactivar analítica">{t("home.footer.optout")}</a>
+    </p>
+    <p class="hm-footer__note">{t("home.footer.status")}</p>
+  </div>
+</footer>

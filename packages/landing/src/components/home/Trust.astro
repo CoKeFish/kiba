@@ -1,0 +1,39 @@
+---
+import { getLangFromUrl, useTranslations } from "../../i18n/utils";
+import PixelChevron from "./PixelChevron.astro";
+
+const lang = getLangFromUrl(Astro.url);
+const t = useTranslations(lang);
+---
+
+<section class="hm-trust">
+  <div class="hm-wrap">
+    <span class="hm-tag hm-tag--pink">{t("home.trust.label")}</span>
+    <h2 class="hm-h2 hm-h2--stack">
+      <span>{t("home.trust.l1")}</span>
+      <mark class="hm-mark hm-mark--green">{t("home.trust.mark")}</mark>
+    </h2>
+
+    <ul class="hm-trust__cols">
+      <li class="hm-trust__col hm-trust__col--pink">
+        <PixelChevron size="sm" />
+        <h3 class="hm-trust__title">{t("home.trust.c1.title")}</h3>
+        <p class="hm-trust__body">{t("home.trust.c1.body")}</p>
+      </li>
+      <li class="hm-trust__col hm-trust__col--blue">
+        <PixelChevron size="sm" />
+        <h3 class="hm-trust__title">{t("home.trust.c2.title")}</h3>
+        <p class="hm-trust__body">{t("home.trust.c2.body")}</p>
+        <p class="hm-trust__tags">
+          <span class="hm-tag hm-tag--glass">{t("home.trust.tag.new")}</span>
+          <span class="hm-tag hm-tag--blue">{t("home.trust.tag.verified")}</span>
+        </p>
+      </li>
+      <li class="hm-trust__col hm-trust__col--yellow">
+        <PixelChevron size="sm" />
+        <h3 class="hm-trust__title">{t("home.trust.c3.title")}</h3>
+        <p class="hm-trust__body">{t("home.trust.c3.body")}</p>
+      </li>
+    </ul>
+  </div>
+</section>

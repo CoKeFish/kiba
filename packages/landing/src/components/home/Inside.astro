@@ -1,0 +1,33 @@
+---
+// «Por dentro»: la capa técnica en un acordeón. Usa <details name="…"> para que
+// solo haya una fila abierta y funcione con teclado y sin JavaScript.
+import { getLangFromUrl, useTranslations } from "../../i18n/utils";
+
+const lang = getLangFromUrl(Astro.url);
+const t = useTranslations(lang);
+
+const rows = [1, 2, 3, 4, 5].map((n) => ({
+  title: t(`home.inside.r${n}.title` as Parameters<typeof t>[0]),
+  body: t(`home.inside.r${n}.body` as Parameters<typeof t>[0]),
+}));
+---
+
+<section class="hm-inside" id="inside">
+  <div class="hm-wrap">
+    <p class="hm-eyebrow hm-center">{t("home.inside.eyebrow")}</p>
+    <h2 class="hm-h2 hm-center">{t("home.inside.title")}</h2>
+    <p class="hm-lead hm-center">{t("home.inside.sub")}</p>
+
+    <div class="hm-acc">
+      {rows.map((row, i) => (
+        <details class="hm-acc__row" name="hm-inside" open={i === 0} data-kb-event="por dentro: abrir fila">
+          <summary class="hm-acc__head">
+            <span class="hm-acc__title">{row.title}</span>
+            <span class="hm-acc__sign" aria-hidden="true"></span>
+          </summary>
+          <p class="hm-acc__body">{row.body}</p>
+        </details>
+      ))}
+    </div>
+  </div>
+</section>

@@ -1,0 +1,36 @@
+---
+import { getLangFromUrl, useTranslations, localizePath } from "../../i18n/utils";
+
+const lang = getLangFromUrl(Astro.url);
+const t = useTranslations(lang);
+---
+
+<section class="hm-hero">
+  <div class="hm-wrap">
+    <div class="hm-hero__inner">
+      <!-- Halos y formas de marca: decorativos, anclados al titular -->
+      <img class="hm-hero__halo hm-hero__halo--blue" src="/home/halo-hero-azul.svg" alt="" width="940" height="720" />
+      <img class="hm-hero__halo hm-hero__halo--violet" src="/home/halo-hero-violeta.svg" alt="" width="560" height="500" />
+      <img class="hm-hero__deco hm-hero__deco--star" src="/home/decoracion-3.png" alt="" width="210" height="136" />
+      <img class="hm-hero__deco hm-hero__deco--gear" src="/home/decoracion-2.png" alt="" width="139" height="139" />
+
+      <h1 class="hm-hero__title">
+        <span>{t("home.hero.l1")}</span>
+        <span>{t("home.hero.l2")}</span>
+        <mark class="hm-mark hm-mark--yellow">{t("home.hero.mark")}</mark>
+      </h1>
+
+      <p class="hm-hero__sub">{t("home.hero.sub")}</p>
+
+      <div class="hm-hero__ctas">
+        <a href={localizePath("/guide", lang)} class="hm-btn hm-btn--teal" data-kb-event="hero: conectar mi asistente">{t("home.cta.connect")}</a>
+        <a href="#agents" class="hm-btn hm-btn--glass" data-kb-event="hero: ver servicios">{t("home.cta.services")}</a>
+      </div>
+
+      <p class="hm-hero__beta">
+        <img src="/home/punto.svg" alt="" width="8" height="8" />
+        {t("home.hero.beta")}
+      </p>
+    </div>
+  </div>
+</section>

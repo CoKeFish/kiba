@@ -2,7 +2,7 @@
 import { installerUrl } from "../installers";
 import "../styles/global.css";
 import "../styles/animations.css";
-import { languages } from "../i18n/ui";
+import { languages, languageNames } from "../i18n/ui";
 import {
   getLangFromUrl,
   useTranslations,
@@ -15,6 +15,8 @@ interface Props {
   title?: string;
   description?: string;
   lang?: Lang;
+  /** "dark" pinta la página con el tema oscuro del Home y la cabecera de vidrio. */
+  theme?: "light" | "dark";
 }
 
 const lang: Lang = Astro.props.lang ?? getLangFromUrl(Astro.url);
@@ -35,6 +37,13 @@ const home = localizePath("/", lang);
 const canonicalPath = stripLangFromPath(Astro.url.pathname);
 const origin = Astro.site ? Astro.site.origin : "";
 const localeList = Object.keys(languages) as Lang[];
+
+const theme = Astro.props.theme ?? "light";
+const isDark = theme === "dark";
+// En la cabecera oscura el idioma es un solo botón que pasa al siguiente (como en el panel).
+const nextLang = localeList[(localeList.indexOf(lang) + 1) % localeList.length];
+const FONTS_LIGHT = "family=Baloo+2:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600";
+const FONTS_DARK = "family=Poppins:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600";
 
 // kbEvent es el nombre con el que el clic llega a las métricas (ver data-kb-event más abajo).
 const navLinks = [
@@ -59,11 +68,11 @@ const umamiWebsiteId = import.meta.env.PUBLIC_UMAMI_WEBSITE_ID;
 ---
 
 <!doctype html>
-<html lang={lang}>
+<html lang={lang} data-theme={theme}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#ffffff" />
+    <meta name="theme-color" content={isDark ? "#111111" : "#ffffff"} />
     <meta name="description" content={description} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -77,7 +86,7 @@ const umamiWebsiteId = import.meta.env.PUBLIC_UMAMI_WEBSITE_ID;
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      href={`https://fonts.googleapis.com/css2?${isDark ? FONTS_DARK : FONTS_LIGHT}&display=swap`}
       rel="stylesheet"
     />
     <title>{title}</title>
@@ -133,10 +142,10 @@ const umamiWebsiteId = import.meta.env.PUBLIC_UMAMI_WEBSITE_ID;
   </head>
   <body>
     <!-- Fixed header -->
-    <header id="site-header">
+    <header id="site-header" class:list={[isDark && "is-glass"]}>
       <!-- Brand -->
       <a href={home} class="kiba-brand" aria-label="Kiba home">
-        <img src="/logo.png" alt="Kiba" class="kiba-logo" />
+        <img src={isDark ? "/logo-mark-white.png" : "/logo.png"} alt="Kiba" class="kiba-logo" />
       </a>
 
       <!-- Nav links (escritorio) -->
@@ -148,24 +157,59 @@ const umamiWebsiteId = import.meta.env.PUBLIC_UMAMI_WEBSITE_ID;
 
       <!-- CTAs -->
       <div class="site-ctas">
-        <!-- Language picker -->
-        <div class="lang-picker site-cta--secondary" role="group" aria-label="Language">
-          {localeList.map((l) => (
+        {isDark ? (
+          <Fragment>
             <a
-              href={localizePath(canonicalPath, l)}
+              href={localizePath(canonicalPath, nextLang)}
+              class="glass-lang glass-btn site-cta--secondary"
               data-kb-event="cabecera: cambiar idioma"
-              data-kb-idioma={l}
-              class={`lang-opt ${l === lang ? "is-active" : ""}`}
-              aria-current={l === lang ? "true" : undefined}
-            >{languages[l]}</a>
-          ))}
-        </div>
-        <a href={`${DASHBOARD_URL}/login`} data-kb-event="cabecera: iniciar sesión" class="btn-ghost site-cta--secondary">{t("cta.signin")}</a>
-        <a href={INSTALLER_URL} data-installer-auto title={t("cta.download_title")} data-kb-event="cabecera: descargar instalador" class="btn-ghost site-cta--secondary">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
-          {t("cta.download")}
-        </a>
-        <a href={`${DASHBOARD_URL}/signup`} data-kb-event="cabecera: empezar a explorar" class="btn-primary">{t("cta.start")}</a>
+              data-kb-idioma={nextLang}
+              aria-label={`${t("home.nav.lang")} ${languageNames[nextLang]}`}
+            >
+              {languages[lang]}
+              <span class="glass-tip" aria-hidden="true">{languageNames[nextLang]}</span>
+            </a>
+            <a
+              href={INSTALLER_URL}
+              data-installer-auto
+              class="glass-icon glass-btn site-cta--secondary"
+              data-kb-event="cabecera: descargar instalador"
+              aria-label={t("cta.download_title")}
+            >
+              <img src="/home/icono-descarga.svg" alt="" width="27.6" height="27.6" />
+              <span class="glass-tip" aria-hidden="true">{t("cta.download")}</span>
+            </a>
+            <a
+              href={`${DASHBOARD_URL}/signup`}
+              class="glass-icon glass-icon--start"
+              data-kb-event="cabecera: empezar a explorar"
+              aria-label={t("home.nav.start")}
+            >
+              <img src="/home/superficie-icono.svg" alt="" width="44" height="44" />
+              <span class="glass-tip" aria-hidden="true">{t("home.nav.start")}</span>
+            </a>
+          </Fragment>
+        ) : (
+          <Fragment>
+            <div class="lang-picker site-cta--secondary" role="group" aria-label="Language">
+              {localeList.map((l) => (
+                <a
+                  href={localizePath(canonicalPath, l)}
+                  data-kb-event="cabecera: cambiar idioma"
+                  data-kb-idioma={l}
+                  class={`lang-opt ${l === lang ? "is-active" : ""}`}
+                  aria-current={l === lang ? "true" : undefined}
+                >{languages[l]}</a>
+              ))}
+            </div>
+            <a href={`${DASHBOARD_URL}/login`} data-kb-event="cabecera: iniciar sesión" class="btn-ghost site-cta--secondary">{t("cta.signin")}</a>
+            <a href={INSTALLER_URL} data-installer-auto title={t("cta.download_title")} data-kb-event="cabecera: descargar instalador" class="btn-ghost site-cta--secondary">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+              {t("cta.download")}
+            </a>
+            <a href={`${DASHBOARD_URL}/signup`} data-kb-event="cabecera: empezar a explorar" class="btn-primary">{t("cta.start")}</a>
+          </Fragment>
+        )}
 
         <!-- Menú (solo móvil) -->
         <button
@@ -447,7 +491,128 @@ const umamiWebsiteId = import.meta.env.PUBLIC_UMAMI_WEBSITE_ID;
       @media (prefers-reduced-motion: reduce) {
         #site-header, .site-menu { animation: none !important; }
       }
+
+      /* ── Cabecera de vidrio (tema oscuro) ── */
+      #site-header.is-glass {
+        --glass-pad: max(var(--gutter), calc((100vw - 1140px) / 2));
+        /* Sin la animación de entrada: mientras dura, el desenfoque del vidrio no ve la página */
+        animation: none;
+        background: transparent;
+        border-bottom: 0;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
+        padding: 0 var(--glass-pad);
+      }
+      /* El vidrio aparece al bajar, para que los enlaces se lean sobre el contenido */
+      #site-header.is-glass::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: rgba(17, 17, 17, .74);
+        backdrop-filter: blur(22px) saturate(140%);
+        -webkit-backdrop-filter: blur(22px) saturate(140%);
+        border-bottom: 1px solid rgba(255, 255, 255, .12);
+        opacity: 0;
+        transition: opacity var(--dur-base) var(--ease-out);
+      }
+      #site-header.is-glass.is-scrolled::before { opacity: 1; }
+      .is-glass .kiba-logo { height: 40px; }
+      .is-glass .site-nav { margin: 0 auto 0 26px; }
+      .is-glass .nav-link {
+        font-size: 16px;
+        font-weight: 500;
+        color: var(--paper-300);
+      }
+      .is-glass .nav-link:hover { color: var(--accent); }
+
+      .glass-btn {
+        background: rgba(255, 255, 255, .12);
+        border: 1px solid rgba(255, 255, 255, .12);
+        transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+      }
+      .glass-btn:hover { background: rgba(255, 255, 255, .2); border-color: rgba(255, 255, 255, .28); }
+      .glass-lang, .glass-icon {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 44px;
+        border-radius: 22px;
+        text-decoration: none;
+        flex-shrink: 0;
+      }
+      .glass-lang {
+        width: 76px;
+        font-family: var(--font-sans);
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--paper-200);
+      }
+      .glass-lang:hover { color: #fff; }
+      .glass-icon { width: 44px; }
+      .glass-icon img { display: block; max-width: none; }
+      .glass-icon--start { transition: transform var(--dur-fast) var(--ease-out); }
+      .glass-icon--start:hover { transform: translateY(-1px); }
+      .glass-lang:focus-visible, .glass-icon:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+      /* Etiqueta flotante: dice qué hace cada botón de icono */
+      .glass-tip {
+        position: absolute;
+        top: calc(100% + 13px);
+        right: 0;
+        padding: 7px 18px;
+        border-radius: 12px;
+        background: rgba(30, 24, 48, .86);
+        border: 1px solid rgba(255, 255, 255, .12);
+        box-shadow: 0 6px 19px rgba(0, 0, 0, .26);
+        font-family: var(--font-sans);
+        font-size: 12px;
+        font-weight: 400;
+        line-height: 1.5;
+        color: var(--paper-200);
+        white-space: nowrap;
+        opacity: 0;
+        transform: translateY(-4px);
+        pointer-events: none;
+        transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+      }
+      .glass-lang:hover .glass-tip, .glass-lang:focus-visible .glass-tip,
+      .glass-icon:hover .glass-tip, .glass-icon:focus-visible .glass-tip {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      html[data-theme="dark"] .site-menu-btn {
+        background: rgba(255, 255, 255, .12);
+        border-color: rgba(255, 255, 255, .12);
+        color: #fff;
+      }
+      html[data-theme="dark"] .lang-opt.is-active { color: var(--accent-on); }
+      html[data-theme="dark"] body.site-menu-open::after { background: rgba(0, 0, 0, .6); }
+      @media (min-width: 1200px) {
+        /* En escritorio la cabecera flota: una píldora de vidrio separada del borde */
+        #site-header.is-glass { top: 14px; }
+        #site-header.is-glass::before {
+          inset: 0 calc(var(--glass-pad) - 24px);
+          border: 1px solid rgba(255, 255, 255, .12);
+          border-radius: 999px;
+          box-shadow: 0 8px 25px rgba(0, 0, 0, .22);
+        }
+      }
     </style>
+
+    <script is:inline>
+      // Cabecera de vidrio: el fondo aparece en cuanto la página baja.
+      (function () {
+        const header = document.getElementById("site-header");
+        if (!header || !header.classList.contains("is-glass")) return;
+        const sync = () => header.classList.toggle("is-scrolled", window.scrollY > 12);
+        sync();
+        window.addEventListener("scroll", sync, { passive: true });
+      })();
+    </script>
 
     <script is:inline>
       (function () {

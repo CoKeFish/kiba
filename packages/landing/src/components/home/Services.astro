@@ -1,0 +1,128 @@
+---
+// Catálogo agrupado por resultado. El número de servicios, el precio mínimo y los
+// nombres de cada grupo se actualizan solos al cargar la página con el catálogo
+// en vivo (GET {BACKEND}/agents). Lo que se pinta aquí es el respaldo si esa
+// consulta falla. Un servicio nuevo que no esté en GROUP_OF cae en «Extra».
+import { Globe, Languages, Sparkles, FileCheck2, CodeXml, Shapes } from "lucide-react";
+import { getLangFromUrl, useTranslations } from "../../i18n/utils";
+import { localeOf, usd } from "./format";
+
+const lang = getLangFromUrl(Astro.url);
+const t = useTranslations(lang);
+
+const BACKEND_URL = import.meta.env.PUBLIC_BACKEND_URL || "https://data.kiba.tools";
+
+const groups = [
+  { id: "web", tone: "green", Icon: Globe, title: t("home.services.g.web"), services: ["web-scraper", "web-brief", "compara-precios"] },
+  { id: "lang", tone: "purple", Icon: Languages, title: t("home.services.g.lang"), services: ["translator-pro", "world-clock"] },
+  { id: "create", tone: "red", Icon: Sparkles, title: t("home.services.g.create"), services: ["3d-generator", "music-generator"] },
+  { id: "files", tone: "yellow", Icon: FileCheck2, title: t("home.services.g.files"), services: ["media-catalog", "tipos-del-sur", "andes-stock"] },
+  { id: "code", tone: "blue", Icon: CodeXml, title: t("home.services.g.code"), services: ["code-reviewer", "price-oracle", "yield-hunter", "risk-auditor"] },
+  { id: "extra", tone: "teal", Icon: Shapes, title: t("home.services.g.extra"), services: ["randomizer"] },
+];
+
+// Aclaración entre paréntesis de algunos servicios.
+const notes: Record<string, string> = {
+  "translator-pro": t("home.services.note.translator"),
+  "compara-precios": t("home.services.note.compara"),
+  "tipos-del-sur": t("home.services.note.tipos"),
+};
+const label = (service: string) => (notes[service] ? `${service} (${notes[service]})` : service);
+
+const groupOf = Object.fromEntries(groups.flatMap((g) => g.services.map((s) => [s, g.id])));
+const count = groups.reduce((n, g) => n + g.services.length, 0);
+const MIN_PRICE = 0.0003; // randomizer, el más barato del catálogo al escribir esto
+
+const title = t("home.services.title")
+  .replace("{n}", `<span data-svc-count>${count}</span>`)
+  .replace("{price}", `<span data-svc-min>${usd(MIN_PRICE, lang)}</span>`);
+---
+
+<section
+  class="hm-services"
+  id="agents"
+  data-services
+  data-backend={BACKEND_URL}
+  data-locale={localeOf(lang)}
+  data-group-of={JSON.stringify(groupOf)}
+  data-notes={JSON.stringify(notes)}
+>
+  <img class="hm-services__halo" src="/home/halo-servicios-azul.png" alt="" width="590" height="760" loading="lazy" />
+  <div class="hm-wrap">
+    <h2 class="hm-h2 hm-center" aria-live="polite" set:html={title} />
+    <p class="hm-lead hm-center">{t("home.services.sub")}</p>
+
+    <ul class="hm-services__grid">
+      {groups.map((g) => (
+        <li class={`hm-svc hm-svc--${g.tone}`} data-svc-group={g.id}>
+          <span class="hm-svc__glow" aria-hidden="true"></span>
+          <span class="hm-svc__motif" aria-hidden="true">
+            <span class="hm-svc__dots"></span>
+            <g.Icon size={24} strokeWidth={2.2} />
+          </span>
+          <h3 class="hm-svc__title">{g.title}</h3>
+          <ul class="hm-svc__chips">
+            {g.services.map((s) => <li class="hm-chip" data-service={s}>{label(s)}</li>)}
+          </ul>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<script>
+  // Actualiza el catálogo con los datos en vivo. Si la consulta falla se queda lo pintado.
+  type Agent = { service?: string; pricePerCall?: number; priceUsd?: number };
+
+  const section = document.querySelector<HTMLElement>("[data-services]");
+  if (section) {
+    const { backend, locale } = section.dataset;
+    const groupOf: Record<string, string> = JSON.parse(section.dataset.groupOf ?? "{}");
+    const notes: Record<string, string> = JSON.parse(section.dataset.notes ?? "{}");
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 6000);
+
+    fetch(`${backend}/agents`, { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((data: unknown) => {
+        const agents = (Array.isArray(data) ? data : []).filter(
+          (a: Agent) => typeof a?.service === "string" && a.service.length > 0,
+        ) as Agent[];
+        if (agents.length === 0) return;
+
+        // Título: cuántos hay y desde qué precio.
+        const prices = agents
+          .map((a) => a.priceUsd ?? a.pricePerCall)
+          .filter((p): p is number => typeof p === "number" && p > 0);
+        const countEl = section.querySelector("[data-svc-count]");
+        const minEl = section.querySelector("[data-svc-min]");
+        if (countEl) countEl.textContent = String(agents.length);
+        if (minEl && prices.length > 0) {
+          const min = new Intl.NumberFormat(locale, { maximumSignificantDigits: 2 }).format(Math.min(...prices));
+          minEl.textContent = `US$${min}`;
+        }
+
+        // Grupos: se quitan los servicios que ya no existen y se añaden los nuevos.
+        const live = new Set(agents.map((a) => a.service as string));
+        section.querySelectorAll<HTMLElement>("[data-service]").forEach((chip) => {
+          if (!live.has(chip.dataset.service ?? "")) chip.remove();
+          else live.delete(chip.dataset.service ?? "");
+        });
+        live.forEach((service) => {
+          const group = groupOf[service] ?? "extra";
+          const list = section.querySelector(`[data-svc-group="${group}"] .hm-svc__chips`);
+          if (!list) return;
+          const chip = document.createElement("li");
+          chip.className = "hm-chip";
+          chip.dataset.service = service;
+          chip.textContent = notes[service] ? `${service} (${notes[service]})` : service;
+          list.appendChild(chip);
+        });
+        section.querySelectorAll<HTMLElement>("[data-svc-group]").forEach((card) => {
+          card.hidden = card.querySelectorAll("[data-service]").length === 0;
+        });
+      })
+      .catch(() => {})
+      .finally(() => window.clearTimeout(timer));
+  }
+</script>

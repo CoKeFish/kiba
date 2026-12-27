@@ -1,0 +1,45 @@
+---
+// Precios (pago por llamada) y la banda para publicadores con el reparto 95/5.
+import { getLangFromUrl, useTranslations } from "../../i18n/utils";
+import { publishDocsUrl } from "./format";
+
+const lang = getLangFromUrl(Astro.url);
+const t = useTranslations(lang);
+---
+
+<section class="hm-pricing" id="pricing">
+  <div class="hm-wrap">
+    <h2 class="hm-h2 hm-h2--stack">
+      <span>{t("home.pricing.l1")}</span>
+      <mark class="hm-mark hm-mark--purple">{t("home.pricing.mark")}</mark>
+    </h2>
+    <p class="hm-lead">{t("home.pricing.sub")}</p>
+
+    <div class="hm-pub" id="publishers">
+      <img class="hm-pub__glow" src="/home/brillo-turquesa.png" alt="" width="1140" height="366" loading="lazy" />
+      <img class="hm-pub__glow" src="/home/brillo-azul.png" alt="" width="1140" height="366" loading="lazy" />
+
+      <div class="hm-pub__copy">
+        <p class="hm-eyebrow">{t("home.pub.eyebrow")}</p>
+        <h2 class="hm-h2 hm-pub__title">{t("home.pub.title")}</h2>
+        <p class="hm-pub__body">{t("home.pub.body")}</p>
+        <a
+          href={publishDocsUrl(lang)}
+          class="hm-btn hm-btn--green"
+          data-kb-event="publicadores: publicar un servicio"
+        >{t("home.pub.cta")}</a>
+      </div>
+
+      <ul class="hm-pub__split">
+        <li class="hm-pub__share hm-pub__share--you">
+          <b>95 %</b>
+          <span>{t("home.pub.you")}</span>
+        </li>
+        <li class="hm-pub__share hm-pub__share--kiba">
+          <b>5 %</b>
+          <span>{t("home.pub.kiba")}</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+</section>

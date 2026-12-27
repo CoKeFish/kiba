@@ -1,0 +1,8 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="44" height="44" viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Superficie del icono">
+<rect x="0.5" y="0.5" width="43" height="43" rx="21.5" fill="#FFF0F9"/>
+<rect x="0.5" y="0.5" width="43" height="43" rx="21.5" fill="white"/>
+<rect x="0.5" y="0.5" width="43" height="43" rx="21.5" stroke="#FFF0F9"/>
+<path id="Flecha" d="M15 22H28M23 27L28 22L23 17" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" stroke="#0B0B12"/>
+</g>
+</svg>

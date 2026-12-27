@@ -4,11 +4,16 @@
 // Soroban, SDK, API, Claude, Cursor, Claude Code, Windows, macOS, Linux, Freighter),
 // nombres de agentes, direcciones, snippets de código y URLs.
 
+import { home } from "./home";
+
 export const languages = { en: "EN", es: "ES", pt: "PT" } as const;
+/** Nombre completo de cada idioma, para el botón de idioma de la cabecera oscura. */
+export const languageNames = { en: "English", es: "Español", pt: "Português" } as const;
 export const defaultLang = "en";
 
 export const ui = {
   en: {
+    ...home.en,
     // ── meta (title / description por página) ──
     "meta.home.title": "Kiba — Find the right service in any language",
     "meta.home.desc": "The marketplace where AI assistants discover and pay specialized services on demand. Settled on Stellar.",
@@ -272,6 +277,7 @@ export const ui = {
   },
 
   es: {
+    ...home.es,
     // ── meta ──
     "meta.home.title": "Kiba — Encuentra el servicio ideal en cualquier idioma",
     "meta.home.desc": "El marketplace donde los asistentes de IA descubren y pagan servicios especializados bajo demanda. Liquidado en Stellar.",
@@ -535,6 +541,7 @@ export const ui = {
   },
 
   pt: {
+    ...home.pt,
     // ── meta ──
     "meta.home.title": "Kiba — Encontre o serviço ideal em qualquer idioma",
     "meta.home.desc": "O marketplace onde assistentes de IA descobrem e pagam serviços especializados sob demanda. Liquidado na Stellar.",

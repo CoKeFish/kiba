@@ -1,0 +1,24 @@
+---
+// Chevron de píxeles del sistema de diseño: siete bloques de 12×6 en escalera.
+// El color llega por `currentColor`; `flip` lo apunta a la izquierda.
+interface Props {
+  size?: "md" | "sm";
+  flip?: boolean;
+  class?: string;
+}
+const { size = "md", flip = false, class: className } = Astro.props;
+const [w, h] = size === "sm" ? [25, 35] : [30, 42];
+const rows = [0, 6, 12, 18, 12, 6, 0];
+---
+
+<svg
+  class:list={["hm-chevron", flip && "is-flip", className]}
+  width={w}
+  height={h}
+  viewBox="0 0 30 42"
+  fill="currentColor"
+  aria-hidden="true"
+  focusable="false"
+>
+  {rows.map((x, i) => <rect x={x} y={i * 6} width="12" height="6" />)}
+</svg>

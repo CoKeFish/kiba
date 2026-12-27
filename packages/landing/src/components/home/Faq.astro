@@ -1,0 +1,28 @@
+---
+import { getLangFromUrl, useTranslations } from "../../i18n/utils";
+
+const lang = getLangFromUrl(Astro.url);
+const t = useTranslations(lang);
+
+const items = [1, 2, 3, 4, 5, 6].map((n) => ({
+  q: t(`home.faq.q${n}` as Parameters<typeof t>[0]),
+  a: t(`home.faq.a${n}` as Parameters<typeof t>[0]),
+}));
+---
+
+<section class="hm-faq" id="faq">
+  <img class="hm-faq__halo" src="/home/halo-por-dentro-violeta.png" alt="" width="590" height="720" loading="lazy" />
+  <div class="hm-wrap">
+    <p class="hm-eyebrow hm-center">{t("home.faq.eyebrow")}</p>
+    <h2 class="hm-h2 hm-center">{t("home.faq.title")}</h2>
+
+    <dl class="hm-faq__grid">
+      {items.map((item) => (
+        <div class="hm-faq__card">
+          <dt>{item.q}</dt>
+          <dd>{item.a}</dd>
+        </div>
+      ))}
+    </dl>
+  </div>
+</section>

@@ -7,6 +7,6 @@ const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
 ---
 
-<Base lang={lang} title={t("meta.firecrawl.title")} description={t("meta.firecrawl.desc")}>
+<Base lang={lang} theme="dark" title={t("meta.firecrawl.title")} description={t("meta.firecrawl.desc")}>
   <FirecrawlBody />
 </Base>

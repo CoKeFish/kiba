@@ -7,6 +7,6 @@ const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
 ---
 
-<Base lang={lang} title={t("meta.guide.title")} description={t("meta.guide.desc")}>
+<Base lang={lang} theme="dark" title={t("meta.guide.title")} description={t("meta.guide.desc")}>
   <GuideBody />
 </Base>

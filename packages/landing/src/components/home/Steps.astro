@@ -1,0 +1,101 @@
+---
+// Tres pasos. Cada uno lleva una ilustración de lo que dice el texto:
+// 01 los asistentes se conectan a Kiba, 02 una petición encuentra su servicio,
+// 03 el saldo baja solo por lo usado. Las ilustraciones son decorativas (aria-hidden).
+import { installerUrl } from "../../installers";
+import { getLangFromUrl, useTranslations } from "../../i18n/utils";
+import { usd } from "./format";
+import PixelChevron from "./PixelChevron.astro";
+
+const lang = getLangFromUrl(Astro.url);
+const t = useTranslations(lang);
+// Windows por defecto; el script de Base.astro lo cambia al sistema del visitante.
+const INSTALLER_URL = installerUrl("windows");
+
+// Cifras de las ilustraciones: precios reales del catálogo y los 5 USD de crédito inicial.
+const START = 5;
+const calls = [
+  { service: "compara-precios", cost: 0.03 },
+  { service: "web-brief", cost: 0.02 },
+];
+const balance = START - calls.reduce((sum, c) => sum + c.cost, 0);
+---
+
+<section class="hm-steps">
+  <div class="hm-wrap">
+    <h2 class="hm-h2 hm-center">{t("home.steps.title")}</h2>
+
+    <ol class="hm-steps__list">
+      <li class="hm-step hm-step--blue">
+        <div class="hm-step__text">
+          <span class="hm-step__num">01</span>
+          <h3 class="hm-step__title">{t("home.steps.s1.title")}</h3>
+          <p class="hm-step__body">{t("home.steps.s1.body")}</p>
+          <a
+            href={INSTALLER_URL}
+            data-installer-auto
+            title={t("cta.download_title")}
+            class="hm-step__link"
+            data-kb-event="pasos: descargar instalador"
+          >{t("home.steps.s1.link")}</a>
+        </div>
+        <div class="hm-step__visual" aria-hidden="true">
+          <PixelChevron />
+          <div class="hm-ill hm-ill--connect">
+            <ul class="hm-ill__apps">
+              <li>Claude</li>
+              <li>ChatGPT</li>
+              <li>Cursor</li>
+            </ul>
+            <span class="hm-ill__wire"></span>
+            <div class="hm-ill__hub">
+              <img src="/logo-mark-white.png" alt="" width="60" height="32" />
+              <span class="hm-ill__ok">{t("home.steps.ill1.connected")}</span>
+            </div>
+          </div>
+          <PixelChevron />
+        </div>
+      </li>
+
+      <li class="hm-step hm-step--yellow is-flip">
+        <div class="hm-step__text">
+          <span class="hm-step__num">02</span>
+          <h3 class="hm-step__title">{t("home.steps.s2.title")}</h3>
+          <p class="hm-step__body">{t("home.steps.s2.body")}</p>
+        </div>
+        <div class="hm-step__visual" aria-hidden="true">
+          <PixelChevron />
+          <div class="hm-ill hm-ill--ask">
+            <p class="hm-ill__bubble">{t("home.steps.ill2.ask")}</p>
+            <p class="hm-ill__found">{t("home.steps.ill2.found")}</p>
+            <p class="hm-ill__chip"><b>{calls[1].service}</b>{usd(calls[1].cost, lang)}</p>
+          </div>
+          <PixelChevron />
+        </div>
+      </li>
+
+      <li class="hm-step hm-step--green">
+        <div class="hm-step__text">
+          <span class="hm-step__num">03</span>
+          <h3 class="hm-step__title">{t("home.steps.s3.title")}</h3>
+          <p class="hm-step__body">{t("home.steps.s3.body")}</p>
+        </div>
+        <div class="hm-step__visual" aria-hidden="true">
+          <PixelChevron />
+          <div class="hm-ill hm-ill--pay">
+            <p class="hm-ill__bal">
+              <span>{t("home.steps.ill3.balance")}</span>
+              <b>{usd(balance, lang)}</b>
+            </p>
+            <ul class="hm-ill__moves">
+              {calls.map((c) => (
+                <li><span>{c.service}</span><span>−{usd(c.cost, lang)}</span></li>
+              ))}
+            </ul>
+          </div>
+          <PixelChevron />
+        </div>
+      </li>
+    </ol>
+  </div>
+</section>

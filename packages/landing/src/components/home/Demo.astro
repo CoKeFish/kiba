@@ -1,0 +1,165 @@
+---
+// «Cómo funciona»: una conversación que se reproduce como un video corto.
+// Los datos son de una llamada real a compara-precios (24 dic 2026, US$0,03):
+// producto «iPhone 16 128 GB», con el precio que devolvió cada tienda.
+import { getLangFromUrl, useTranslations } from "../../i18n/utils";
+import { usd, cop } from "./format";
+
+const lang = getLangFromUrl(Astro.url);
+const t = useTranslations(lang);
+
+const CALL = {
+  service: "compara-precios",
+  costUsd: 0.03,
+  offers: [
+    { store: "Éxito", price: 3069900, cheapest: true },
+    { store: "Falabella", price: 3749900, cheapest: false },
+    { store: "Alkosto", price: 3549010, cheapest: false },
+  ],
+};
+// Momento (ms) en que aparece el precio de cada tienda dentro de la animación.
+const PRICE_AT = [5300, 5900, 6500];
+const cost = usd(CALL.costUsd, lang);
+---
+
+<section class="hm-demo-section" id="how-it-works">
+  <div class="hm-wrap">
+    <h2 class="hm-demo-section__eyebrow">{t("home.demo.eyebrow")}</h2>
+
+    <div class="hm-demo hm-glass" data-demo role="group" aria-label={t("home.demo.aria")}>
+      <div class="hm-demo__top">
+        <button
+          type="button"
+          class="hm-demo__toggle"
+          data-demo-toggle
+          data-pause={t("home.demo.pause")}
+          data-play={t("home.demo.play")}
+          aria-label={t("home.demo.pause")}
+          title={t("home.demo.pause")}
+          data-kb-event="demo: pausar o reproducir"
+        >
+          <svg class="hm-demo__icon-pause" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect x="2" y="1.5" width="3" height="9" rx="1"/><rect x="7" y="1.5" width="3" height="9" rx="1"/></svg>
+          <svg class="hm-demo__icon-play" width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><path d="M3 1.6v8.8a.6.6 0 0 0 .92.5l6.6-4.4a.6.6 0 0 0 0-1L3.92 1.1A.6.6 0 0 0 3 1.6z"/></svg>
+        </button>
+        <span class="hm-demo__note">{t("home.demo.note")}</span>
+      </div>
+
+      <p class="hm-demo__user" data-at="300">
+        <span class="hm-demo__ghost">{t("home.demo.user")}</span>
+        <span class="hm-demo__typed" data-demo-typed data-text={t("home.demo.user")} aria-hidden="true">{t("home.demo.user")}</span>
+      </p>
+
+      <p class="hm-demo__bot" data-at="2700">{t("home.demo.assistant")}</p>
+
+      <p class="hm-demo__chip" data-at="3500">
+        <span class="hm-demo__chip-name">{CALL.service}</span>
+        <span class="hm-demo__chip-price">{cost} {t("home.demo.per_call")}</span>
+      </p>
+
+      <ul class="hm-demo__result" data-at="4400">
+        {CALL.offers.map((o, i) => (
+          <li class="hm-demo__row">
+            <span class="hm-demo__store">
+              {o.store}
+              {o.cheapest && <span class="hm-demo__best" data-at="7100">{t("home.demo.cheapest")}</span>}
+            </span>
+            <span class="hm-demo__price" data-swap-at={PRICE_AT[i]}>
+              <span class="hm-demo__ph" aria-hidden="true">$ ———</span>
+              <span class="hm-demo__val">{cop(o.price, lang)}</span>
+            </span>
+            <span class="hm-demo__link">{t("home.demo.store")}</span>
+          </li>
+        ))}
+      </ul>
+
+      <p class="hm-demo__foot" data-at="7700">
+        <span>{t("home.demo.paid")} · {cost}</span>
+        <span>{t("home.demo.receipt")}</span>
+      </p>
+
+      <span class="hm-demo__bar" aria-hidden="true"><i data-demo-bar></i></span>
+    </div>
+  </div>
+</section>
+
+<script>
+  // Línea de tiempo del ejemplo. Todo depende de `elapsed`, así que pausar y
+  // reanudar no pierde el punto, y sin JS la conversación se ve completa.
+  const root = document.querySelector<HTMLElement>("[data-demo]");
+  if (root) {
+    const TYPE_START = 500;
+    const TYPE_END = 2200;
+    const END = 8300; // fin de la animación
+    const TOTAL = 13000; // fin + pausa de lectura antes de repetir
+
+    const typed = root.querySelector<HTMLElement>("[data-demo-typed]")!;
+    const text = typed.dataset.text ?? "";
+    const toggle = root.querySelector<HTMLButtonElement>("[data-demo-toggle]")!;
+    const bar = root.querySelector<HTMLElement>("[data-demo-bar]")!;
+    const steps = [
+      ...Array.from(root.querySelectorAll<HTMLElement>("[data-at]"), (el) => ({ el, at: Number(el.dataset.at) })),
+      ...Array.from(root.querySelectorAll<HTMLElement>("[data-swap-at]"), (el) => ({ el, at: Number(el.dataset.swapAt) })),
+    ];
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    let elapsed = 0;
+    let playing = false;
+    let userPaused = false;
+    let last = 0;
+    let raf = 0;
+
+    const render = () => {
+      for (const s of steps) s.el.classList.toggle("is-on", elapsed >= s.at);
+      const p = Math.min(1, Math.max(0, (elapsed - TYPE_START) / (TYPE_END - TYPE_START)));
+      typed.textContent = text.slice(0, Math.round(text.length * p));
+      root.classList.toggle("is-typing", p > 0 && p < 1);
+      bar.style.transform = `scaleX(${Math.min(1, elapsed / TOTAL)})`;
+    };
+    const tick = (now: number) => {
+      if (!playing) return;
+      elapsed += now - last;
+      last = now;
+      if (elapsed >= TOTAL) elapsed = 0;
+      render();
+      raf = requestAnimationFrame(tick);
+    };
+    const setPlaying = (on: boolean) => {
+      playing = on;
+      root.classList.toggle("is-paused", !on);
+      const label = (on ? toggle.dataset.pause : toggle.dataset.play) ?? "";
+      toggle.setAttribute("aria-label", label);
+      toggle.title = label;
+      cancelAnimationFrame(raf);
+      if (on) {
+        last = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    };
+
+    root.classList.add("is-js");
+    toggle.addEventListener("click", () => {
+      userPaused = playing;
+      if (!playing && elapsed >= END) elapsed = 0;
+      setPlaying(!playing);
+    });
+
+    if (reduce) {
+      // Sin movimiento: se muestra el resultado y se reproduce solo si la persona lo pide.
+      elapsed = END;
+      userPaused = true;
+      render();
+      setPlaying(false);
+    } else {
+      render();
+      setPlaying(false);
+      new IntersectionObserver(
+        (entries) => {
+          const visible = entries.some((e) => e.isIntersecting);
+          if (visible && !userPaused) setPlaying(true);
+          else if (!visible && playing) setPlaying(false);
+        },
+        { threshold: 0.35 },
+      ).observe(root);
+    }
+  }
+</script>

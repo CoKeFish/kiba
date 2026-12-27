@@ -259,3 +259,62 @@ code, kbd, samp, pre {
   filter: blur(2px);
   opacity: .8;
 }
+
+/* ============================================================
+   TEMA OSCURO (Home · «liquid glass»)
+   Se activa con <html data-theme="dark"> desde Base.astro. Reutiliza los
+   nombres de token del tema claro, así que la cabecera y el menú móvil
+   compartidos cambian de aspecto sin estilos propios.
+   ============================================================ */
+html[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-canvas:   #111111;
+  --bg-surface:  #111111;
+  --bg-card:     rgba(255, 255, 255, .12);
+  --bg-elevated: #1A1A22;
+  --bg-inset:    rgba(255, 255, 255, .06);
+  --bg-ink:      #0B0B12;
+
+  --fg-1: #FFFFFF;
+  --fg-2: #F8FAFC;
+  --fg-3: rgba(255, 255, 255, .72);
+  --fg-4: rgba(255, 255, 255, .55);
+
+  --accent:         var(--blue-300);
+  --accent-hover:   var(--blue-200);
+  --accent-pressed: var(--blue-400);
+  --accent-soft:    rgba(142, 200, 224, .14);
+  --accent-on:      #0B0B12;
+
+  --border-subtle:  rgba(255, 255, 255, .12);
+  --border-default: rgba(255, 255, 255, .12);
+  --border-strong:  rgba(255, 255, 255, .22);
+  --border-accent:  var(--blue-300);
+
+  /* Vidrio: relleno y borde blancos al 12 %, sombra suave */
+  --glass-fill:   rgba(255, 255, 255, .12);
+  --glass-border: rgba(255, 255, 255, .12);
+  --glass-shadow: 0 8px 25px rgba(0, 0, 0, .22);
+
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, .3);
+  --shadow-md: 0 8px 25px rgba(0, 0, 0, .22);
+  --shadow-lg: 0 20px 48px rgba(0, 0, 0, .45);
+
+  --font-display: "Space Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans:    "Poppins", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+html[data-theme="dark"] h1,
+html[data-theme="dark"] h2,
+html[data-theme="dark"] h3,
+html[data-theme="dark"] h4 { font-weight: 700; }
+html[data-theme="dark"] ::selection {
+  background: color-mix(in srgb, var(--blue-300) 40%, transparent);
+  color: #fff;
+}
+html[data-theme="dark"] .eyebrow {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .2em;
+}
