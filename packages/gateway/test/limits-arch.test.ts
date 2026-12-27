@@ -103,6 +103,11 @@ test('el límite solo se cambia desde la ruta del panel; el conector no puede', 
   assert.equal((src('limits-http.ts').match(/app\.(put|post|patch|delete)\(/g) ?? []).length, 4, 'ninguna otra ruta escribe');
   // En esas rutas la cuenta es siempre la de la sesión, nunca una que nombre quien llama.
   assert.equal((src('limits-http.ts').match(/const userId = req\.user!\.id;/g) ?? []).length, 4);
+  // Crear una API key (una conexión nueva, sin límite propio) también exige la sesión.
+  assert.deepEqual(where(/(?<![A-Za-z0-9_.])createApiKey\(/), ['api-keys.ts', 'credentials-http.ts']);
+  assert.ok(src('credentials-http.ts').includes("app.post('/v1/api-keys', requireAuth, requireHuman,"));
+  assert.ok(src('credentials-http.ts').includes('await createApiKey(req.user!.id, name)'));
+  assert.deepEqual(where(/app\.(post|put|patch)\('\/v1\/api-keys/), ['credentials-http.ts']);
   // `req.user` (la sesión) solo lo pone loadSession, y solo desde la cookie.
   assert.deepEqual(where(/req\.user\s*=[^=]/), ['http-auth.ts']);
   const auth = src('http-auth.ts');
@@ -116,6 +121,7 @@ test('index.ts monta las rutas después de leer la sesión y responde 429 en las
   const session = s.indexOf('app.use(loadSession)');
   const mount = s.indexOf('mountLimitRoutes(app)');
   assert.ok(cookies >= 0 && session > cookies && mount > session, 'orden: cookieParser → loadSession → mountLimitRoutes');
+  assert.ok(s.indexOf('mountCredentialRoutes(app)') > session, 'orden: loadSession → mountCredentialRoutes');
   // Las rutas de pago viven en calls-http.ts, las dos con `requireAuth`, y se montan después de la sesión.
   const calls = s.indexOf('mountCallRoutes(app)');
   assert.ok(calls > session, 'orden: loadSession → mountCallRoutes');

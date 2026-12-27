@@ -58,6 +58,7 @@ import { loadSession, requireAuth, wantsJson } from './http-auth';
 import { mountAccountRoutes } from './account-http';
 import { mountAdminRoutes } from './admin-http';
 import { asksRating, mountCallRoutes } from './calls-http';
+import { mountCredentialRoutes } from './credentials-http';
 import { adminAccountsWarnings, adminEmails } from './admins';
 import { mountLimitRoutes } from './limits-http';
 import {
@@ -138,13 +139,6 @@ import {
   validateUpdateInput,
   needsSignature,
 } from './agents';
-import {
-  createApiKey,
-  listApiKeys,
-  listOAuthConnections,
-  revokeApiKey,
-  revokeOAuthByPrefix,
-} from './api-keys';
 import {
   authorizeView,
   authorizedView,
@@ -1669,46 +1663,8 @@ app.get('/v1/licenses/:id/verify', async (req, res) => {
   res.json({ id: row.id, ...(await verifyLicense(row)), summary: licenseDto(row) });
 });
 
-// ─── API Keys (long-lived bearer tokens for direct REST access) ──
-
-app.get('/v1/api-keys', requireAuth, async (req, res) => {
-  res.json(await listApiKeys(req.bearerUser!.id));
-});
-
-app.post('/v1/api-keys', requireAuth, async (req, res) => {
-  const name = String(req.body?.name ?? '').trim();
-  if (!name) return res.status(400).json({ error: 'name required' });
-  if (name.length > 64) return res.status(400).json({ error: 'name too long (max 64)' });
-  const key = await createApiKey(req.bearerUser!.id, name);
-  res.json(key);
-});
-
-app.delete('/v1/api-keys/:id', requireAuth, async (req, res) => {
-  const ok = await revokeApiKey(req.bearerUser!.id, req.params.id);
-  if (!ok) return res.status(404).json({ error: 'not found' });
-  res.status(204).end();
-});
-
-// ─── OAuth connections (apps the user has authorized via PKCE) ────
-
-app.get('/v1/oauth/connections', requireAuth, async (req, res) => {
-  const conns = await listOAuthConnections(req.bearerUser!.id);
-  res.json(
-    conns.map((c) => ({
-      id: c.token.slice(0, 16),
-      client_name: c.client_name,
-      scope: 'call_agent',
-      created_at: c.created_at,
-      last_used_at: undefined,
-    })),
-  );
-});
-
-app.delete('/v1/oauth/connections/:id', requireAuth, async (req, res) => {
-  const ok = await revokeOAuthByPrefix(req.bearerUser!.id, req.params.id);
-  if (!ok) return res.status(404).json({ error: 'not found' });
-  res.status(204).end();
-});
+// ─── API keys y asistentes conectados (credentials-http.ts) ──────
+mountCredentialRoutes(app);
 
 // ═══════════════════════════════════════════════════════════════
 
