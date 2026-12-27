@@ -427,6 +427,57 @@
   background: color-mix(in srgb, #ffffff 16%, transparent);
 }
 
+/* Pie del menú: cerrar sesión y, a su lado, el idioma en un solo botón. */
+.app-sidebar__session {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-sidebar__session .app-logout {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.app-lang-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-card);
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.app-lang-btn:hover {
+  background: color-mix(in srgb, #ffffff 16%, transparent);
+}
+
+/* Ayuda «?» junto al saldo: abre «Empezar». */
+.app-topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.app-help-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+}
+
 @media (max-width: 900px) {
   .app-sidebar {
     margin: 0;

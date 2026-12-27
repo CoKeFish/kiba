@@ -3,7 +3,6 @@ import { AppLayout } from "@/components/AppLayout";
 import Login from "@/routes/Login";
 import Signup from "@/routes/Signup";
 import Overview from "@/routes/Overview";
-import Connect from "@/routes/Connect";
 import AdminClaims from "@/routes/AdminClaims";
 import Results from "@/routes/Results";
 import ResultDetail from "@/routes/ResultDetail";
@@ -21,6 +20,7 @@ import PublisherExternal from "@/routes/publisher/External";
 import { PublisherGate } from "@/components/PublisherGate";
 import { SettingsDialog } from "@/components/dialogs/SettingsDialog";
 import { TutorialDialog } from "@/components/dialogs/TutorialDialog";
+import { TryDialog } from "@/components/dialogs/TryDialog";
 import { useAuth } from "@/lib/auth";
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -63,7 +63,7 @@ export default function App() {
         }
       >
         <Route index element={<Overview />} />
-        <Route path="connect" element={<Connect />} />
+        <Route path="connect" element={<Moved to="/app/settings/connect" />} />
         <Route path="usage" element={<Moved to="/app/settings/usage" />} />
         <Route path="transactions" element={<Moved to="/app/settings/transactions" />} />
         <Route path="admin/claims" element={<AdminClaims />} />
@@ -74,8 +74,10 @@ export default function App() {
         <Route path="agents" element={<Agents />} />
         {/* Vista secundaria (no está en el menú): catálogos de medios con licencia. */}
         <Route path="agents/media" element={<MediaCatalog />} />
-        <Route path="playground" element={<Moved to="/app/tutorial" />} />
-        {/* El tutorial y Configuración son ventanas sobre el Resumen. */}
+        <Route path="playground" element={<Moved to="/app/try" />} />
+        {/* Probar un servicio: el Playground en una ventana sobre el catálogo. */}
+        <Route path="try" element={<><Agents /><TryDialog /></>} />
+        {/* El tutorial y Configuración (con «Empezar» dentro) son ventanas sobre el Resumen. */}
         <Route path="tutorial" element={<><Overview /><TutorialDialog /></>} />
         <Route path="credentials" element={<Moved to="/app/settings/credentials" />} />
         <Route path="billing" element={<Moved to="/app/settings/billing" />} />

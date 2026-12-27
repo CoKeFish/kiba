@@ -148,6 +148,52 @@
   display: none;
 }
 
+/* Sección con varios bloques apilados (p. ej. «Empezar»). */
+.kb-dialog__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Aviso con una acción secundaria (volver a ver el tutorial). */
+.kb-dialog__callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--color-border);
+  background: color-mix(in srgb, var(--color-primary) 8%, transparent);
+  font-size: 14px;
+}
+
+.kb-dialog__callout p {
+  margin: 0;
+  color: var(--color-fg-muted);
+}
+
+.kb-dialog__callout-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.kb-dialog__callout-link:hover {
+  text-decoration: underline;
+}
+
+/* El Playground trae su propio título de página y un cierre «Explorar servicios»: dentro de la
+   ventana, que ya está sobre el catálogo, sobran. */
+.kb-dialog .playground-head,
+.kb-dialog .playground-cta {
+  display: none;
+}
+
 /* ── Tutorial ── */
 .kb-tutorial__eyebrow {
   font-family: var(--font-display);

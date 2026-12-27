@@ -30,7 +30,10 @@
     "tutorial": "Tutorial",
     "explore_services": "Explorar servicios",
     "publisher_panel": "Panel de publicadores",
-    "back_to_account": "Volver a mi cuenta"
+    "back_to_account": "Volver a mi cuenta",
+    "help": "Ayuda para empezar",
+    "become_publisher": "Conviértete en publicador",
+    "language": "Idioma"
   },
   "topbar": {
     "balance": "Saldo:",
@@ -88,7 +91,7 @@
     "loading": "Cargando…",
     "no_match": "Ningún servicio coincidió con \"{{query}}\". Prueba otra redacción.",
     "no_agents": "Aún no hay servicios registrados.",
-    "call_agent": "Llamar servicio",
+    "call_agent": "Probar",
     "help_title": "¿No sabes por dónde empezar?",
     "help_text": "Explora nuestra documentación o prueba llamar a un servicio recomendado.",
     "explore_docs": "Explorar documentación"
@@ -701,7 +704,7 @@
     "last_days_other": "Últimos {{count}} días",
     "no_spend_data": "Aún no hay datos de gasto.",
     "cta_text": "Empieza a explorar servicios para ver estadísticas de uso.",
-    "cta_button": "Ir al Playground"
+    "cta_button": "Probar un servicio"
   },
   "transactions": {
     "title": "Transacciones",
@@ -1152,10 +1155,16 @@
     "title": "Configuración",
     "close": "Cerrar configuración",
     "loading": "Cargando…",
+    "replay_tutorial": "Ver el tutorial",
+    "replay_tutorial_text": "¿Primera vez? Recorre en cuatro pasos cómo funciona Kiba.",
     "sections": {
       "general": {
         "label": "General",
         "desc": "Tu cuenta, tu wallet e identidad."
+      },
+      "connect": {
+        "label": "Empezar",
+        "desc": "Conecta Kiba a tu asistente o a tu editor."
       },
       "usage": {
         "label": "Uso",
@@ -1179,6 +1188,11 @@
       }
     }
   },
+  "try_dialog": {
+    "title": "Probar un servicio",
+    "desc": "Envía una solicitud de ejemplo y mira cómo se cobra paso a paso. Se descuenta de tu saldo.",
+    "close": "Cerrar prueba"
+  },
   "tutorial": {
     "progress": "Tutorial · Paso {{current}} de {{total}}",
     "close": "Cerrar tutorial",
@@ -1186,7 +1200,7 @@
     "back": "Atrás",
     "next": "Siguiente",
     "finish": "Terminar",
-    "reopen_hint": "Puedes volver a este tutorial cuando quieras desde «Tutorial» en el menú.",
+    "reopen_hint": "Puedes volver a este tutorial cuando quieras desde el botón de ayuda «?».",
     "steps": {
       "welcome": {
         "title": "Te damos la bienvenida a Kiba",

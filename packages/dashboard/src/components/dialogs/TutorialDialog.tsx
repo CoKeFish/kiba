@@ -14,7 +14,8 @@ const STEPS = ["welcome", "connect", "try", "done"] as const;
 
 /**
  * Tutorial guiado. Sustituye al Playground como página: el paso «try» lo incluye tal cual.
- * Se abre solo la primera vez (ver AppLayout) y se puede volver a abrir desde el menú.
+ * No es una sección del menú: se abre solo la primera vez (ver AppLayout) y se puede volver a
+ * ver desde «Empezar» (botón de ayuda «?»).
  */
 export function TutorialDialog() {
   const { t } = useTranslation();

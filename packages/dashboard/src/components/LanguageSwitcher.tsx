@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { Globe } from "lucide-react";
 import { SUPPORTED_LANGS, LANG_LABELS, type Lang } from "@/i18n";
 
 type Props = {
@@ -57,5 +58,31 @@ export function LanguageSwitcher({ variant = "sidebar" }: Props) {
         );
       })}
     </div>
+  );
+}
+
+/**
+ * Idioma en un solo botón: muestra el actual y cada clic pasa al siguiente (EN → ES → PT → EN).
+ * Va junto a «Cerrar sesión» en la barra lateral.
+ */
+export function LanguageCycleButton() {
+  const { t, i18n } = useTranslation();
+  const active = (i18n.resolvedLanguage ?? "en").split("-")[0] as Lang;
+  const next = SUPPORTED_LANGS[(SUPPORTED_LANGS.indexOf(active) + 1) % SUPPORTED_LANGS.length];
+  const label = `${t("nav.language")}: ${LANG_LABELS[active]} → ${LANG_LABELS[next]}`;
+
+  return (
+    <button
+      type="button"
+      className="app-lang-btn"
+      onClick={() => i18n.changeLanguage(next)}
+      aria-label={label}
+      title={label}
+      data-kb-event="idioma: cambiar idioma"
+      data-kb-idioma={next}
+    >
+      <Globe size={15} />
+      {LANG_LABELS[active]}
+    </button>
   );
 }

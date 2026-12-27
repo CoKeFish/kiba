@@ -142,7 +142,7 @@ function StepCard({
 /**
  * Panel para empezar a usar Kiba: conectar por web (Claude/ChatGPT) o instalar
  * el adaptador en el editor (Cursor, Claude Code, Claude Desktop).
- * - `compact`: banner para la home (lleva a /app/connect).
+ * - `compact`: banner para la home (abre «Empezar» en la ventana de Configuración).
  * - completo: las dos opciones con pasos.
  */
 export function ConnectPanel({ compact = false }: { compact?: boolean }) {
@@ -155,7 +155,7 @@ export function ConnectPanel({ compact = false }: { compact?: boolean }) {
         <div className="connect-banner__copy">
           <h3 className="connect-banner__title">{t("connect.panel.banner_title")}</h3>
           <p className="connect-banner__text">{t("connect.panel.banner_text")}</p>
-          <Link to="/app/connect" className="connect-banner__btn" data-kb-event="conectar: empezar desde el banner">
+          <Link to="/app/settings/connect" className="connect-banner__btn" data-kb-event="conectar: empezar desde el banner">
             {t("connect.panel.banner_btn")} <ArrowRight size={16} />
           </Link>
         </div>

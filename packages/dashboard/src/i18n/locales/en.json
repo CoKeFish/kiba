@@ -30,7 +30,10 @@
     "tutorial": "Tutorial",
     "explore_services": "Explore services",
     "publisher_panel": "Publisher panel",
-    "back_to_account": "Back to my account"
+    "back_to_account": "Back to my account",
+    "help": "Help getting started",
+    "become_publisher": "Become a publisher",
+    "language": "Language"
   },
   "topbar": {
     "balance": "Balance:",
@@ -88,7 +91,7 @@
     "loading": "Loading…",
     "no_match": "No services matched \"{{query}}\". Try a different phrasing.",
     "no_agents": "No services registered yet.",
-    "call_agent": "Call service",
+    "call_agent": "Try it",
     "help_title": "Not sure where to start?",
     "help_text": "Explore our docs or try calling a recommended service.",
     "explore_docs": "Explore docs"
@@ -701,7 +704,7 @@
     "last_days_other": "Last {{count}} days",
     "no_spend_data": "No spend data yet.",
     "cta_text": "Start exploring services to see usage insights.",
-    "cta_button": "Go to Playground"
+    "cta_button": "Try a service"
   },
   "transactions": {
     "title": "Transactions",
@@ -1152,10 +1155,16 @@
     "title": "Settings",
     "close": "Close settings",
     "loading": "Loading…",
+    "replay_tutorial": "View the tutorial",
+    "replay_tutorial_text": "First time here? See how Kiba works in four steps.",
     "sections": {
       "general": {
         "label": "General",
         "desc": "Your account, wallet and identity."
+      },
+      "connect": {
+        "label": "Get started",
+        "desc": "Connect Kiba to your assistant or your editor."
       },
       "usage": {
         "label": "Usage",
@@ -1179,6 +1188,11 @@
       }
     }
   },
+  "try_dialog": {
+    "title": "Try a service",
+    "desc": "Send a sample request and watch how it is charged step by step. It is deducted from your balance.",
+    "close": "Close"
+  },
   "tutorial": {
     "progress": "Tutorial · Step {{current}} of {{total}}",
     "close": "Close tutorial",
@@ -1186,7 +1200,7 @@
     "back": "Back",
     "next": "Next",
     "finish": "Finish",
-    "reopen_hint": "You can come back to this tutorial any time from “Tutorial” in the menu.",
+    "reopen_hint": "You can come back to this tutorial any time from the “?” help button.",
     "steps": {
       "welcome": {
         "title": "Welcome to Kiba",

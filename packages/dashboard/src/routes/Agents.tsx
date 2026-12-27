@@ -5,7 +5,7 @@ import { api, type Agent, type AgentSearchHit } from "@/lib/api";
 import { formatUsd } from "@/lib/format";
 import { chain } from "@/lib/chain";
 import { serviceToName, solToUsd } from "@/components/AgentManager";
-import { ArrowRight, BookOpen, Images, Search } from "lucide-react";
+import { ArrowRight, BookOpen, Images, Play, Search } from "lucide-react";
 import { DEMO_AGENTS, DEMO_AGENT_TAGS } from "@/lib/demoAgents";
 import { mascotFor } from "@/lib/agentMascots";
 import { TrustChips } from "@/components/TrustChips";
@@ -159,13 +159,13 @@ export default function Agents() {
                     type="button"
                     className="agents-call-btn"
                     onClick={() =>
-                      navigate(`/app/tutorial?service=${encodeURIComponent(a.service)}`)
+                      navigate(`/app/try?service=${encodeURIComponent(a.service)}`)
                     }
-                    data-kb-event="servicios: llamar servicio"
+                    data-kb-event="servicios: probar servicio"
                     data-kb-servicio={a.service}
                   >
+                    <Play size={14} fill="currentColor" />
                     {t("agents.call_agent")}
-                    <ArrowRight size={15} />
                   </button>
                 </div>
               </article>

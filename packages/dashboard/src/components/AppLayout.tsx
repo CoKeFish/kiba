@@ -5,7 +5,7 @@ import {
   BarChart3,
   Inbox,
   Bot,
-  CirclePlay,
+  CircleHelp,
   Coins,
   Settings as SettingsIcon,
   LogOut,
@@ -15,7 +15,6 @@ import {
   Store,
   ArrowLeft,
   ArrowUpRight,
-  Plug,
   Menu,
   X,
   ShieldAlert,
@@ -28,24 +27,28 @@ import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
 import { formatBalance } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { LanguageSwitcher } from "@/components/LanguageSwitcher";
+import { LanguageCycleButton } from "@/components/LanguageSwitcher";
 import { DemoFab } from "@/components/DemoFab";
 import { tutorialSeen } from "@/lib/tutorial";
 import "./app-layout.css";
 
 // `label` es una clave i18n; se resuelve con t() en el render.
-// Menú del rebrand: lo esencial. Uso, facturación, transacciones, wallet y credenciales viven
-// dentro de Configuración (ventana sobre el panel); el Playground pasó a ser el Tutorial.
-const consumerNav = [
+// Menú del rebrand: lo esencial. Empezar, uso, facturación, transacciones, wallet y credenciales
+// viven dentro de Configuración (ventana sobre el panel). El Tutorial no es una sección: se abre
+// solo la primera vez y se vuelve a ver desde Empezar.
+type NavItem = { to: string; label: string; icon: typeof LayoutDashboard; end?: boolean };
+
+/** «Empezar» dentro de Configuración: a donde lleva el botón de ayuda «?». */
+const HELP_PATH = "/app/settings/connect";
+
+const consumerNav: NavItem[] = [
   { to: "/app", label: "nav.overview", icon: LayoutDashboard, end: true },
-  { to: "/app/connect", label: "nav.get_started", icon: Plug },
   { to: "/app/agents", label: "nav.explore_services", icon: Bot },
   { to: "/app/results", label: "nav.results", icon: Inbox },
-  { to: "/app/tutorial", label: "nav.tutorial", icon: CirclePlay },
   { to: "/app/settings", label: "nav.settings", icon: SettingsIcon },
 ];
 
-const publisherNav = [
+const publisherNav: NavItem[] = [
   { to: "/app/publisher", label: "nav.revenue", icon: Coins, end: true },
   { to: "/app/publisher/agents", label: "nav.my_agents", icon: Bot },
   { to: "/app/publisher/analytics", label: "nav.analytics", icon: BarChart3 },
@@ -65,7 +68,7 @@ export function AppLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   // La cola de reclamos solo la ven los administradores de Kiba.
-  const nav = [
+  const nav: NavItem[] = [
     ...(mode === "publisher" ? publisherNav : consumerNav),
     ...(user?.is_admin ? [{ to: "/app/admin/claims", label: "nav.admin_claims", icon: ShieldAlert }] : []),
   ];
@@ -179,7 +182,8 @@ export function AppLayout() {
 
         {/* Bottom: language + user + logout */}
         <div className="app-sidebar__foot">
-          {/* Mismo usuario, dos paneles: el de publicadores se abre desde aquí (antes era un interruptor arriba). */}
+          {/* Mismo usuario, dos paneles: el de publicadores se abre desde aquí (antes era un interruptor
+              arriba). Quien aún no publica ve la invitación; al entrar le sale el alta de publicador. */}
           <button
             type="button"
             className="app-nav-item app-sidebar__link"
@@ -188,15 +192,23 @@ export function AppLayout() {
             data-kb-modo={mode === "publisher" ? "consumer" : "publisher"}
           >
             {mode === "publisher" ? <ArrowLeft size={18} /> : <Store size={18} />}
-            {t(mode === "publisher" ? "nav.back_to_account" : "nav.publisher_panel")}
+            {t(
+              mode === "publisher"
+                ? "nav.back_to_account"
+                : user?.is_publisher
+                  ? "nav.publisher_panel"
+                  : "nav.become_publisher",
+            )}
             {mode !== "publisher" && <ArrowUpRight size={14} className="app-nav-item__ext" />}
           </button>
-          <LanguageSwitcher variant="sidebar" />
           {user?.email && <div className="app-sidebar__email">{user.email}</div>}
-          <button type="button" onClick={handleLogout} className="app-logout" data-kb-event="barra: cerrar sesión">
-            <LogOut size={15} />
-            {t("nav.logout")}
-          </button>
+          <div className="app-sidebar__session">
+            <button type="button" onClick={handleLogout} className="app-logout" data-kb-event="barra: cerrar sesión">
+              <LogOut size={15} />
+              {t("nav.logout")}
+            </button>
+            <LanguageCycleButton />
+          </div>
         </div>
       </aside>
 
@@ -221,6 +233,18 @@ export function AppLayout() {
             </Link>
             <div className="app-topbar__email">{user?.email}</div>
           </div>
+          <div className="app-topbar__actions">
+            {/* Ayuda siempre a mano: abre «Empezar» (cómo conectar Kiba y el tutorial). */}
+            <button
+              type="button"
+              className="app-icon-btn app-help-btn"
+              onClick={() => navigate(HELP_PATH)}
+              aria-label={t("nav.help")}
+              title={t("nav.help")}
+              data-kb-event="barra: abrir ayuda"
+            >
+              <CircleHelp size={20} />
+            </button>
           <div className="app-topbar__right">
             <div className="app-topbar__balance">
               <span className="app-topbar__balance-label">{t("topbar.balance")} </span>
@@ -230,6 +254,7 @@ export function AppLayout() {
             <Button size="md" className="whitespace-nowrap" onClick={() => navigate("/app/settings/billing")} data-kb-event="barra: ir a recargar">
               {t("topbar.top_up")}
             </Button>
+          </div>
           </div>
         </header>
 
