@@ -15,14 +15,7 @@ O gateway aceita três credenciais nos mesmos endpoints:
 
 ## API keys {/* #api-keys */}
 
-Crie-as no dashboard (**Credentials**) ou pela API:
-
-```bash
-curl -X POST https://api.kiba.tools/v1/api-keys \
-  -H "Authorization: Bearer $KIBA_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"name":"my-script"}'
-```
+Crie-as no dashboard (**Credentials**), com a sua sessão iniciada. Uma API key nova é uma conexão nova à sua conta, por isso só a pessoa dona da conta pode criá-la: `POST /v1/api-keys` exige a sessão do dashboard e responde `403` (`session_required`) se chegar com uma API key ou com o token de um assistente.
 
 :::warning[Exibida uma única vez]
 A chave em texto puro é devolvida **uma única vez**; o gateway guarda só um hash (SHA-256). Guarde-a ao criá-la.
