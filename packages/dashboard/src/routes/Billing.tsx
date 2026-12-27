@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -29,8 +29,6 @@ import { DailyLimitCard } from "@/components/DailyLimitCard";
 import { RechargeWalletKit } from "@/components/RechargeWalletKit";
 import { useAuth } from "@/lib/auth";
 
-// La wallet de pagos trae el SDK de Privy (pesado): se carga solo al abrir Facturación.
-const PayWallet = lazy(() => import("@/components/paywallet/PayWallet"));
 import "./billing.css";
 
 const QUICK_AMOUNTS = [5, 10, 25, 50, 100];
@@ -147,8 +145,6 @@ export default function Billing() {
           />
         )}
       </div>
-
-      <Suspense fallback={null}>{user && <PayWallet email={user.email} />}</Suspense>
 
       <section className="billing-card billing-topup">
         <img src={MASCOTS.triangulo} alt="" aria-hidden className="billing-topup__mascot" />

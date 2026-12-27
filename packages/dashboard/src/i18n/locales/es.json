@@ -26,7 +26,11 @@
     "menu": "Menú",
     "close_menu": "Cerrar menú",
     "admin_claims": "Reclamos",
-    "external": "Servicios externos"
+    "external": "Servicios externos",
+    "tutorial": "Tutorial",
+    "explore_services": "Explorar servicios",
+    "publisher_panel": "Panel de publicadores",
+    "back_to_account": "Volver a mi cuenta"
   },
   "topbar": {
     "balance": "Saldo:",
@@ -277,7 +281,13 @@
     "help_title": "¿Necesitas ayuda para empezar?",
     "help_text": "Consulta nuestra documentación o contacta a nuestro equipo.",
     "help_view_docs": "Ver documentación",
-    "help_contact": "Contactar soporte"
+    "help_contact": "Contactar soporte",
+    "usage_title": "Tu uso · últimos 7 días",
+    "usage_view_detail": "Ver detalle",
+    "kpi_avg_label": "Costo promedio",
+    "kpi_avg_hint": "Por llamada",
+    "kpi_channel_label": "Canal principal",
+    "kpi_channel_hint": "Vía de integración más usada"
   },
   "connect": {
     "title": "Empezar",
@@ -1137,5 +1147,70 @@
     "verified": "Publicador verificado",
     "verified_hint": "Kiba verificó a quien publica este servicio.",
     "how": "¿Cómo se calcula?"
+  },
+  "settings_dialog": {
+    "title": "Configuración",
+    "close": "Cerrar configuración",
+    "loading": "Cargando…",
+    "sections": {
+      "general": {
+        "label": "General",
+        "desc": "Tu cuenta, tu wallet e identidad."
+      },
+      "usage": {
+        "label": "Uso",
+        "desc": "Cuánto gastas, en qué servicios y por qué canal."
+      },
+      "billing": {
+        "label": "Facturación",
+        "desc": "Tu saldo paga los servicios que usa tu asistente. Recarga cuando lo necesites."
+      },
+      "transactions": {
+        "label": "Transacciones",
+        "desc": "Cada llamada, recarga y reembolso, con su comprobante cuando lo hay."
+      },
+      "wallet": {
+        "label": "Wallet de pagos",
+        "desc": "Vincula una wallet solo para pagar en Kiba. Puedes retirar o revocar cuando quieras."
+      },
+      "credentials": {
+        "label": "Credenciales",
+        "desc": "Quién puede pagar servicios en tu nombre: claves de API y apps conectadas."
+      }
+    }
+  },
+  "tutorial": {
+    "progress": "Tutorial · Paso {{current}} de {{total}}",
+    "close": "Cerrar tutorial",
+    "skip": "Saltar tutorial",
+    "back": "Atrás",
+    "next": "Siguiente",
+    "finish": "Terminar",
+    "reopen_hint": "Puedes volver a este tutorial cuando quieras desde «Tutorial» en el menú.",
+    "steps": {
+      "welcome": {
+        "title": "Te damos la bienvenida a Kiba",
+        "text": "En tres pasos verás cómo tu asistente de IA usa servicios y cómo se pagan con tu saldo.",
+        "points": {
+          "one": "Conectas Kiba a tu asistente una sola vez.",
+          "two": "Pides lo que necesitas en el chat, como siempre.",
+          "three": "Kiba elige el servicio y lo paga con tu saldo."
+        }
+      },
+      "connect": {
+        "title": "Conecta tu asistente",
+        "text": "Añade Kiba a tu asistente. Si prefieres hacerlo después, lo encuentras en «Empezar»."
+      },
+      "try": {
+        "title": "Prueba tu primera llamada",
+        "text": "Elige un servicio, envía la solicitud de ejemplo y mira cómo se cobra paso a paso. Después harás lo mismo desde el chat."
+      },
+      "done": {
+        "title": "Todo listo",
+        "text": "Ya sabes cómo funciona. Esto es lo que puedes hacer ahora.",
+        "results": "Ver lo que te entregan los servicios en Resultados",
+        "services": "Explorar los servicios disponibles"
+      }
+    }
   }
 }

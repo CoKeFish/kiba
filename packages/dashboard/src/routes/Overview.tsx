@@ -55,13 +55,24 @@ export default function Overview() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const { data: balance } = useQuery({ queryKey: ["balance"], queryFn: api.balance });
-  const { data: txs = [] } = useQuery({
-    queryKey: ["transactions"],
-    queryFn: () => api.transactions(5),
+  // Una sola consulta (la misma que usa Uso): de aquí salen los movimientos recientes y el
+  // resumen de uso de los últimos 7 días.
+  const { data: allTxs = [] } = useQuery({
+    queryKey: ["transactions", "usage"],
+    queryFn: () => api.transactions(500),
   });
+  const txs = allTxs.slice(0, 5);
 
-  const callTxs = txs.filter((t) => t.type === "call");
+  const weekAgo = Date.now() / 1000 - 7 * 24 * 60 * 60;
+  const callTxs = allTxs.filter((t) => t.type === "call" && t.created_at >= weekAgo);
   const totalSpend = callTxs.reduce((acc, t) => acc + lamportsToUsd(t.amount_lamports), 0);
+  const avgCost = callTxs.length > 0 ? totalSpend / callTxs.length : 0;
+  const channelCounts = callTxs.reduce<Record<string, number>>((acc, t) => {
+    const ch = t.channel || "—";
+    acc[ch] = (acc[ch] || 0) + 1;
+    return acc;
+  }, {});
+  const topChannel = Object.entries(channelCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "—";
   const name = displayName(user?.email) || t("overview.default_name");
 
   return (
@@ -93,6 +104,13 @@ export default function Overview() {
       </section>
 
       <ConnectPanel compact />
+
+      <div className="overview-usage-head">
+        <h2 className="overview-tx-title">{t("overview.usage_title")}</h2>
+        <Link to="/app/settings/usage" className="overview-tx-link" data-kb-event="inicio: ver detalle de uso">
+          {t("overview.usage_view_detail")} <ArrowUpRight size={14} />
+        </Link>
+      </div>
 
       <div className="overview-kpis">
         <article className="overview-kpi">
@@ -166,6 +184,26 @@ export default function Overview() {
             </div>
           </div>
         </article>
+
+        <article className="overview-kpi">
+          <div className="overview-kpi__row">
+            <div>
+              <p className="overview-kpi__label">{t("overview.kpi_avg_label")}</p>
+              <p className="overview-kpi__value">{formatKibixLabel(usdToKibix(avgCost))}</p>
+              <p className="overview-kpi__hint">{t("overview.kpi_avg_hint")}</p>
+            </div>
+          </div>
+        </article>
+
+        <article className="overview-kpi">
+          <div className="overview-kpi__row">
+            <div>
+              <p className="overview-kpi__label">{t("overview.kpi_channel_label")}</p>
+              <p className="overview-kpi__value">{topChannel.toUpperCase()}</p>
+              <p className="overview-kpi__hint">{t("overview.kpi_channel_hint")}</p>
+            </div>
+          </div>
+        </article>
       </div>
 
       <section className="overview-tx-card">
@@ -174,7 +212,7 @@ export default function Overview() {
             <h2 className="overview-tx-title">{t("overview.tx_title")}</h2>
             <p className="overview-tx-desc">{t("overview.tx_desc")}</p>
           </div>
-          <Link to="/app/transactions" className="overview-tx-link" data-kb-event="inicio: ver todos los movimientos">
+          <Link to="/app/settings/transactions" className="overview-tx-link" data-kb-event="inicio: ver todos los movimientos">
             {t("overview.tx_view_all")} <ArrowUpRight size={14} />
           </Link>
         </div>

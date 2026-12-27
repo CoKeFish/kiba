@@ -1,14 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
   BarChart3,
-  Receipt,
   Inbox,
   Bot,
-  Play,
-  Key,
-  CreditCard,
+  CirclePlay,
   Coins,
   Settings as SettingsIcon,
   LogOut,
@@ -16,7 +13,8 @@ import {
   Tag,
   Rocket,
   Store,
-  ShoppingBag,
+  ArrowLeft,
+  ArrowUpRight,
   Plug,
   Menu,
   X,
@@ -32,19 +30,18 @@ import { formatBalance } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { DemoFab } from "@/components/DemoFab";
+import { tutorialSeen } from "@/lib/tutorial";
 import "./app-layout.css";
 
 // `label` es una clave i18n; se resuelve con t() en el render.
+// Menú del rebrand: lo esencial. Uso, facturación, transacciones, wallet y credenciales viven
+// dentro de Configuración (ventana sobre el panel); el Playground pasó a ser el Tutorial.
 const consumerNav = [
   { to: "/app", label: "nav.overview", icon: LayoutDashboard, end: true },
   { to: "/app/connect", label: "nav.get_started", icon: Plug },
-  { to: "/app/agents", label: "nav.agents", icon: Bot },
-  { to: "/app/playground", label: "nav.playground", icon: Play },
-  { to: "/app/usage", label: "nav.usage", icon: BarChart3 },
-  { to: "/app/transactions", label: "nav.transactions", icon: Receipt },
+  { to: "/app/agents", label: "nav.explore_services", icon: Bot },
   { to: "/app/results", label: "nav.results", icon: Inbox },
-  { to: "/app/credentials", label: "nav.credentials", icon: Key },
-  { to: "/app/billing", label: "nav.billing", icon: CreditCard },
+  { to: "/app/tutorial", label: "nav.tutorial", icon: CirclePlay },
   { to: "/app/settings", label: "nav.settings", icon: SettingsIcon },
 ];
 
@@ -72,6 +69,32 @@ export function AppLayout() {
     ...(mode === "publisher" ? publisherNav : consumerNav),
     ...(user?.is_admin ? [{ to: "/app/admin/claims", label: "nav.admin_claims", icon: ShieldAlert }] : []),
   ];
+
+  // Primera vez que esta cuenta abre el panel: se muestra el tutorial (se puede reabrir desde el menú).
+  useEffect(() => {
+    if (!user || mode !== "consumer") return;
+    if (location.pathname === "/app" && !tutorialSeen(user.id)) navigate("/app/tutorial", { replace: true });
+  }, [user, mode, location.pathname, navigate]);
+
+  // Fondo reactivo: un halo sigue al puntero (se omite si el usuario pidió menos movimiento).
+  const shellRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = shellRef.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let frame = 0;
+    const onMove = (e: PointerEvent) => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        el.style.setProperty("--mx", `${(e.clientX / window.innerWidth) * 100}%`);
+        el.style.setProperty("--my", `${(e.clientY / window.innerHeight) * 100}%`);
+      });
+    };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
 
   // Al cambiar de página se cierra el cajón.
   useEffect(() => {
@@ -109,7 +132,7 @@ export function AppLayout() {
   };
 
   return (
-    <div className="app-shell">
+    <div className="app-shell" ref={shellRef}>
       <div
         className={`app-backdrop${menuOpen ? " is-open" : ""}`}
         onClick={() => setMenuOpen(false)}
@@ -137,53 +160,6 @@ export function AppLayout() {
           </button>
         </div>
 
-        {/* Mode switch — Consumer ⇄ Publisher (same account) */}
-        <div className="app-sidebar__mode">
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: 4,
-              padding: 4,
-              borderRadius: 999,
-              background: "var(--color-bg-soft)",
-              border: "1px solid var(--color-border)",
-            }}
-          >
-            {([
-              { m: "consumer" as DashboardMode, label: t("nav.consumer"), icon: ShoppingBag },
-              { m: "publisher" as DashboardMode, label: t("nav.publisher"), icon: Store },
-            ]).map(({ m, label, icon: Icon }) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => switchMode(m)}
-                data-kb-event="barra: cambiar modo"
-                data-kb-modo={m}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 6,
-                  padding: "7px 8px",
-                  borderRadius: 999,
-                  border: "none",
-                  cursor: "pointer",
-                  fontFamily: "var(--font-sans)",
-                  fontSize: 12,
-                  fontWeight: 700,
-                  background: mode === m ? "var(--color-primary)" : "transparent",
-                  color: mode === m ? "var(--color-primary-fg)" : "var(--color-fg-subtle)",
-                  transition: "all var(--dur-fast) var(--ease-out)",
-                }}
-              >
-                <Icon size={13} />
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
         {/* Nav */}
         <nav className="app-sidebar__nav">
           {nav.map((item) => (
@@ -195,7 +171,7 @@ export function AppLayout() {
                 `app-nav-item${isActive ? " is-active" : ""}`
               }
             >
-              <item.icon size={15} />
+              <item.icon size={18} />
               {t(item.label)}
             </NavLink>
           ))}
@@ -203,6 +179,18 @@ export function AppLayout() {
 
         {/* Bottom: language + user + logout */}
         <div className="app-sidebar__foot">
+          {/* Mismo usuario, dos paneles: el de publicadores se abre desde aquí (antes era un interruptor arriba). */}
+          <button
+            type="button"
+            className="app-nav-item app-sidebar__link"
+            onClick={() => switchMode(mode === "publisher" ? "consumer" : "publisher")}
+            data-kb-event="barra: cambiar modo"
+            data-kb-modo={mode === "publisher" ? "consumer" : "publisher"}
+          >
+            {mode === "publisher" ? <ArrowLeft size={18} /> : <Store size={18} />}
+            {t(mode === "publisher" ? "nav.back_to_account" : "nav.publisher_panel")}
+            {mode !== "publisher" && <ArrowUpRight size={14} className="app-nav-item__ext" />}
+          </button>
           <LanguageSwitcher variant="sidebar" />
           {user?.email && <div className="app-sidebar__email">{user.email}</div>}
           <button type="button" onClick={handleLogout} className="app-logout" data-kb-event="barra: cerrar sesión">
@@ -239,7 +227,7 @@ export function AppLayout() {
               {/* Un solo saldo: lo regalado + la wallet de pagos, ya descontado lo usado. */}
               <strong>{balance ? formatBalance(balance.total_usd) : "—"}</strong>
             </div>
-            <Button size="md" className="whitespace-nowrap" onClick={() => navigate("/app/billing")} data-kb-event="barra: ir a recargar">
+            <Button size="md" className="whitespace-nowrap" onClick={() => navigate("/app/settings/billing")} data-kb-event="barra: ir a recargar">
               {t("topbar.top_up")}
             </Button>
           </div>

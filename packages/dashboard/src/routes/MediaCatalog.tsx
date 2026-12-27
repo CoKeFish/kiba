@@ -162,7 +162,7 @@ function MediaCard({ item, sample }: { item: MediaHit; sample: string }) {
   function openPlayground() {
     const payload = JSON.stringify({ assetId: item.assetId }, null, 2);
     navigate(
-      `/app/playground?service=${encodeURIComponent(item.service)}&payload=${encodeURIComponent(payload)}`,
+      `/app/tutorial?service=${encodeURIComponent(item.service)}&payload=${encodeURIComponent(payload)}`,
     );
   }
 

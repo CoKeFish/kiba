@@ -159,7 +159,7 @@ export default function Agents() {
                     type="button"
                     className="agents-call-btn"
                     onClick={() =>
-                      navigate(`/app/playground?service=${encodeURIComponent(a.service)}`)
+                      navigate(`/app/tutorial?service=${encodeURIComponent(a.service)}`)
                     }
                     data-kb-event="servicios: llamar servicio"
                     data-kb-servicio={a.service}

@@ -256,7 +256,7 @@ export function ConnectPanel({ compact = false }: { compact?: boolean }) {
 
       <p className="connect-foot">
         {t("connect.panel.foot_1")}{" "}
-        <Link to="/app/credentials">{t("connect.panel.foot_link")}</Link>
+        <Link to="/app/settings/credentials">{t("connect.panel.foot_link")}</Link>
         {t("connect.panel.foot_2")}
       </p>
     </div>

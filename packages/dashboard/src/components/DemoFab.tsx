@@ -21,7 +21,7 @@ const DEMO_LINKS: DemoLink[] = [
   { to: "/app/publisher", labelKey: "demo_fab.links.overview" },
   { to: "/app/publisher/payouts", labelKey: "demo_fab.links.payouts" },
   { to: "/app/publisher/analytics", labelKey: "demo_fab.links.analytics" },
-  { to: "/app/transactions", labelKey: "demo_fab.links.transactions" },
+  { to: "/app/settings/transactions", labelKey: "demo_fab.links.transactions" },
   { href: "https://www.npmjs.com/package/kiba-mcp", labelKey: "demo_fab.links.mcp" },
   { href: "https://www.npmjs.com/package/kiba-sdk", labelKey: "demo_fab.links.sdk" },
 ];

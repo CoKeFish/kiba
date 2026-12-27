@@ -26,7 +26,11 @@
     "menu": "Menu",
     "close_menu": "Close menu",
     "admin_claims": "Claims",
-    "external": "External services"
+    "external": "External services",
+    "tutorial": "Tutorial",
+    "explore_services": "Explore services",
+    "publisher_panel": "Publisher panel",
+    "back_to_account": "Back to my account"
   },
   "topbar": {
     "balance": "Balance:",
@@ -277,7 +281,13 @@
     "help_title": "Need help getting started?",
     "help_text": "Check out our docs or reach out to our team.",
     "help_view_docs": "View docs",
-    "help_contact": "Contact support"
+    "help_contact": "Contact support",
+    "usage_title": "Your usage · last 7 days",
+    "usage_view_detail": "View details",
+    "kpi_avg_label": "Average cost",
+    "kpi_avg_hint": "Per call",
+    "kpi_channel_label": "Main channel",
+    "kpi_channel_hint": "Most used integration path"
   },
   "connect": {
     "title": "Get started",
@@ -1137,5 +1147,70 @@
     "verified": "Verified publisher",
     "verified_hint": "Kiba verified who publishes this service.",
     "how": "How is it calculated?"
+  },
+  "settings_dialog": {
+    "title": "Settings",
+    "close": "Close settings",
+    "loading": "Loading…",
+    "sections": {
+      "general": {
+        "label": "General",
+        "desc": "Your account, wallet and identity."
+      },
+      "usage": {
+        "label": "Usage",
+        "desc": "How much you spend, on which services and through which channel."
+      },
+      "billing": {
+        "label": "Billing",
+        "desc": "Your balance pays for the services your assistant uses. Top up whenever you need."
+      },
+      "transactions": {
+        "label": "Transactions",
+        "desc": "Every call, top-up and refund, with its receipt when there is one."
+      },
+      "wallet": {
+        "label": "Pay wallet",
+        "desc": "Link a wallet just for paying on Kiba. You can withdraw or revoke at any time."
+      },
+      "credentials": {
+        "label": "Credentials",
+        "desc": "Who can pay for services on your behalf: API keys and connected apps."
+      }
+    }
+  },
+  "tutorial": {
+    "progress": "Tutorial · Step {{current}} of {{total}}",
+    "close": "Close tutorial",
+    "skip": "Skip tutorial",
+    "back": "Back",
+    "next": "Next",
+    "finish": "Finish",
+    "reopen_hint": "You can come back to this tutorial any time from “Tutorial” in the menu.",
+    "steps": {
+      "welcome": {
+        "title": "Welcome to Kiba",
+        "text": "In three steps you will see how your AI assistant uses services and how they are paid from your balance.",
+        "points": {
+          "one": "You connect Kiba to your assistant once.",
+          "two": "You ask for what you need in the chat, as usual.",
+          "three": "Kiba picks the service and pays for it from your balance."
+        }
+      },
+      "connect": {
+        "title": "Connect your assistant",
+        "text": "Add Kiba to your assistant. If you would rather do it later, you will find it under “Get started”."
+      },
+      "try": {
+        "title": "Try your first call",
+        "text": "Pick a service, send the sample request and watch it being charged step by step. Later you will do the same from the chat."
+      },
+      "done": {
+        "title": "All set",
+        "text": "You know how it works. Here is what you can do now.",
+        "results": "See what services deliver in Results",
+        "services": "Explore the available services"
+      }
+    }
   }
 }

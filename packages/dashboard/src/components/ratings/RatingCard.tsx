@@ -123,7 +123,7 @@ export function RatingCard({ service }: { service: string }) {
       <div className="flex items-center gap-3 flex-wrap">
         <p className="text-sm">{t("ratings.no_wallet")}</p>
         <Link
-          to="/app/billing"
+          to="/app/settings/billing"
           className="text-sm text-[var(--color-primary)] hover:underline"
           data-kb-event="calificaciones: ir a activar la wallet"
         >

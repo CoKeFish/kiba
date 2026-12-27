@@ -1,0 +1,262 @@
+/* Ventanas sobre el panel (Configuración y Tutorial) — vidrio oscuro, estilo rebrand. */
+.kb-dialog-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 60px 24px 24px;
+  background: color-mix(in srgb, #0b0b12 62%, transparent);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  overflow-y: auto;
+}
+
+.kb-dialog {
+  position: relative;
+  width: min(1200px, 100%);
+  min-height: min(720px, calc(100dvh - 84px));
+  display: flex;
+  border-radius: 24px;
+  border: 1.5px solid var(--color-border);
+  background: color-mix(in srgb, #0b0b12 88%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+  backdrop-filter: blur(28px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 14%, transparent),
+    0 40px 120px color-mix(in srgb, #000000 55%, transparent);
+  color: var(--color-fg);
+}
+
+.kb-dialog--tutorial {
+  width: min(1040px, 100%);
+  min-height: 0;
+  flex-direction: column;
+  gap: 20px;
+  padding: 28px 32px;
+}
+
+.kb-dialog__nav {
+  width: 248px;
+  flex-shrink: 0;
+  padding: 28px 16px;
+  border-right: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.kb-dialog__nav-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  padding: 0 12px 14px;
+  margin: 0;
+}
+
+.kb-dialog__tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.kb-dialog__tab:hover {
+  background: color-mix(in srgb, #ffffff 7%, transparent);
+}
+
+.kb-dialog__tab.is-active {
+  color: #ffffff;
+  background: color-mix(in srgb, #ffffff 12%, transparent);
+  border-color: var(--color-border);
+}
+
+.kb-dialog__tab.is-active svg {
+  color: var(--color-primary);
+}
+
+.kb-dialog__body {
+  flex: 1;
+  min-width: 0;
+  padding: 28px 32px 32px;
+}
+
+.kb-dialog__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.kb-dialog__title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  margin: 0 0 6px;
+}
+
+.kb-dialog__subtitle {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-fg-muted);
+}
+
+.kb-dialog__close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-card);
+  color: var(--color-fg);
+  cursor: pointer;
+}
+
+.kb-dialog__close:hover {
+  background: color-mix(in srgb, #ffffff 16%, transparent);
+}
+
+.kb-dialog__divider {
+  height: 1px;
+  margin: 24px 0;
+  background: var(--color-border);
+  border: none;
+}
+
+/* Las páginas que ahora viven dentro de la ventana traían su propio título: se oculta,
+   porque la ventana ya lo muestra (una sola jerarquía de encabezados). */
+.kb-dialog__section > div > header:first-child {
+  display: none;
+}
+
+/* ── Tutorial ── */
+.kb-tutorial__eyebrow {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+
+.kb-tutorial__progress {
+  display: flex;
+  gap: 8px;
+}
+
+.kb-tutorial__progress span {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--color-border);
+}
+
+.kb-tutorial__progress span.is-done {
+  background: var(--color-primary);
+}
+
+.kb-tutorial__text p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--color-fg-muted);
+}
+
+.kb-tutorial__points {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.kb-tutorial__points li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid var(--color-border);
+  background: color-mix(in srgb, #0b0b12 40%, transparent);
+  font-size: 14px;
+}
+
+.kb-tutorial__points svg {
+  flex-shrink: 0;
+  color: var(--color-success);
+}
+
+.kb-tutorial__actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.kb-tutorial__skip {
+  margin-right: auto;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--color-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.kb-tutorial__hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-fg-subtle);
+}
+
+@media (max-width: 900px) {
+  .kb-dialog-scrim {
+    padding: 0;
+  }
+
+  .kb-dialog {
+    flex-direction: column;
+    min-height: 100dvh;
+    border-radius: 0;
+    border: none;
+  }
+
+  .kb-dialog__nav {
+    width: auto;
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 12px;
+    border-right: none;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .kb-dialog__nav-title {
+    display: none;
+  }
+
+  .kb-dialog__tab {
+    white-space: nowrap;
+  }
+
+  .kb-dialog__body,
+  .kb-dialog--tutorial {
+    padding: 20px 16px 28px;
+  }
+}

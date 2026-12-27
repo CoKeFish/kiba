@@ -4,19 +4,13 @@ import Login from "@/routes/Login";
 import Signup from "@/routes/Signup";
 import Overview from "@/routes/Overview";
 import Connect from "@/routes/Connect";
-import Transactions from "@/routes/Transactions";
 import AdminClaims from "@/routes/AdminClaims";
 import Results from "@/routes/Results";
 import ResultDetail from "@/routes/ResultDetail";
 import Rate from "@/routes/Rate";
 import Verify from "@/routes/Verify";
-import Credentials from "@/routes/Credentials";
 import Agents from "@/routes/Agents";
 import MediaCatalog from "@/routes/MediaCatalog";
-import Playground from "@/routes/Playground";
-import Usage from "@/routes/Usage";
-import Billing from "@/routes/Billing";
-import Settings from "@/routes/Settings";
 import PublisherOverview from "@/routes/publisher/Overview";
 import PublisherAgents from "@/routes/publisher/Agents";
 import PublisherAnalytics from "@/routes/publisher/Analytics";
@@ -25,6 +19,8 @@ import PublisherPricing from "@/routes/publisher/Pricing";
 import PublisherPublish from "@/routes/publisher/Publish";
 import PublisherExternal from "@/routes/publisher/External";
 import { PublisherGate } from "@/components/PublisherGate";
+import { SettingsDialog } from "@/components/dialogs/SettingsDialog";
+import { TutorialDialog } from "@/components/dialogs/TutorialDialog";
 import { useAuth } from "@/lib/auth";
 
 function Protected({ children }: { children: React.ReactNode }) {
@@ -46,6 +42,13 @@ function GuestOnly({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+// Páginas que se movieron en el rebrand: se conserva la URL vieja (enlaces guardados, retornos de
+// pasarelas de pago) redirigiendo a la nueva, sin perder la query ni el hash.
+function Moved({ to }: { to: string }) {
+  const { search, hash } = useLocation();
+  return <Navigate to={`${to}${search}${hash}`} replace />;
+}
+
 export default function App() {
   return (
     <Routes>
@@ -61,8 +64,8 @@ export default function App() {
       >
         <Route index element={<Overview />} />
         <Route path="connect" element={<Connect />} />
-        <Route path="usage" element={<Usage />} />
-        <Route path="transactions" element={<Transactions />} />
+        <Route path="usage" element={<Moved to="/app/settings/usage" />} />
+        <Route path="transactions" element={<Moved to="/app/settings/transactions" />} />
         <Route path="admin/claims" element={<AdminClaims />} />
         <Route path="results" element={<Results />} />
         <Route path="results/:id" element={<ResultDetail />} />
@@ -71,13 +74,15 @@ export default function App() {
         <Route path="agents" element={<Agents />} />
         {/* Vista secundaria (no está en el menú): catálogos de medios con licencia. */}
         <Route path="agents/media" element={<MediaCatalog />} />
-        <Route path="playground" element={<Playground />} />
-        <Route path="credentials" element={<Credentials />} />
-        <Route path="billing" element={<Billing />} />
+        <Route path="playground" element={<Moved to="/app/tutorial" />} />
+        {/* El tutorial y Configuración son ventanas sobre el Resumen. */}
+        <Route path="tutorial" element={<><Overview /><TutorialDialog /></>} />
+        <Route path="credentials" element={<Moved to="/app/settings/credentials" />} />
+        <Route path="billing" element={<Moved to="/app/settings/billing" />} />
         {/* /app/platform (Platform Revenue) retirada del dashboard de usuario final:
             mostraba la tesorería/comisión de Kiba — info interna, no una herramienta
             del usuario. Platform.tsx queda sin cablear por si vuelve como vista admin. */}
-        <Route path="settings" element={<Settings />} />
+        <Route path="settings/:section?" element={<><Overview /><SettingsDialog /></>} />
 
         {/* Publisher area — same account, gated by "Become a publisher" onboarding */}
         <Route path="publisher" element={<PublisherGate><PublisherOverview /></PublisherGate>} />
