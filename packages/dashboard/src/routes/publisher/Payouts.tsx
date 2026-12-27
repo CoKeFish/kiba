@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { api, type SettlementRef } from "@/lib/api";
 import { formatUsd, shortSig } from "@/lib/format";
 import { chain } from "@/lib/chain";
-import { serviceToName } from "@/components/AgentManager";
+import { serviceToName } from "@/lib/serviceNames";
 import { Check, Coins, Copy, ExternalLink, Info, Loader2, TrendingUp, Wallet } from "lucide-react";
 import { HoldsCard } from "@/components/publisher/HoldsCard";
 import "./publisher.css";

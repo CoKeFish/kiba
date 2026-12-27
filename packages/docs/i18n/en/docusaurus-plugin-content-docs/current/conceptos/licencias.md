@@ -14,7 +14,7 @@ Your assistant searches every catalog for free with the `search_media` tool and 
 
 | Piece | What it is | Where it is |
 |---|---|---|
-| The file | A signed, expiring download link from the service that sells it | In the assistant's reply and under **Results** in the dashboard |
+| The file | A signed, expiring download link from the service that sells it | In the assistant's reply and under **Requests** in the dashboard |
 | The license document | Plain JSON: buyer, seller, SHA-256 of the file, terms, price | `https://api.kiba.tools/v1/licenses/<id>/document` (public) |
 | The payment | The Stellar transaction that paid for the call. Its `reference` argument is the first 8 bytes of the document's SHA-256 | Explorer link in the reply and in the dashboard |
 | The verification | Checks the document, the payment and the status | `https://app.kiba.tools/verify/<id>` |

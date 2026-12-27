@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { movementToName } from "@/lib/serviceNames";
 import {
   formatUsd,
   formatBalance,
@@ -262,7 +263,7 @@ export default function Billing() {
                         {format(new Date(t2.created_at * 1000), "MMM d, yyyy HH:mm")}
                       </td>
                       <td>
-                        <div>{t2.service || "fake-stripe"}</div>
+                        <div>{movementToName(t2)}</div>
                         {t2.tx_signature && (
                           <a
                             href={explorerUrl(t2.tx_signature)}

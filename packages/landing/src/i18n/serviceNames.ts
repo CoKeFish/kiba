@@ -1,0 +1,58 @@
+/**
+ * Nombres para mostrar de los servicios de Kiba. El identificador (`web-scraper`) es el del
+ * contrato y no cambia. Son los mismos que usa el panel: `service_names` en
+ * packages/dashboard/src/i18n/locales/*.json. Al cambiar uno, se cambian los dos.
+ */
+export const serviceNames: Record<"en" | "es" | "pt", Record<string, string>> = {
+  en: {
+    "translator-pro": "Translator",
+    "price-oracle": "Crypto prices",
+    "yield-hunter": "DeFi yield finder",
+    "risk-auditor": "DeFi risk analysis",
+    "code-reviewer": "Code reviewer",
+    "web-scraper": "Web page reader",
+    "web-brief": "Web page summary",
+    "compara-precios": "Price comparison",
+    "world-clock": "World clock",
+    "randomizer": "Random draws and numbers",
+    "3d-generator": "3D model maker",
+    "music-generator": "Music maker",
+    "media-catalog": "Licensed images and music",
+    "andes-stock": "Andes Stock",
+    "tipos-del-sur": "Tipos del Sur",
+  },
+  es: {
+    "translator-pro": "Traductor",
+    "price-oracle": "Precios de criptomonedas",
+    "yield-hunter": "Buscador de rendimientos DeFi",
+    "risk-auditor": "Análisis de riesgo DeFi",
+    "code-reviewer": "Revisor de código",
+    "web-scraper": "Lector de páginas web",
+    "web-brief": "Resumen de páginas web",
+    "compara-precios": "Comparador de precios",
+    "world-clock": "Hora mundial",
+    "randomizer": "Sorteos y números al azar",
+    "3d-generator": "Creador de modelos 3D",
+    "music-generator": "Creador de música",
+    "media-catalog": "Imágenes y música con licencia",
+    "andes-stock": "Andes Stock",
+    "tipos-del-sur": "Tipos del Sur",
+  },
+  pt: {
+    "translator-pro": "Tradutor",
+    "price-oracle": "Preços de criptomoedas",
+    "yield-hunter": "Buscador de rendimentos DeFi",
+    "risk-auditor": "Análise de risco DeFi",
+    "code-reviewer": "Revisor de código",
+    "web-scraper": "Leitor de páginas web",
+    "web-brief": "Resumo de páginas web",
+    "compara-precios": "Comparador de preços",
+    "world-clock": "Hora mundial",
+    "randomizer": "Sorteios e números aleatórios",
+    "3d-generator": "Criador de modelos 3D",
+    "music-generator": "Criador de música",
+    "media-catalog": "Imagens e música com licença",
+    "andes-stock": "Andes Stock",
+    "tipos-del-sur": "Tipos del Sur",
+  },
+};

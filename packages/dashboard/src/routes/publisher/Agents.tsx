@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { MyAgentsSection, RegisterAgentForm, serviceToName } from "@/components/AgentManager";
+import { MyAgentsSection, RegisterAgentForm } from "@/components/AgentManager";
+import { serviceToName } from "@/lib/serviceNames";
 import { Plus, X } from "lucide-react";
 import "./publisher.css";
 

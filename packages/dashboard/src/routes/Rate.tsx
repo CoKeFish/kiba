@@ -16,6 +16,7 @@ import { RegistrySigner } from "@/components/paywallet/RegistrySigner";
 import { RatingSummary } from "@/components/ratings/RatingCard";
 import { ratingDate, ratingErrorText, useSignRating } from "@/components/ratings/useSignRating";
 import { api, type Rating } from "@/lib/api";
+import { serviceToName } from "@/lib/serviceNames";
 
 export default function Rate() {
   const { id = "" } = useParams();
@@ -57,7 +58,7 @@ export default function Rate() {
             <div className="space-y-2">
               <div className="flex items-center gap-3 flex-wrap">
                 <span className="text-base font-semibold" style={{ fontFamily: "var(--font-display)" }}>
-                  {r.service}
+                  {serviceToName(r.service)}
                 </span>
                 <Badge tone={r.status === "confirmed" ? "success" : r.status === "expired" ? "neutral" : "warning"}>
                   {t(`ratings.page.status.${r.status}`)}

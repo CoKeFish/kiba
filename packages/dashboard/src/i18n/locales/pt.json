@@ -22,7 +22,7 @@
     "consumer": "Consumidor",
     "publisher": "Publicador",
     "logout": "Sair",
-    "results": "Resultados",
+    "results": "Pedidos",
     "menu": "Menu",
     "close_menu": "Fechar menu",
     "admin_claims": "Reclamações",
@@ -149,7 +149,7 @@
       "nothing": "O serviço respondeu sem conteúdo para mostrar. Veja a resposta técnica.",
       "show_json": "Ver resposta técnica (JSON)",
       "hide_json": "Ocultar resposta técnica",
-      "open_result": "Abrir em Resultados"
+      "open_result": "Abrir em Pedidos"
     }
   },
   "billing": {
@@ -730,13 +730,40 @@
       "pending": "Pendente"
     }
   },
+  "service_names": {
+    "translator-pro": "Tradutor",
+    "price-oracle": "Preços de criptomoedas",
+    "yield-hunter": "Buscador de rendimentos DeFi",
+    "risk-auditor": "Análise de risco DeFi",
+    "code-reviewer": "Revisor de código",
+    "web-scraper": "Leitor de páginas web",
+    "web-brief": "Resumo de páginas web",
+    "compara-precios": "Comparador de preços",
+    "world-clock": "Hora mundial",
+    "randomizer": "Sorteios e números aleatórios",
+    "3d-generator": "Criador de modelos 3D",
+    "music-generator": "Criador de música",
+    "media-catalog": "Imagens e música com licença",
+    "andes-stock": "Andes Stock",
+    "tipos-del-sur": "Tipos del Sur"
+  },
+  "movement_names": {
+    "signup-bonus": "Bônus de boas-vindas",
+    "fake-stripe": "Recarga de teste",
+    "credits": "Créditos",
+    "pay-wallet": "Envio da sua wallet",
+    "bre-b": "Bre-B",
+    "paypal": "PayPal",
+    "stellar-usdc": "USDC na Stellar"
+  },
   "results": {
-    "title": "Resultados",
+    "title": "Pedidos",
     "subtitle": "Tudo o que sua IA pediu pelo Kiba fica salvo aqui, mesmo quando o chat parou de esperar.",
-    "card_title": "Resultados salvos",
-    "entries": "{{count}} resultados",
+    "card_title": "Pedidos salvos",
+    "entries_one": "{{count}} pedido",
+    "entries_other": "{{count}} pedidos",
     "loading": "Carregando…",
-    "empty": "Ainda não há resultados. As chamadas do seu assistente de IA aparecerão aqui.",
+    "empty": "Ainda não há pedidos. O que você pedir ao seu assistente de IA pelo Kiba aparecerá aqui.",
     "col": {
       "time": "Hora",
       "service": "Serviço",
@@ -749,8 +776,8 @@
       "error": "Falhou"
     },
     "open": "Abrir",
-    "back": "Todos os resultados",
-    "not_found": "Este resultado não existe ou pertence a outra conta.",
+    "back": "Todos os pedidos",
+    "not_found": "Este pedido não existe ou pertence a outra conta.",
     "onchain": "On-chain",
     "pending_hint": "O serviço ainda está trabalhando. Esta página se atualiza sozinha; você também pode pedir ao seu assistente que consulte o resultado.",
     "content": "Conteúdo",
@@ -763,7 +790,7 @@
       "hint": "Para atender ao seu pedido, {{service}} contratou e pagou outros serviços com o próprio saldo. Cada pagamento tem a sua transação na Stellar.",
       "total": "{{count}} pagamentos, {{amount}} {{label}} no total."
     },
-    "no_preview": "Este resultado ainda não tem pré-visualização; veja a resposta completa abaixo.",
+    "no_preview": "Este pedido ainda não tem pré-visualização; veja a resposta completa abaixo.",
     "files": {
       "download": "Baixar",
       "model_hint": "Arraste para girar o modelo e use a roda para aproximar.",

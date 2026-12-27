@@ -7,6 +7,7 @@ import FeaturedAgents from "../FeaturedAgents.astro";
 import Pricing from "../Pricing.astro";
 import Footer from "../Footer.astro";
 import { getLangFromUrl, useTranslations } from "../../i18n/utils";
+import { serviceNames } from "../../i18n/serviceNames";
 
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
@@ -36,6 +37,7 @@ const catalogStrings = {
   loading: t("catalog.loading"),
   noResults: t("catalog.noresults"),
   readDocs: t("catalog.readdocs"),
+  serviceNames: serviceNames[lang],
 };
 ---
 

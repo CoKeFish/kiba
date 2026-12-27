@@ -6,7 +6,7 @@ import { ArrowLeft, Box, Check, Copy, FileText, Image as ImageIcon, Music, Searc
 import { api, type MediaHit, type MediaType } from "@/lib/api";
 import { formatUsd } from "@/lib/format";
 import { useFontFace } from "@/lib/useFontFace";
-import { serviceToName } from "@/components/AgentManager";
+import { serviceToName } from "@/lib/serviceNames";
 import "./agents.css";
 import "./media.css";
 

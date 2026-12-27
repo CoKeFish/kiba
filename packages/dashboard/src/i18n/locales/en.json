@@ -22,7 +22,7 @@
     "consumer": "Consumer",
     "publisher": "Publisher",
     "logout": "Log out",
-    "results": "Results",
+    "results": "Requests",
     "menu": "Menu",
     "close_menu": "Close menu",
     "admin_claims": "Claims",
@@ -149,7 +149,7 @@
       "nothing": "The service replied with nothing to display. See the technical response.",
       "show_json": "View technical response (JSON)",
       "hide_json": "Hide technical response",
-      "open_result": "Open in Results"
+      "open_result": "Open in Requests"
     }
   },
   "billing": {
@@ -730,13 +730,40 @@
       "pending": "Pending"
     }
   },
+  "service_names": {
+    "translator-pro": "Translator",
+    "price-oracle": "Crypto prices",
+    "yield-hunter": "DeFi yield finder",
+    "risk-auditor": "DeFi risk analysis",
+    "code-reviewer": "Code reviewer",
+    "web-scraper": "Web page reader",
+    "web-brief": "Web page summary",
+    "compara-precios": "Price comparison",
+    "world-clock": "World clock",
+    "randomizer": "Random draws and numbers",
+    "3d-generator": "3D model maker",
+    "music-generator": "Music maker",
+    "media-catalog": "Licensed images and music",
+    "andes-stock": "Andes Stock",
+    "tipos-del-sur": "Tipos del Sur"
+  },
+  "movement_names": {
+    "signup-bonus": "Welcome bonus",
+    "fake-stripe": "Test top-up",
+    "credits": "Credits",
+    "pay-wallet": "Sent from your wallet",
+    "bre-b": "Bre-B",
+    "paypal": "PayPal",
+    "stellar-usdc": "USDC on Stellar"
+  },
   "results": {
-    "title": "Results",
+    "title": "Requests",
     "subtitle": "Everything your AI requested through Kiba is saved here — even when the chat stopped waiting.",
-    "card_title": "Saved results",
-    "entries": "{{count}} results",
+    "card_title": "Saved requests",
+    "entries_one": "{{count}} request",
+    "entries_other": "{{count}} requests",
     "loading": "Loading…",
-    "empty": "No results yet. Calls made from your AI assistant will appear here.",
+    "empty": "No requests yet. What you ask your AI assistant for through Kiba will appear here.",
     "col": {
       "time": "Time",
       "service": "Service",
@@ -749,8 +776,8 @@
       "error": "Failed"
     },
     "open": "Open",
-    "back": "All results",
-    "not_found": "This result doesn't exist or belongs to another account.",
+    "back": "All requests",
+    "not_found": "This request doesn't exist or belongs to another account.",
     "onchain": "On-chain",
     "pending_hint": "The service is still working. This page refreshes on its own; you can also ask your assistant to check the result.",
     "content": "Content",
@@ -763,7 +790,7 @@
       "hint": "To fulfil your request, {{service}} hired and paid other services with its own balance. Each payment has its transaction on Stellar.",
       "total": "{{count}} payments, {{amount}} {{label}} in total."
     },
-    "no_preview": "This result has no preview yet — see the full response below.",
+    "no_preview": "This request has no preview yet — see the full response below.",
     "files": {
       "download": "Download",
       "model_hint": "Drag to rotate the model and scroll to zoom.",

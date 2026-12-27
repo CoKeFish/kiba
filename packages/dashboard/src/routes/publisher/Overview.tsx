@@ -4,7 +4,8 @@ import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
 import { formatUsd } from "@/lib/format";
 import { chain } from "@/lib/chain";
-import { serviceToName, solToUsd } from "@/components/AgentManager";
+import { solToUsd } from "@/components/AgentManager";
+import { serviceToName } from "@/lib/serviceNames";
 import { Activity, Bot, Coins, ExternalLink, Plus, Wallet } from "lucide-react";
 import "./publisher.css";
 

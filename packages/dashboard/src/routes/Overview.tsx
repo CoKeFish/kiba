@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { movementToName } from "@/lib/serviceNames";
 import { useAuth } from "@/lib/auth";
 import {
   formatUsd,
@@ -205,7 +206,7 @@ export default function Overview() {
                         {isTopup ? t("overview.tx_badge_topup") : tx.type}
                       </span>
                       <div className="overview-tx-meta">
-                        <p className="overview-tx-service">{tx.service || "—"}</p>
+                        <p className="overview-tx-service">{movementToName(tx)}</p>
                         <p className="overview-tx-time">
                           {formatDistanceToNow(new Date(tx.created_at * 1000), { addSuffix: true })}
                           {tx.tx_signature && (
