@@ -81,7 +81,7 @@ export function LanguageCycleButton() {
       data-kb-event="idioma: cambiar idioma"
       data-kb-idioma={next}
     >
-      <Globe size={15} />
+      <Globe size={18} />
       {LANG_LABELS[active]}
     </button>
   );

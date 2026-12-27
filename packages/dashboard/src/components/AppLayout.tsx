@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -28,6 +28,7 @@ import { api } from "@/lib/api";
 import { formatBalance } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { LanguageCycleButton } from "@/components/LanguageSwitcher";
+import { DotField } from "@/components/DotField";
 import { DemoFab } from "@/components/DemoFab";
 import { tutorialSeen } from "@/lib/tutorial";
 import "./app-layout.css";
@@ -79,26 +80,6 @@ export function AppLayout() {
     if (location.pathname === "/app" && !tutorialSeen(user.id)) navigate("/app/tutorial", { replace: true });
   }, [user, mode, location.pathname, navigate]);
 
-  // Fondo reactivo: un halo sigue al puntero (se omite si el usuario pidió menos movimiento).
-  const shellRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = shellRef.current;
-    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let frame = 0;
-    const onMove = (e: PointerEvent) => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        el.style.setProperty("--mx", `${(e.clientX / window.innerWidth) * 100}%`);
-        el.style.setProperty("--my", `${(e.clientY / window.innerHeight) * 100}%`);
-      });
-    };
-    window.addEventListener("pointermove", onMove, { passive: true });
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      cancelAnimationFrame(frame);
-    };
-  }, []);
-
   // Al cambiar de página se cierra el cajón.
   useEffect(() => {
     setMenuOpen(false);
@@ -135,7 +116,9 @@ export function AppLayout() {
   };
 
   return (
-    <div className="app-shell" ref={shellRef}>
+    <div className="app-shell">
+      {/* Fondo: halos de color fijos y, encima, la trama de cuadros que crece bajo el cursor. */}
+      <DotField />
       <div
         className={`app-backdrop${menuOpen ? " is-open" : ""}`}
         onClick={() => setMenuOpen(false)}
@@ -183,28 +166,32 @@ export function AppLayout() {
         {/* Bottom: language + user + logout */}
         <div className="app-sidebar__foot">
           {/* Mismo usuario, dos paneles: el de publicadores se abre desde aquí (antes era un interruptor
-              arriba). Quien aún no publica ve la invitación; al entrar le sale el alta de publicador. */}
+              arriba). Quien aún no publica ve la invitación, sin icono (solo la flecha de «abre otro panel»);
+              quien ya publica ve «Ir al panel». */}
           <button
             type="button"
             className="app-nav-item app-sidebar__link"
             onClick={() => switchMode(mode === "publisher" ? "consumer" : "publisher")}
             data-kb-event="barra: cambiar modo"
             data-kb-modo={mode === "publisher" ? "consumer" : "publisher"}
+            title={mode !== "publisher" && user?.is_publisher ? t("nav.publisher_panel") : undefined}
           >
-            {mode === "publisher" ? <ArrowLeft size={18} /> : <Store size={18} />}
-            {t(
-              mode === "publisher"
-                ? "nav.back_to_account"
-                : user?.is_publisher
-                  ? "nav.publisher_panel"
-                  : "nav.become_publisher",
-            )}
-            {mode !== "publisher" && <ArrowUpRight size={14} className="app-nav-item__ext" />}
+            {mode === "publisher" ? <ArrowLeft size={18} /> : user?.is_publisher ? <Store size={18} /> : null}
+            <span className="app-nav-item__label">
+              {t(
+                mode === "publisher"
+                  ? "nav.back_to_account"
+                  : user?.is_publisher
+                    ? "nav.go_to_panel"
+                    : "nav.become_publisher",
+              )}
+            </span>
+            {mode !== "publisher" && <ArrowUpRight size={18} className="app-nav-item__ext" />}
           </button>
           {user?.email && <div className="app-sidebar__email">{user.email}</div>}
           <div className="app-sidebar__session">
             <button type="button" onClick={handleLogout} className="app-logout" data-kb-event="barra: cerrar sesión">
-              <LogOut size={15} />
+              <LogOut size={18} />
               {t("nav.logout")}
             </button>
             <LanguageCycleButton />

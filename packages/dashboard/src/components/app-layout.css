@@ -297,13 +297,12 @@
 /* ============================================================
    REBRAND — liquid glass
    Panel lateral flotante de vidrio, barra superior sin borde y
-   fondo reactivo (halos de color que siguen al puntero).
+   fondo de halos de color fijos con una trama de cuadros que
+   crece bajo el cursor (components/DotField.tsx).
    ============================================================ */
 .app-shell {
   position: relative;
   isolation: isolate;
-  --mx: 70%;
-  --my: 18%;
 }
 
 .app-shell::before {
@@ -313,13 +312,22 @@
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(520px 380px at var(--mx) var(--my), color-mix(in srgb, #236688 70%, transparent), transparent 70%),
+    radial-gradient(520px 380px at 70% 18%, color-mix(in srgb, #236688 70%, transparent), transparent 70%),
     radial-gradient(340px 220px at 26% 8%, color-mix(in srgb, var(--c-yellow) 16%, transparent), transparent 70%),
     radial-gradient(460px 340px at 22% 62%, color-mix(in srgb, var(--c-green) 20%, transparent), transparent 70%),
     radial-gradient(520px 360px at 84% 82%, color-mix(in srgb, var(--c-purple) 34%, transparent), transparent 70%),
     radial-gradient(380px 380px at 0% 92%, color-mix(in srgb, #236688 55%, transparent), transparent 70%),
     var(--color-bg);
-  transition: background-position var(--dur-base) var(--ease-out);
+}
+
+/* Trama de cuadros: sobre los halos y detrás de todo el contenido. */
+.app-dotfield {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
 
 .app-sidebar {
@@ -366,6 +374,19 @@
 .app-nav-item__ext {
   margin-left: auto;
   color: var(--color-fg-subtle);
+}
+
+/* Todos los iconos del menú miden lo mismo y no se encogen cuando el texto ocupa dos líneas. */
+.app-nav-item svg,
+.app-logout svg,
+.app-lang-btn svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.app-nav-item__label {
+  min-width: 0;
 }
 
 .app-sidebar__link {
@@ -445,7 +466,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 12px;
+  padding: 6px 12px 6px 10px;
   border-radius: 999px;
   border: 1px solid var(--color-border);
   background: var(--color-bg-card);
