@@ -300,7 +300,7 @@ test('una llamada que llega al límite recibe 429 con los números del límite',
   assert.equal((await http('POST', '/prueba/pagar', {}, { userId: u.id, usd: 0.7 })).status, 200);
   const r = await http('POST', '/prueba/pagar', {}, { userId: u.id, usd: 0.5 });
   assert.equal(r.status, 429);
-  assert.deepEqual(Object.keys(r.data).sort(), ['code', 'error', 'limitUsd', 'priceUsd', 'remainingUsd', 'resetsAt', 'retryAt', 'spentUsd']);
+  assert.deepEqual(Object.keys(r.data).sort(), ['code', 'error', 'limitUsd', 'limitedBy', 'priceUsd', 'remainingUsd', 'resetsAt', 'retryAt', 'spentUsd']);
   assert.equal(r.data.code, 'daily_limit_reached');
   assert.equal(r.data.limitUsd, 1);
   assert.equal(r.data.spentUsd, 0.7);

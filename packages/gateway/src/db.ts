@@ -1045,6 +1045,23 @@ async function runInit(): Promise<void> {
     `CREATE INDEX IF NOT EXISTS idx_spend_reservations_day ON spend_reservations(user_id, day) WHERE status <> 'released'`,
   );
 
+  // Límite propio de una conexión (un asistente o una API key) y botón de detener (limits.ts).
+  // Sin fila en `connection_limits`, la conexión no tiene límite propio: solo la frena el de la
+  // cuenta. La conexión se nombra como en `spend_reservations.connection_id` (connections.ts).
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS connection_limits (
+      user_id BIGINT NOT NULL REFERENCES users(id),
+      connection_id TEXT NOT NULL,
+      daily_limit_lamports BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      PRIMARY KEY (user_id, connection_id)
+    )
+  `);
+  // Desde cuándo la persona detuvo el gasto de su cuenta (segundos Unix); vacío = no está detenida.
+  await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS spending_stopped_at BIGINT`);
+  // Última vez que un asistente entró con este token (connections.ts), para «último uso» en el panel.
+  await pool.query(`ALTER TABLE oauth_tokens ADD COLUMN IF NOT EXISTS last_used_at BIGINT`);
+
   // Backfills idempotentes (no-op en DB fresca; protegen DBs existentes).
   await pool.query(
     `UPDATE api_keys SET expires_at = created_at + 31536000 WHERE expires_at IS NULL`,
@@ -1066,6 +1083,8 @@ export interface UserRow {
   auto_settle: number;
   /** Límite diario de gasto de la cuenta, en unidades base. null = el valor por defecto (limits.ts). */
   daily_limit_lamports?: number | null;
+  /** Desde cuándo la persona detuvo el gasto de la cuenta (segundos Unix). null = no está detenida. */
+  spending_stopped_at?: number | null;
   /** Privy: id de la server wallet (clave en el TEE de Privy). null = legacy/no migrado. */
   /** Privy: dirección Stellar (G...) de la wallet. null = legacy/no migrado. */
 }

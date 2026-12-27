@@ -214,6 +214,7 @@ test('el rechazo dice el precio, lo que queda, el límite, que no se cobró, cu�
   assert.deepEqual(limitErrorBody(err), {
     error: err.message,
     code: 'daily_limit_reached',
+    limitedBy: 'account',
     limitUsd: 0.05,
     spentUsd: 0.045,
     remainingUsd: 0.005,

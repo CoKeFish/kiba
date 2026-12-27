@@ -77,6 +77,9 @@ test('las llamadas con cuenta entran solo por los caminos conocidos', () => {
 test('nadie fuera de limits.ts toca el cupo del día ni el límite guardado', () => {
   assert.deepEqual(where(/spend_reservations/), ['db.ts', 'limits.ts']);
   assert.deepEqual(where(/daily_limit_lamports/), ['db.ts', 'limits.ts']);
+  // Lo mismo el límite propio de cada conexión y la marca de cuenta detenida.
+  assert.deepEqual(where(/connection_limits/), ['db.ts', 'limits.ts']);
+  assert.deepEqual(where(/spending_stopped_at/), ['db.ts', 'limits.ts']);
   // Devolver dinero por un reclamo no devuelve cupo: retention.ts no sabe del límite.
   assert.equal(/limits/.test(src('retention.ts')), false);
 });
@@ -84,9 +87,22 @@ test('nadie fuera de limits.ts toca el cupo del día ni el límite guardado', ()
 test('el límite solo se cambia desde la ruta del panel; el conector no puede', () => {
   assert.deepEqual(where(/setDailyLimit\(/), ['limits-http.ts', 'limits.ts']);
   assert.equal(/setDailyLimit|limits-http|daily_limit/.test(src('mcp.ts')), false, 'el conector no debe poder cambiar el límite');
-  // La ruta que cambia exige sesión del panel además de identidad.
-  assert.ok(src('limits-http.ts').includes("app.put('/v1/limits', requireAuth, requireHuman,"));
-  assert.equal((src('limits-http.ts').match(/app\.(put|post|patch|delete)\(/g) ?? []).length, 1, 'una sola ruta escribe');
+  // Lo mismo el límite propio de una conexión y el botón de detener y reanudar.
+  for (const fn of ['setConnectionLimit', 'stopSpending', 'resumeSpending']) {
+    assert.deepEqual(where(new RegExp(`\\b${fn}\\(`)), ['limits-http.ts', 'limits.ts'], fn);
+  }
+  assert.equal(/setConnectionLimit|stopSpending|resumeSpending|connection_limits|spending_stopped/.test(src('mcp.ts')), false, 'el conector no debe poder cambiar límites, detener ni reanudar');
+  // Las rutas que escriben son cuatro, y las cuatro exigen sesión del panel además de identidad.
+  const writes = src('limits-http.ts').match(/app\.(put|post|patch|delete)\('[^']+', [^(]*\(/g) ?? [];
+  assert.deepEqual(writes, [
+    "app.put('/v1/limits', requireAuth, requireHuman, async (",
+    "app.put('/v1/limits/connections/:id', requireAuth, requireHuman, async (",
+    "app.post('/v1/limits/stop', requireAuth, requireHuman, async (",
+    "app.post('/v1/limits/resume', requireAuth, requireHuman, async (",
+  ]);
+  assert.equal((src('limits-http.ts').match(/app\.(put|post|patch|delete)\(/g) ?? []).length, 4, 'ninguna otra ruta escribe');
+  // En esas rutas la cuenta es siempre la de la sesión, nunca una que nombre quien llama.
+  assert.equal((src('limits-http.ts').match(/const userId = req\.user!\.id;/g) ?? []).length, 4);
   // `req.user` (la sesión) solo lo pone loadSession, y solo desde la cookie.
   assert.deepEqual(where(/req\.user\s*=[^=]/), ['http-auth.ts']);
   const auth = src('http-auth.ts');
@@ -217,6 +233,34 @@ test('la conexión la pone la autenticación, no quien llama: una sola fuente po
   assert.ok(/INSERT INTO spend_reservations \([^)]*connection_id[^)]*\)/.test(limits));
 });
 
-test('un rechazo por límite no cuenta como fallo del servicio', () => {
-  assert.ok(/SpendLimitError/.test(src('reputation.ts')));
+test('un rechazo por límite o por cuenta detenida no cuenta como fallo del servicio', () => {
+  const r = src('reputation.ts');
+  assert.ok(/if \(isSpendRefusal\(err\) \|\| isSpendRefusalText\(err\.message\)\) return false;/.test(r));
+  const limits = src('limits.ts');
+  assert.ok(/return err instanceof SpendLimitError \|\| err instanceof SpendingStoppedError;/.test(limits));
+  assert.ok(/return text\.startsWith\(LIMIT_MESSAGE_PREFIX\) \|\| text\.startsWith\(STOPPED_MESSAGE_PREFIX\);/.test(limits));
+});
+
+test('al apartar cupo se mira, con la fila de la cuenta tomada y en este orden: detenida, cuenta, conexión', () => {
+  const limits = src('limits.ts');
+  const fn = limits.slice(limits.indexOf('export async function reserveSpend('), limits.indexOf('export async function confirmSpend('));
+  const lock = fn.indexOf('FOR NO KEY UPDATE');
+  const stopped = fn.indexOf('throw new SpendingStoppedError(');
+  const account = fn.indexOf('if (spent + lamports > limit)');
+  const connection = fn.indexOf('if (ownSpent + lamports > ownLimit)');
+  const insert = fn.indexOf('INSERT INTO spend_reservations');
+  assert.ok(lock >= 0 && lock < stopped && stopped < account && account < connection && connection < insert, 'orden de las comprobaciones');
+  // El apagado de emergencia y las llamadas gratis salen antes de mirar nada.
+  assert.ok(fn.indexOf("if (mode === 'off') return null;") < lock && fn.indexOf('if (lamports === 0) return null;') < lock);
+  // Detenida frena también en modo observe: no depende del modo.
+  assert.equal(/mode === 'enforce'[^\n]*SpendingStoppedError|SpendingStoppedError[^\n]*mode ===/.test(fn), false);
+  // La conexión solo se mira si la cuenta dejó pasar: si frenan las dos, se dice la cuenta.
+  assert.ok(fn.includes('if (!refusal && connectionId !== null) {'));
+  // Dentro de la transacción todo se lee con ella (pedir otra conexión a la base la dejaría esperando).
+  const inTx = fn.slice(fn.indexOf('return withTransaction(async (tx) => {'));
+  assert.equal(/\bdb\.prepare\(|\(db,/.test(inTx), false, 'reserveSpend usa `db` dentro de la transacción');
+  // La respuesta HTTP distingue las dos cosas.
+  const http = src('limits-http.ts');
+  assert.ok(/if \(err instanceof SpendingStoppedError\) \{\s*res\.status\(403\)/.test(http));
+  assert.ok(/res\.status\(429\)\.json\(limitErrorBody\(err\)\)/.test(http));
 });
