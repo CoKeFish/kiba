@@ -1,0 +1,12 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="940" height="760" viewBox="0 0 940 760" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Halo azul" filter="url(#filter0_f_0_13)">
+<ellipse cx="470" cy="380" rx="320" ry="230" fill="#236688" fill-opacity="0.28"/>
+</g>
+<defs>
+<filter id="filter0_f_0_13" x="0" y="0" width="940" height="760" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape"/>
+<feGaussianBlur stdDeviation="75" result="effect1_foregroundBlur_0_13"/>
+</filter>
+</defs>
+</svg>

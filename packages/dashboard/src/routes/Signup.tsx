@@ -1,11 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { AuthShell } from "@/components/auth/AuthShell";
-
-import { TitleSparks } from "@/components/auth/TitleSparks";
 
 export default function Signup() {
   const navigate = useNavigate();
@@ -16,13 +13,17 @@ export default function Signup() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // El error es de la contraseña (demasiado corta): se marca ese campo.
+  const [passwordInvalid, setPasswordInvalid] = useState(false);
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (password.length < 8) {
       setError(t("auth.signup.password_too_short"));
+      setPasswordInvalid(true);
       return;
     }
+    setPasswordInvalid(false);
     setLoading(true);
     setError(null);
     try {
@@ -40,45 +41,26 @@ export default function Signup() {
       headerPrompt={t("auth.signup.header_prompt")}
       headerLinkLabel={t("auth.signup.header_link")}
       headerLinkTo="/login"
+      titleLead={t("auth.signup.title_1")}
+      titleMark={t("auth.signup.title_2")}
+      subtitle={t("auth.signup.subtitle")}
       mascot="triangle"
     >
-      <div className="auth-card">
-        <div className="auth-title-wrap">
-          <h1 className="auth-title">
-            <span className="auth-title-create">
-              {t("auth.signup.title_1")}
-              <svg className="auth-squiggle" viewBox="0 0 72 12" aria-hidden="true">
-                <path d="M2 9 C14 2, 28 10, 42 5 S62 7, 70 4" />
-              </svg>
-            </span>{" "}
-            <span className="auth-title-account">
-              {t("auth.signup.title_2")}
-              <TitleSparks />
-            </span>
-          </h1>
-        </div>
-        <p className="auth-subtitle">{t("auth.signup.subtitle")}</p>
-
-        <form onSubmit={onSubmit}>
+      <form className="auth-form" onSubmit={onSubmit}>
           <div className="auth-field">
             <label className="auth-label" htmlFor="email">
               {t("auth.email")}
             </label>
-            <div className="auth-input-wrap">
-              <span className="auth-input-icon">
-                <Mail size={18} strokeWidth={2} />
-              </span>
-              <input
-                id="email"
-                className="auth-input"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoComplete="email"
-                placeholder={t("auth.email_placeholder")}
-              />
-            </div>
+            <input
+              id="email"
+              className="auth-input"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoComplete="email"
+              placeholder={t("auth.email_placeholder")}
+            />
           </div>
 
           <div className="auth-field">
@@ -86,12 +68,9 @@ export default function Signup() {
               {t("auth.password")}
             </label>
             <div className="auth-input-wrap">
-              <span className="auth-input-icon">
-                <Lock size={18} strokeWidth={2} />
-              </span>
               <input
                 id="password"
-                className="auth-input"
+                className="auth-input auth-input--toggle"
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -99,19 +78,29 @@ export default function Signup() {
                 minLength={8}
                 autoComplete="new-password"
                 placeholder={t("auth.password_placeholder_signup")}
+                aria-invalid={passwordInvalid || undefined}
+                aria-describedby={error ? "auth-error" : undefined}
               />
               <button
                 type="button"
                 className="auth-input-toggle"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? t("auth.hide_password") : t("auth.show_password")}
+                aria-pressed={showPassword}
               >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                {showPassword ? t("auth.hide") : t("auth.show")}
               </button>
             </div>
           </div>
 
-          {error && <p className="auth-error">{error}</p>}
+          {error && (
+            <p className="auth-error" id="auth-error" role="alert">
+              <span className="auth-error__icon" aria-hidden="true">
+                !
+              </span>
+              {error}
+            </p>
+          )}
 
           <button type="submit" className="auth-submit" disabled={loading} data-kb-event="registro: crear cuenta">
             {loading ? t("auth.signup.submitting") : t("auth.signup.submit")}
@@ -119,16 +108,15 @@ export default function Signup() {
 
           <div className="auth-divider">
             <span className="auth-divider-line" />
-            <span className="auth-divider-text">{t("auth.or")}</span>
+            <span>{t("auth.or")}</span>
             <span className="auth-divider-line" />
           </div>
 
           <p className="auth-footer-link">
-            {t("auth.signup.footer_prompt")}{" "}
+            {t("auth.signup.footer_prompt")}
             <Link to="/login" data-kb-event="registro: ir a acceso desde el pie">{t("auth.signup.footer_link")}</Link>
           </p>
-        </form>
-      </div>
+      </form>
     </AuthShell>
   );
 }

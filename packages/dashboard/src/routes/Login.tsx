@@ -1,10 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Eye, EyeOff, Lock, Mail } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { AuthShell } from "@/components/auth/AuthShell";
-import { TitleSparks } from "@/components/auth/TitleSparks";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -37,46 +35,27 @@ export default function Login() {
       headerPrompt={t("auth.login.header_prompt")}
       headerLinkLabel={t("auth.login.header_link")}
       headerLinkTo="/signup"
-      headerLinkAccent
-      mascot="heart"
+      titleLead={t("auth.login.title_1")}
+      titleMark={t("auth.login.title_2")}
+      titleStacked
+      subtitle={t("auth.login.subtitle")}
+      mascot="star"
     >
-      <div className="auth-card">
-        <div className="auth-title-wrap">
-          <h1 className="auth-title">
-            <span className="auth-title-create">
-              {t("auth.login.title_1")}
-              <svg className="auth-squiggle auth-squiggle--short" viewBox="0 0 52 12" aria-hidden="true">
-                <path d="M2 9 C12 2, 22 10, 32 5 S44 7, 50 4" />
-              </svg>
-            </span>{" "}
-            <span className="auth-title-account">
-              {t("auth.login.title_2")}
-              <TitleSparks />
-            </span>
-          </h1>
-        </div>
-        <p className="auth-subtitle">{t("auth.login.subtitle")}</p>
-
-        <form onSubmit={onSubmit}>
+      <form className="auth-form" onSubmit={onSubmit}>
           <div className="auth-field">
             <label className="auth-label" htmlFor="email">
               {t("auth.email")}
             </label>
-            <div className="auth-input-wrap">
-              <span className="auth-input-icon">
-                <Mail size={18} strokeWidth={2} />
-              </span>
-              <input
-                id="email"
-                className="auth-input"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoComplete="email"
-                placeholder={t("auth.email_placeholder")}
-              />
-            </div>
+            <input
+              id="email"
+              className="auth-input"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoComplete="email"
+              placeholder={t("auth.email_placeholder")}
+            />
           </div>
 
           <div className="auth-field">
@@ -84,26 +63,26 @@ export default function Login() {
               {t("auth.password")}
             </label>
             <div className="auth-input-wrap">
-              <span className="auth-input-icon">
-                <Lock size={18} strokeWidth={2} />
-              </span>
               <input
                 id="password"
-                className="auth-input"
+                className="auth-input auth-input--toggle"
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 autoComplete="current-password"
                 placeholder={t("auth.password_placeholder_login")}
+                aria-invalid={!!error || undefined}
+                aria-describedby={error ? "auth-error" : undefined}
               />
               <button
                 type="button"
                 className="auth-input-toggle"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? t("auth.hide_password") : t("auth.show_password")}
+                aria-pressed={showPassword}
               >
-                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                {showPassword ? t("auth.hide") : t("auth.show")}
               </button>
             </div>
           </div>
@@ -114,7 +93,14 @@ export default function Login() {
             </a>
           </p>
 
-          {error && <p className="auth-error">{error}</p>}
+          {error && (
+            <p className="auth-error" id="auth-error" role="alert">
+              <span className="auth-error__icon" aria-hidden="true">
+                !
+              </span>
+              {error}
+            </p>
+          )}
 
           <button type="submit" className="auth-submit" disabled={loading} data-kb-event="acceso: iniciar sesión">
             {loading ? t("auth.login.submitting") : t("auth.login.submit")}
@@ -122,16 +108,15 @@ export default function Login() {
 
           <div className="auth-divider">
             <span className="auth-divider-line" />
-            <span className="auth-divider-text">{t("auth.or")}</span>
+            <span>{t("auth.or")}</span>
             <span className="auth-divider-line" />
           </div>
 
           <p className="auth-footer-link">
-            {t("auth.login.footer_prompt")}{" "}
+            {t("auth.login.footer_prompt")}
             <Link to="/signup" data-kb-event="acceso: ir a registro desde el pie">{t("auth.login.footer_link")}</Link>
           </p>
-        </form>
-      </div>
+      </form>
     </AuthShell>
   );
 }

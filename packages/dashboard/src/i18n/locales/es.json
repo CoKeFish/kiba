@@ -50,7 +50,9 @@
     "or": "o",
     "show_password": "Mostrar contraseña",
     "hide_password": "Ocultar contraseña",
-    "footer_copyright": "© 2024 Kiba Technologies, Inc.",
+    "show": "Mostrar",
+    "hide": "Ocultar",
+    "footer_copyright": "© 2026 Kiba Technologies, Inc.",
     "footer_privacy": "Privacidad",
     "footer_terms": "Términos",
     "login": {
