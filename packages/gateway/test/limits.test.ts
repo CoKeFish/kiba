@@ -3,6 +3,8 @@
 //
 // _setup-env.ts establece DATABASE_URL/CHAIN/etc antes de que se carguen los módulos del gateway.
 import { TRUNCATE_SQL } from './_setup-env';
+// Si faltan menos de diez minutos para las 00:00 UTC, espera al cambio de día antes de empezar.
+import { secondsToWaitForNextUtcDay } from './_dia-utc';
 
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -620,4 +622,13 @@ test('una llamada que espera su turno se cuenta con la hora en que entra, no con
     `se anotó con la hora de llegada (${row.created_at}) y no con la de entrada (${Math.floor(releasedAtMs / 1000)})`,
   );
   assert.equal(Number(row.day), utcDay(Number(row.created_at)));
+});
+
+test('las pruebas del límite no empiezan a menos de diez minutos del cambio de día: cuánto esperan según la hora', () => {
+  const at = (h: number, m: number, sec: number) => Date.UTC(2027, 0, 1, h, m, sec);
+  assert.equal(secondsToWaitForNextUtcDay(at(12, 0, 0)), 0, 'a mediodía no se espera');
+  assert.equal(secondsToWaitForNextUtcDay(at(23, 49, 59)), 0, 'a diez minutos y un segundo, tampoco');
+  assert.equal(secondsToWaitForNextUtcDay(at(23, 50, 0)), 602, 'a diez minutos justos: hasta dos segundos después del cambio');
+  assert.equal(secondsToWaitForNextUtcDay(at(23, 59, 59)), 3);
+  assert.equal(secondsToWaitForNextUtcDay(at(0, 0, 0)), 0, 'recién cambiado el día no se espera');
 });

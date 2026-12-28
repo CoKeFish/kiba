@@ -4,6 +4,8 @@
 // _setup-env.ts establece DATABASE_URL/CHAIN/etc antes de que se carguen los módulos del gateway.
 // Debe ir PRIMERO (ESM evalúa imports en orden).
 import { TRUNCATE_SQL } from './_setup-env';
+// Si faltan menos de diez minutos para las 00:00 UTC, espera al cambio de día antes de empezar.
+import './_dia-utc';
 
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
