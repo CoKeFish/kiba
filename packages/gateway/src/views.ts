@@ -9,6 +9,9 @@ function escapeHtml(s: string): string {
   );
 }
 
+/** El panel: ahí viven recuperar contraseña, Privacidad y Términos. */
+const DASHBOARD_URL = (process.env.PUBLIC_DASHBOARD_URL || 'http://localhost:3020').replace(/\/+$/, '');
+
 /* ── Páginas internas del gateway (inicio y panel de prueba) — tema oscuro del rebrand ── */
 
 const css = `
@@ -419,6 +422,10 @@ function authShell(opts: {
   </main>
   <footer class="auth-footer">
     <span>© 2026 Kiba Technologies, Inc.</span>
+    <span class="auth-footer-sep" aria-hidden="true">•</span>
+    <a href="${escapeHtml(DASHBOARD_URL)}/privacy">Privacy</a>
+    <span class="auth-footer-sep" aria-hidden="true">•</span>
+    <a href="${escapeHtml(DASHBOARD_URL)}/terms">Terms</a>
   </footer>
 </div>
 ${AUTH_PW_TOGGLE_SCRIPT}`;
@@ -491,6 +498,7 @@ export function loginView(error?: string, next?: string): string {
   const form = `<form class="auth-form" method="POST" action="${action}">
       ${authEmailField()}
       ${authPasswordField({ autocomplete: 'current-password', placeholder: 'Enter your password', invalid: !!error })}
+      <p class="auth-forgot-wrap"><a href="${escapeHtml(DASHBOARD_URL)}/forgot-password" class="auth-forgot">Forgot password?</a></p>
       ${authError(error)}
       <button type="submit" class="auth-submit">Sign in →</button>
       <div class="auth-divider">

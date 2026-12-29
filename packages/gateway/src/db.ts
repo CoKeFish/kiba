@@ -999,6 +999,19 @@ async function runInit(): Promise<void> {
     `CREATE INDEX IF NOT EXISTS idx_spend_reservations_day ON spend_reservations(user_id, day) WHERE status <> 'released'`,
   );
 
+  // Recuperación de contraseña (password-reset.ts): códigos de un solo uso. Solo se guarda la
+  // huella del código, nunca el código.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS password_resets (
+      token_hash TEXT PRIMARY KEY,
+      user_id BIGINT NOT NULL REFERENCES users(id),
+      expires_at BIGINT NOT NULL,
+      used_at BIGINT,
+      created_at BIGINT NOT NULL
+    )
+  `);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(user_id, created_at)`);
+
   // Backfills idempotentes (no-op en DB fresca; protegen DBs existentes).
   await pool.query(
     `UPDATE api_keys SET expires_at = created_at + 31536000 WHERE expires_at IS NULL`,

@@ -67,6 +67,7 @@ import { assertTopupAllowed, creditStatus, expireCredits, getBalance, getTransac
 import { defaultLimitLamports, defaultLimitProblem, fmtUsd, limitMode } from './limits';
 import { loadSession, requireAuth } from './http-auth';
 import { mountLimitRoutes, sendLimitError } from './limits-http';
+import { mountPasswordRoutes } from './password-http';
 import {
   getPaymentProvider,
   getProvider,
@@ -351,6 +352,9 @@ app.post('/logout', (_req, res) => {
   res.clearCookie('session');
   res.json({ ok: true });
 });
+
+// ─── Recuperación de contraseña: POST /password/forgot y /password/reset ───
+mountPasswordRoutes(app);
 
 // ─── Dashboard ─────────────────────────────────────────────────
 
