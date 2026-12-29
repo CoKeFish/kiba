@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { api } from "@/lib/api";
+import { serviceToName } from "@/lib/serviceNames";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ResultPreview, latestState } from "@/components/results/ResultPreview";
@@ -43,7 +44,7 @@ export default function ResultDetail() {
       ) : (
         <>
           <div className="flex items-center gap-3 flex-wrap">
-            <h1 className="text-2xl font-semibold">{r.service}</h1>
+            <h1 className="text-2xl font-semibold">{serviceToName(r.service)}</h1>
             <Badge tone={statusTone(r.status)}>{t(`results.status.${r.status}`)}</Badge>
           </div>
           <p className="text-sm text-[var(--color-fg-muted)]">
@@ -101,7 +102,7 @@ export default function ResultDetail() {
               </CardHeader>
               <CardBody className="space-y-3">
                 <p className="text-sm text-[var(--color-fg-muted)]">
-                  {t("results.subcalls.hint", { service: r.service })}
+                  {t("results.subcalls.hint", { service: serviceToName(r.service) })}
                 </p>
                 <ol className="space-y-2">
                   {r.subCalls.map((s) => (
@@ -109,7 +110,7 @@ export default function ResultDetail() {
                       <span className="font-mono text-xs text-[var(--color-fg-muted)] whitespace-nowrap">
                         {format(new Date(s.createdAt * 1000), "HH:mm:ss")}
                       </span>
-                      <span className="font-medium">{s.service}</span>
+                      <span className="font-medium">{serviceToName(s.service)}</span>
                       <Badge tone={statusTone(s.status)}>{t(`results.status.${s.status}`)}</Badge>
                       {s.costBaseUnits != null && (
                         <span className="text-[var(--color-fg-muted)]">

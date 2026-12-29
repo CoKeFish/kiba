@@ -14,7 +14,7 @@ O seu assistente busca de graça em todos os catálogos com a ferramenta `search
 
 | Peça | O que é | Onde está |
 |---|---|---|
-| O arquivo | Link de download (assinado, com validade) do serviço que o vende | Na resposta do assistente e em **Resultados** no dashboard |
+| O arquivo | Link de download (assinado, com validade) do serviço que o vende | Na resposta do assistente e em **Pedidos** no dashboard |
 | O documento de licença | JSON simples: comprador, vendedor, SHA-256 do arquivo, termos, preço | `https://api.kiba.tools/v1/licenses/<id>/document` (público) |
 | O pagamento | A transação na Stellar que pagou a chamada. Seu argumento `reference` são os primeiros 8 bytes do SHA-256 do documento | Link para o explorador na resposta e no dashboard |
 | A verificação | Confere o documento, o pagamento e o estado | `https://app.kiba.tools/verify/<id>` |

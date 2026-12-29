@@ -16,7 +16,7 @@ import {
   YAxis,
 } from "recharts";
 import { api } from "@/lib/api";
-import { serviceToName } from "@/components/AgentManager";
+import { serviceToName } from "@/lib/serviceNames";
 import {
   formatUsd,
   lamportsToUsd,
@@ -51,7 +51,7 @@ function dayKey(ts: number): string {
 }
 
 export default function Usage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { data: txs = [], isLoading } = useQuery({
     queryKey: ["transactions", "usage"],
     queryFn: () => api.transactions(500),
@@ -102,18 +102,19 @@ export default function Usage() {
   }, [calls]);
 
   const byAgent = useMemo(() => {
-    const buckets: Record<string, { name: string; label: string; value: number; calls: number }> =
+    const buckets: Record<string, { id: string; name: string; value: number; calls: number }> =
       {};
     for (const t of calls) {
       const k = t.service || "unknown";
       if (!buckets[k]) {
-        buckets[k] = { name: k, label: serviceToName(k), value: 0, calls: 0 };
+        buckets[k] = { id: k, name: serviceToName(k), value: 0, calls: 0 };
       }
       buckets[k].value += usdToKibix(lamportsToUsd(t.amount_lamports));
       buckets[k].calls += 1;
     }
     return Object.values(buckets).sort((a, b) => b.value - a.value);
-  }, [calls]);
+    // El nombre de cada servicio depende del idioma.
+  }, [calls, i18n.language]);
 
   return (
     <div className="usage-page">
@@ -243,7 +244,7 @@ export default function Usage() {
                     <Pie
                       data={byAgent}
                       dataKey="value"
-                      nameKey="label"
+                      nameKey="name"
                       cx="50%"
                       cy="50%"
                       outerRadius={88}
@@ -251,7 +252,7 @@ export default function Usage() {
                       paddingAngle={2}
                     >
                       {byAgent.map((slice, i) => (
-                        <Cell key={slice.name} fill={PALETTE[i % PALETTE.length]} />
+                        <Cell key={slice.id} fill={PALETTE[i % PALETTE.length]} />
                       ))}
                     </Pie>
                     <Tooltip

@@ -22,7 +22,7 @@
     "consumer": "Consumidor",
     "publisher": "Publicador",
     "logout": "Cerrar sesión",
-    "results": "Resultados",
+    "results": "Pedidos",
     "menu": "Menú",
     "close_menu": "Cerrar menú",
     "admin_claims": "Reclamos",
@@ -159,7 +159,7 @@
       "nothing": "El servicio respondió sin contenido para mostrar. Mira la respuesta técnica.",
       "show_json": "Ver respuesta técnica (JSON)",
       "hide_json": "Ocultar respuesta técnica",
-      "open_result": "Abrir en Resultados"
+      "open_result": "Abrir en Pedidos"
     }
   },
   "billing": {
@@ -746,13 +746,57 @@
       "pending": "Pendiente"
     }
   },
+  "service_names": {
+    "translator-pro": "Traductor",
+    "price-oracle": "Precios de criptomonedas",
+    "yield-hunter": "Buscador de rendimientos DeFi",
+    "risk-auditor": "Análisis de riesgo DeFi",
+    "code-reviewer": "Revisor de código",
+    "web-scraper": "Lector de páginas web",
+    "web-brief": "Resumen de páginas web",
+    "compara-precios": "Comparador de precios",
+    "world-clock": "Hora mundial",
+    "randomizer": "Sorteos y números al azar",
+    "3d-generator": "Creador de modelos 3D",
+    "music-generator": "Creador de música",
+    "media-catalog": "Imágenes y música con licencia",
+    "andes-stock": "Andes Stock",
+    "tipos-del-sur": "Tipos del Sur"
+  },
+  "service_descriptions": {
+    "translator-pro": "Traduce textos entre español, inglés, portugués, francés, alemán, japonés y chino. Respeta nombres, números y saltos de línea. El precio depende del largo del texto.",
+    "price-oracle": "Demostración: consulta el precio de una o varias criptomonedas. Responde con precios de ejemplo, no con los del mercado.",
+    "yield-hunter": "Demostración: compara cuánto rinde un token en varios protocolos DeFi de Stellar. Usa datos de ejemplo; no sirve para decidir una inversión.",
+    "risk-auditor": "Demostración: da un puntaje de riesgo a uno o varios protocolos DeFi de Stellar y explica por qué. Usa datos de ejemplo; no es una auditoría real.",
+    "code-reviewer": "Demostración: busca en tu código unos pocos patrones problemáticos y te dice en qué línea están. Es una revisión muy básica; no reemplaza una real.",
+    "web-scraper": "Lee una página web, incluso muchas que tu asistente no puede abrir, y te devuelve el texto limpio o los datos que pidas, como precios o existencias.",
+    "web-brief": "Resume una página web en tu idioma y destaca sus datos clave. Para hacerlo contrata y paga a otros servicios de Kiba.",
+    "compara-precios": "Compara el precio de un producto en Éxito, Falabella y Alkosto (Colombia) y te dice dónde está más barato, con los enlaces. Si una tienda no responde, usa un precio de referencia y lo indica.",
+    "world-clock": "Te dice la hora en cualquier ciudad y encuentra el mejor horario para una reunión entre equipos de distintos países.",
+    "randomizer": "Elige un número al azar, lanza dados o una moneda, saca un ganador de una lista o la mezcla.",
+    "3d-generator": "Crea un modelo 3D a partir de un texto o una foto. Tarda entre 1 y 3 minutos y lo descargas en GLB, FBX u OBJ.",
+    "music-generator": "Crea una canción de hasta unos 3 minutos, o un clip de 30 segundos, a partir de un texto. Con letra o solo instrumental, en MP3.",
+    "media-catalog": "Imágenes, fondos y clips de música de un creador independiente para tus videos, publicaciones y apps. Cada archivo tiene su precio e incluye licencia.",
+    "andes-stock": "Fotos y música de América Latina, con licencia estándar o ampliada. Cada archivo tiene su precio.",
+    "tipos-del-sur": "Fuentes tipográficas para logos, menús, sitios web y juegos. Cada una tiene su precio y su licencia: escritorio, escritorio y web, o completa."
+  },
+  "movement_names": {
+    "signup-bonus": "Bono de bienvenida",
+    "fake-stripe": "Recarga de prueba",
+    "credits": "Créditos",
+    "pay-wallet": "Envío desde tu wallet",
+    "bre-b": "Bre-B",
+    "paypal": "PayPal",
+    "stellar-usdc": "USDC en Stellar"
+  },
   "results": {
-    "title": "Resultados",
+    "title": "Pedidos",
     "subtitle": "Todo lo que tu IA pidió a través de Kiba queda guardado aquí, aunque el chat haya dejado de esperar.",
-    "card_title": "Resultados guardados",
-    "entries": "{{count}} resultados",
+    "card_title": "Pedidos guardados",
+    "entries_one": "{{count}} pedido",
+    "entries_other": "{{count}} pedidos",
     "loading": "Cargando…",
-    "empty": "Aún no hay resultados. Las llamadas de tu asistente de IA aparecerán aquí.",
+    "empty": "Aún no hay pedidos. Lo que le pidas a tu asistente de IA a través de Kiba aparecerá aquí.",
     "col": {
       "time": "Hora",
       "service": "Servicio",
@@ -765,8 +809,8 @@
       "error": "Falló"
     },
     "open": "Abrir",
-    "back": "Todos los resultados",
-    "not_found": "Este resultado no existe o pertenece a otra cuenta.",
+    "back": "Todos los pedidos",
+    "not_found": "Este pedido no existe o pertenece a otra cuenta.",
     "onchain": "On-chain",
     "pending_hint": "El servicio sigue trabajando. Esta página se actualiza sola; también puedes pedirle a tu asistente que consulte el resultado.",
     "content": "Contenido",
@@ -779,7 +823,7 @@
       "hint": "Para atender tu pedido, {{service}} contrató y pagó a otros servicios con su propio saldo. Cada pago tiene su transacción en Stellar.",
       "total": "{{count}} pagos, {{amount}} {{label}} en total."
     },
-    "no_preview": "Este resultado aún no tiene vista previa; mira la respuesta completa abajo.",
+    "no_preview": "Este pedido aún no tiene vista previa; mira la respuesta completa abajo.",
     "files": {
       "download": "Descargar",
       "model_hint": "Arrastra para girar el modelo y usa la rueda para acercar.",
@@ -1225,7 +1269,7 @@
       "done": {
         "title": "Todo listo",
         "text": "Ya sabes cómo funciona. Esto es lo que puedes hacer ahora.",
-        "results": "Ver lo que te entregan los servicios en Resultados",
+        "results": "Ver lo que te entregan los servicios en Pedidos",
         "services": "Explorar los servicios disponibles"
       }
     }

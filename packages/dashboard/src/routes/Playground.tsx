@@ -5,7 +5,8 @@ import { api, type Agent, type LicenseSummary, type X402Trace } from "@/lib/api"
 import { ResponseSummary } from "@/components/results/ResponseSummary";
 import { formatKibix, formatUsd, usdToKibix, KIBIX_LABEL } from "@/lib/format";
 import { chain } from "@/lib/chain";
-import { serviceToName, solToUsd } from "@/components/AgentManager";
+import { solToUsd } from "@/components/AgentManager";
+import { serviceToName } from "@/lib/serviceNames";
 import { DEMO_AGENTS } from "@/lib/demoAgents";
 import { mascotFor } from "@/lib/agentMascots";
 import { Bot, Play } from "lucide-react";
@@ -120,7 +121,7 @@ function buildFlowSteps(
     {
       title: t("playground.flow.quote_title"),
       detail: quote
-        ? `${service} · ${(Number(quote.quote.amount) / chain.baseUnitsPerToken).toFixed(4)} ${chain.asset}`
+        ? `${serviceToName(service)} · ${(Number(quote.quote.amount) / chain.baseUnitsPerToken).toFixed(4)} ${chain.asset}`
         : t("playground.flow.quote_waiting"),
       done: !!quote,
     },

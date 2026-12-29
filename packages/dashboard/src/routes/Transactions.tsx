@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api, type Transaction } from "@/lib/api";
+import { movementToName } from "@/lib/serviceNames";
 import { Card, CardBody, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
@@ -105,7 +106,7 @@ export default function Transactions() {
                       </Badge>
                     </Td>
                     <Td label={t("transactions.col.service_channel")}>
-                      <div className="text-sm">{tx.service || "—"}</div>
+                      <div className="text-sm">{movementToName(tx)}</div>
                       {tx.channel && (
                         <div className="text-xs text-[var(--color-fg-muted)] uppercase tracking-wider">
                           {tx.channel}

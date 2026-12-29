@@ -9,7 +9,7 @@ import { ExternalLink } from "lucide-react";
 import { api, type Hold } from "@/lib/api";
 import { chain } from "@/lib/chain";
 import { formatUsd, lamportsToUsd } from "@/lib/format";
-import { serviceToName } from "@/components/AgentManager";
+import { serviceToName } from "@/lib/serviceNames";
 
 const day = (unix: number) => format(new Date(unix * 1000), "MMM d");
 

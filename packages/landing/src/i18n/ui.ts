@@ -2,7 +2,7 @@
 // `en` es la FUENTE DE VERDAD: tiene TODAS las claves. `es` y `pt` (Brasil) las traducen.
 // NO se traducen: marca/técnico (Kiba, Kibix, Stellar, USDC, USD, XLM, MCP, x402,
 // Soroban, SDK, API, Claude, Cursor, Claude Code, Windows, macOS, Linux, Freighter),
-// nombres de agentes, direcciones, snippets de código y URLs.
+// direcciones, snippets de código y URLs. Los nombres de los servicios están en serviceTexts.ts.
 
 import { home } from "./home";
 

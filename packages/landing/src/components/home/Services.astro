@@ -3,9 +3,12 @@
 // nombres de cada grupo se actualizan solos al cargar la página con el catálogo
 // en vivo (GET {BACKEND}/agents). Lo que se pinta aquí es el respaldo si esa
 // consulta falla. Un servicio nuevo que no esté en GROUP_OF cae en «Extra».
+// Cada servicio se muestra con el nombre para personas de i18n/serviceTexts.ts (el
+// mismo del panel); uno que no esté ahí muestra su identificador.
 import { Globe, Languages, Sparkles, FileCheck2, CodeXml, Shapes } from "lucide-react";
 import { getLangFromUrl, useTranslations } from "../../i18n/utils";
 import { localeOf, usd } from "./format";
+import { serviceTexts } from "../../i18n/serviceTexts";
 
 const lang = getLangFromUrl(Astro.url);
 const t = useTranslations(lang);
@@ -27,7 +30,10 @@ const notes: Record<string, string> = {
   "compara-precios": t("home.services.note.compara"),
   "tipos-del-sur": t("home.services.note.tipos"),
 };
-const label = (service: string) => (notes[service] ? `${service} (${notes[service]})` : service);
+const texts = serviceTexts[lang];
+const names = Object.fromEntries(Object.entries(texts).map(([id, text]) => [id, text.name]));
+const nameOf = (service: string) => (Object.hasOwn(texts, service) ? texts[service].name : service);
+const label = (service: string) => (notes[service] ? `${nameOf(service)} (${notes[service]})` : nameOf(service));
 
 const groupOf = Object.fromEntries(groups.flatMap((g) => g.services.map((s) => [s, g.id])));
 const count = groups.reduce((n, g) => n + g.services.length, 0);
@@ -46,6 +52,7 @@ const title = t("home.services.title")
   data-locale={localeOf(lang)}
   data-group-of={JSON.stringify(groupOf)}
   data-notes={JSON.stringify(notes)}
+  data-names={JSON.stringify(names)}
 >
   <img class="hm-services__halo" src="/home/halo-servicios-azul.png" alt="" width="590" height="760" loading="lazy" />
   <div class="hm-wrap">
@@ -79,6 +86,7 @@ const title = t("home.services.title")
     const { backend, locale } = section.dataset;
     const groupOf: Record<string, string> = JSON.parse(section.dataset.groupOf ?? "{}");
     const notes: Record<string, string> = JSON.parse(section.dataset.notes ?? "{}");
+    const names: Record<string, string> = JSON.parse(section.dataset.names ?? "{}");
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 6000);
 
@@ -115,7 +123,8 @@ const title = t("home.services.title")
           const chip = document.createElement("li");
           chip.className = "hm-chip";
           chip.dataset.service = service;
-          chip.textContent = notes[service] ? `${service} (${notes[service]})` : service;
+          const name = Object.hasOwn(names, service) ? names[service] : service;
+          chip.textContent = notes[service] ? `${name} (${notes[service]})` : name;
           list.appendChild(chip);
         });
         section.querySelectorAll<HTMLElement>("[data-svc-group]").forEach((card) => {

@@ -22,7 +22,7 @@
     "consumer": "Consumer",
     "publisher": "Publisher",
     "logout": "Log out",
-    "results": "Results",
+    "results": "Requests",
     "menu": "Menu",
     "close_menu": "Close menu",
     "admin_claims": "Claims",
@@ -159,7 +159,7 @@
       "nothing": "The service replied with nothing to display. See the technical response.",
       "show_json": "View technical response (JSON)",
       "hide_json": "Hide technical response",
-      "open_result": "Open in Results"
+      "open_result": "Open in Requests"
     }
   },
   "billing": {
@@ -746,13 +746,57 @@
       "pending": "Pending"
     }
   },
+  "service_names": {
+    "translator-pro": "Translator",
+    "price-oracle": "Crypto prices",
+    "yield-hunter": "DeFi yield finder",
+    "risk-auditor": "DeFi risk analysis",
+    "code-reviewer": "Code reviewer",
+    "web-scraper": "Web page reader",
+    "web-brief": "Web page summary",
+    "compara-precios": "Price comparison",
+    "world-clock": "World clock",
+    "randomizer": "Random draws and numbers",
+    "3d-generator": "3D model maker",
+    "music-generator": "Music maker",
+    "media-catalog": "Licensed images and music",
+    "andes-stock": "Andes Stock",
+    "tipos-del-sur": "Tipos del Sur"
+  },
+  "service_descriptions": {
+    "translator-pro": "Translates text between English, Spanish, Portuguese, French, German, Japanese and Chinese. Keeps names, numbers and line breaks. The price depends on the length of the text.",
+    "price-oracle": "Demo: looks up the price of one or more cryptocurrencies. It answers with sample prices, not market prices.",
+    "yield-hunter": "Demo: compares how much a token earns across DeFi protocols on Stellar. It uses sample data; don't base an investment on it.",
+    "risk-auditor": "Demo: gives a risk score to one or more DeFi protocols on Stellar and explains why. It uses sample data; it is not a real audit.",
+    "code-reviewer": "Demo: looks for a few problematic patterns in your code and tells you which line they are on. It is a very basic check; it does not replace a real review.",
+    "web-scraper": "Reads a web page, including many your assistant can't open, and returns clean text or the data you ask for, such as prices or stock.",
+    "web-brief": "Summarizes a web page in your language and highlights its key facts. To do it, it hires and pays other Kiba services.",
+    "compara-precios": "Compares the price of a product at Éxito, Falabella and Alkosto (Colombia) and tells you where it is cheapest, with links. If a store doesn't respond, it uses a reference price and says so.",
+    "world-clock": "Tells you the time in any city and finds the best slot for a meeting between teams in different countries.",
+    "randomizer": "Picks a random number, rolls dice, flips a coin, draws a winner from a list or shuffles it.",
+    "3d-generator": "Creates a 3D model from a text or a photo. It takes 1 to 3 minutes and you download it as GLB, FBX or OBJ.",
+    "music-generator": "Creates a song of up to about 3 minutes, or a 30-second clip, from a text. With lyrics or instrumental only, as an MP3.",
+    "media-catalog": "Images, backgrounds and music clips from an independent creator for your videos, posts and apps. Each file has its own price and comes with a license.",
+    "andes-stock": "Photos and music from Latin America, with a standard or extended license. Each file has its own price.",
+    "tipos-del-sur": "Fonts for logos, menus, websites and games. Each one has its own price and license: desktop, desktop and web, or full."
+  },
+  "movement_names": {
+    "signup-bonus": "Welcome bonus",
+    "fake-stripe": "Test top-up",
+    "credits": "Credits",
+    "pay-wallet": "Sent from your wallet",
+    "bre-b": "Bre-B",
+    "paypal": "PayPal",
+    "stellar-usdc": "USDC on Stellar"
+  },
   "results": {
-    "title": "Results",
+    "title": "Requests",
     "subtitle": "Everything your AI requested through Kiba is saved here — even when the chat stopped waiting.",
-    "card_title": "Saved results",
-    "entries": "{{count}} results",
+    "card_title": "Saved requests",
+    "entries_one": "{{count}} request",
+    "entries_other": "{{count}} requests",
     "loading": "Loading…",
-    "empty": "No results yet. Calls made from your AI assistant will appear here.",
+    "empty": "No requests yet. What you ask your AI assistant for through Kiba will appear here.",
     "col": {
       "time": "Time",
       "service": "Service",
@@ -765,8 +809,8 @@
       "error": "Failed"
     },
     "open": "Open",
-    "back": "All results",
-    "not_found": "This result doesn't exist or belongs to another account.",
+    "back": "All requests",
+    "not_found": "This request doesn't exist or belongs to another account.",
     "onchain": "On-chain",
     "pending_hint": "The service is still working. This page refreshes on its own; you can also ask your assistant to check the result.",
     "content": "Content",
@@ -779,7 +823,7 @@
       "hint": "To fulfil your request, {{service}} hired and paid other services with its own balance. Each payment has its transaction on Stellar.",
       "total": "{{count}} payments, {{amount}} {{label}} in total."
     },
-    "no_preview": "This result has no preview yet — see the full response below.",
+    "no_preview": "This request has no preview yet — see the full response below.",
     "files": {
       "download": "Download",
       "model_hint": "Drag to rotate the model and scroll to zoom.",
@@ -1225,7 +1269,7 @@
       "done": {
         "title": "All set",
         "text": "You know how it works. Here is what you can do now.",
-        "results": "See what services deliver in Results",
+        "results": "See what services deliver in Requests",
         "services": "Explore the available services"
       }
     }

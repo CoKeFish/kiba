@@ -14,7 +14,7 @@ Tu asistente busca gratis en todos los catálogos con la herramienta `search_med
 
 | Pieza | Qué es | Dónde está |
 |---|---|---|
-| El archivo | Enlace de descarga (firmado, con caducidad) del servicio que lo vende | En la respuesta del asistente y en **Resultados** del dashboard |
+| El archivo | Enlace de descarga (firmado, con caducidad) del servicio que lo vende | En la respuesta del asistente y en **Pedidos** del dashboard |
 | El documento de licencia | JSON plano: comprador, vendedor, SHA-256 del archivo, términos, precio | `https://api.kiba.tools/v1/licenses/<id>/document` (público) |
 | El pago | La transacción en Stellar que pagó la llamada. Su argumento `reference` son los primeros 8 bytes del SHA-256 del documento | Enlace al explorador en la respuesta y en el dashboard |
 | La verificación | Comprueba el documento, el pago y el estado | `https://app.kiba.tools/verify/<id>` |

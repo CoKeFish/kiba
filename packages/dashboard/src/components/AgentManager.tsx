@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, type MyAgent } from "@/lib/api";
 import { formatUsd } from "@/lib/format";
 import { chain } from "@/lib/chain";
+import { serviceToName } from "@/lib/serviceNames";
 import { Check, ChevronDown, ChevronUp, Circle, ExternalLink, Pencil, RefreshCw, Trash2, X } from "lucide-react";
 import { TrustChips } from "@/components/TrustChips";
 import "./agent-manager.css";
@@ -14,13 +15,6 @@ import "./agent-manager.css";
 export const solToUsd = (sol: number) => sol * chain.usdRate;
 export const usdToLamports = (usd: number) =>
   Math.floor((usd / chain.usdRate) * chain.baseUnitsPerToken);
-
-export function serviceToName(service: string): string {
-  return service
-    .split(/[-_]/)
-    .map((s) => s.charAt(0).toUpperCase() + s.slice(1))
-    .join(" ");
-}
 
 const explorerWallet = (addr: string) => chain.explorerAddr(addr);
 const explorerTx = (sig: string) => chain.explorerTx(sig);
@@ -457,7 +451,7 @@ function EditAgentRow({
 
   return (
     <div className="am-agent am-agent--edit">
-      <p className="am-edit-title">{t("agent_manager.edit.title", { name: agent.service })}</p>
+      <p className="am-edit-title">{t("agent_manager.edit.title", { name: serviceToName(agent.service) })}</p>
       <div className="am-form">
         <div className="am-field">
           <label htmlFor={`ep-${agent.service}`}>{t("agent_manager.edit.endpoint_label")}</label>

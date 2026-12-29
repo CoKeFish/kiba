@@ -97,7 +97,7 @@ curl -si -X POST https://agent-web.kiba.tools/service -H 'content-type: applicat
 ### Pruébalo tú mismo (gratis, testnet)
 
 1. Entra en [app.kiba.tools](https://app.kiba.tools), crea tu cuenta con tu correo y recarga saldo de prueba en Facturación (Bre-B en modo de prueba, sin dinero real).
-2. En Playground elige `compara-precios` y escribe un producto, o `web-brief` con una URL. Verás la respuesta y, en Resultados, los pagos que el servicio hizo a otros, cada uno con su transacción.
+2. En Playground elige **Comparador de precios** (`compara-precios`) y escribe un producto, o **Resumen de páginas web** (`web-brief`) con una URL. Verás la respuesta y, en Pedidos, los pagos que el servicio hizo a otros, cada uno con su transacción.
 3. Con tu asistente: en Claude agrega el conector `https://api.kiba.tools/mcp` en Ajustes › Conectores, o instala [`kiba-mcp`](https://www.npmjs.com/package/kiba-mcp) en cualquier cliente MCP ([guía](https://docs.kiba.tools/conecta-tu-asistente/claude)), y pregunta: *"¿Dónde está más barato el iPhone 16 de 128 GB en Colombia? Usa el servicio compara-precios de Kiba"*.
 
 ### Experiencia de producto

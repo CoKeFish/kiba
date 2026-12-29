@@ -14,6 +14,7 @@ import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/compon
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api, type Claim } from "@/lib/api";
+import { serviceToName } from "@/lib/serviceNames";
 import { useAuth } from "@/lib/auth";
 import { formatUsd, lamportsToUsd } from "@/lib/format";
 
@@ -68,7 +69,7 @@ export default function AdminClaims() {
               {closed.map((c) => (
                 <li key={c.id} className="py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                   <Badge tone={c.status === "refunded" ? "success" : "neutral"}>{t(`claims.status.${c.status}`)}</Badge>
-                  <span>{c.service}</span>
+                  <span title={c.service}>{serviceToName(c.service)}</span>
                   <span className="text-[var(--color-fg-muted)]">{c.userEmail}</span>
                   <span className="tabular-nums ml-auto">
                     {c.status === "refunded"
@@ -109,7 +110,7 @@ function OpenClaim({ claim }: { claim: Claim }) {
   return (
     <article className="rounded-md border border-[var(--color-border)] p-4 space-y-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
-        <span className="font-semibold">{claim.service}</span>
+        <span className="font-semibold" title={claim.service}>{serviceToName(claim.service)}</span>
         <span className="tabular-nums">{formatUsd(lamportsToUsd(claim.amountBaseUnits))}</span>
         <span className="text-[var(--color-fg-muted)]">{claim.userEmail}</span>
         <span className="text-xs text-[var(--color-fg-muted)] ml-auto">

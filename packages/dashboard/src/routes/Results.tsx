@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { api, type CallResult } from "@/lib/api";
+import { serviceToName } from "@/lib/serviceNames";
 import { Card, CardBody, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
@@ -57,7 +58,7 @@ export default function Results() {
                     <Td label={t("results.col.time")} className="text-xs text-[var(--color-fg-muted)] font-mono whitespace-nowrap">
                       {format(new Date(r.createdAt * 1000), "MMM d, HH:mm:ss")}
                     </Td>
-                    <Td label={t("results.col.service")} className="text-sm">{r.service}</Td>
+                    <Td label={t("results.col.service")} className="text-sm">{serviceToName(r.service)}</Td>
                     <Td label={t("results.col.status")}>
                       <Badge tone={statusTone(r.status)}>{t(`results.status.${r.status}`)}</Badge>
                     </Td>
