@@ -580,6 +580,34 @@ services:
     depends_on:
       - backend
 
+  # Servicio de prueba del equipo (`servicio-de-prueba`): responde bien, vacío, incompleto o algo
+  # distinto según se le pida, para probar reclamos con respuestas reales. No es para usuarios.
+  #   - Sin dominio público ni labels: el gateway lo llama por la red interna del stack, en
+  #     http://agent-prueba:5016. Esa es la dirección con la que su publicador lo registra.
+  #   - No se registra solo al arrancar: lo registra su publicador desde el panel, para que el
+  #     servicio quede a nombre de esa cuenta y pueda responder los reclamos.
+  #   - Su wallet es la del publicador (AGENT_WALLET_SECRET_PRUEBA en Doppler). Sin respaldo en
+  #     archivo a propósito: si falta el secreto no arranca, en vez de cobrar con otra wallet.
+  agent-prueba:
+    build:
+      context: .
+      dockerfile: packages/demo-agents/Dockerfile.coolify
+    environment:
+      - DOPPLER_TOKEN=${DOPPLER_TOKEN}
+      - NODE_ENV=production
+      - AGENT_NAME=prueba
+      - PORT=5016
+      - PUBLIC_ENDPOINT=http://agent-prueba:5016
+      - BACKEND_URL=http://backend:4000
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:5016/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 90s
+    depends_on:
+      - backend
+
   # ── Documentación (docs.kiba.tools) ────────────────────────────────────────
   # Sitio estático (Astro + Starlight) servido con `serve`; no usa Doppler ni
   # secretos. Dominio en Coolify: docs → https://docs.kiba.tools:4321.
