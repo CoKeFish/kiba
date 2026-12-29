@@ -419,10 +419,6 @@ function authShell(opts: {
   </main>
   <footer class="auth-footer">
     <span>© 2026 Kiba Technologies, Inc.</span>
-    <span class="auth-footer-sep" aria-hidden="true">•</span>
-    <a href="#">Privacy</a>
-    <span class="auth-footer-sep" aria-hidden="true">•</span>
-    <a href="#">Terms</a>
   </footer>
 </div>
 ${AUTH_PW_TOGGLE_SCRIPT}`;
@@ -495,7 +491,6 @@ export function loginView(error?: string, next?: string): string {
   const form = `<form class="auth-form" method="POST" action="${action}">
       ${authEmailField()}
       ${authPasswordField({ autocomplete: 'current-password', placeholder: 'Enter your password', invalid: !!error })}
-      <p class="auth-forgot-wrap"><a href="#" class="auth-forgot">Forgot password?</a></p>
       ${authError(error)}
       <button type="submit" class="auth-submit">Sign in →</button>
       <div class="auth-divider">

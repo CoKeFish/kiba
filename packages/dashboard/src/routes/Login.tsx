@@ -87,12 +87,6 @@ export default function Login() {
             </div>
           </div>
 
-          <p className="auth-forgot-wrap">
-            <a href="#" className="auth-forgot">
-              {t("auth.forgot")}
-            </a>
-          </p>
-
           {error && (
             <p className="auth-error" id="auth-error" role="alert">
               <span className="auth-error__icon" aria-hidden="true">

@@ -624,7 +624,7 @@
     "connected_identity_title": "Identidade conectada",
     "connected_identity_fallback": "E-mail",
     "wallet_desc": "A wallet que você vinculou à sua conta. É sua: a Kiba não pode assinar com ela nem mover o que há nela.",
-    "wallet_none": "Você ainda não vinculou uma wallet. Faça isso em Faturamento."
+    "wallet_none": "Você ainda não vinculou uma wallet. Faça isso em “Wallet de pagamentos”."
   },
   "credentials": {
     "title": "Credenciais",

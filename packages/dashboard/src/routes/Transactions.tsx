@@ -41,12 +41,12 @@ export default function Transactions() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <header>
         <h1 className="text-2xl font-semibold">{t("transactions.title")}</h1>
         <p className="text-sm text-[var(--color-fg-muted)]">
           {t("transactions.subtitle")}
         </p>
-      </div>
+      </header>
 
       <Card>
         <CardHeader className="flex items-center justify-between flex-row flex-wrap gap-3">

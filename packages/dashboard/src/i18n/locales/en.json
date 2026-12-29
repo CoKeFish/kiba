@@ -624,7 +624,7 @@
     "connected_identity_title": "Connected identity",
     "connected_identity_fallback": "Email",
     "wallet_desc": "The wallet you linked to your account. It is yours: Kiba cannot sign with it or move what is in it.",
-    "wallet_none": "You have not linked a wallet yet. Do it under Billing."
+    "wallet_none": "You have not linked a wallet yet. Do it under “Pay wallet”."
   },
   "credentials": {
     "title": "Credentials",

@@ -99,14 +99,6 @@ export function AuthShell({
 
       <footer className="auth-footer">
         <span>{t("auth.footer_copyright")}</span>
-        <span className="auth-footer-sep" aria-hidden="true">
-          •
-        </span>
-        <a href="#">{t("auth.footer_privacy")}</a>
-        <span className="auth-footer-sep" aria-hidden="true">
-          •
-        </span>
-        <a href="#">{t("auth.footer_terms")}</a>
       </footer>
     </div>
   );
