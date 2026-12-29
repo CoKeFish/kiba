@@ -2,6 +2,9 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { AppLayout } from "@/components/AppLayout";
 import Login from "@/routes/Login";
 import Signup from "@/routes/Signup";
+import ForgotPassword from "@/routes/ForgotPassword";
+import ResetPassword from "@/routes/ResetPassword";
+import Legal from "@/routes/Legal";
 import Overview from "@/routes/Overview";
 import AdminClaims from "@/routes/AdminClaims";
 import Results from "@/routes/Results";
@@ -54,6 +57,11 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
       <Route path="/signup" element={<GuestOnly><Signup /></GuestOnly>} />
+      <Route path="/forgot-password" element={<GuestOnly><ForgotPassword /></GuestOnly>} />
+      {/* Sin GuestOnly: el enlace del correo tiene que abrir aunque haya una sesión en este navegador. */}
+      <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/privacy" element={<Legal doc="privacy" />} />
+      <Route path="/terms" element={<Legal doc="terms" />} />
       <Route
         path="/app"
         element={

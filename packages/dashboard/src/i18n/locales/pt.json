@@ -79,6 +79,40 @@
       "footer_link": "Entrar",
       "failed": "Falha ao cadastrar",
       "password_too_short": "A senha deve ter pelo menos 8 caracteres."
+    },
+    "forgot_page": {
+      "header_prompt": "Lembrou da senha?",
+      "header_link": "Entrar",
+      "title_1": "Recupere sua",
+      "title_2": "senha",
+      "subtitle": "Digite seu e-mail e enviamos um link para criar uma nova.",
+      "submit": "Enviar link →",
+      "submitting": "Enviando…",
+      "footer_prompt": "Lembrou da senha?",
+      "footer_link": "Entrar",
+      "sent_title": "Confira seu e-mail",
+      "sent_text": "Se houver uma conta com {{email}}, enviamos um link para criar uma senha nova.",
+      "sent_hint": "Pode levar alguns minutos. Confira também a pasta de spam.",
+      "back_to_login": "Voltar para entrar",
+      "retry_prompt": "Não chegou?",
+      "retry": "Pedir outro link",
+      "unavailable": "A recuperação de senha ainda não está disponível. Tente mais tarde.",
+      "failed": "Não conseguimos enviar o link. Tente de novo."
+    },
+    "reset_page": {
+      "title_1": "Nova",
+      "title_2": "senha",
+      "subtitle": "Escolha uma senha com 8 caracteres ou mais.",
+      "new_password": "Senha nova",
+      "submit": "Salvar senha →",
+      "submitting": "Salvando…",
+      "done_title": "Senha alterada",
+      "done_text": "Você já pode entrar com sua senha nova.",
+      "go_login": "Entrar",
+      "bad_link_title": "Este link não funciona mais",
+      "bad_link_text": "Ele venceu, já foi usado ou está incompleto. Peça um novo e abra-o pelo e-mail mais recente.",
+      "request_new": "Pedir outro link",
+      "failed": "Não conseguimos salvar a senha. Tente de novo."
     }
   },
   "agents": {
@@ -1227,7 +1261,9 @@
       },
       "wallet": {
         "label": "Wallet de pagamentos",
-        "desc": "Vincule uma wallet só para pagar na Kiba. Você pode sacar ou revogar quando quiser."
+        "desc": "Vincule uma wallet só para pagar na Kiba. Você pode sacar ou revogar quando quiser.",
+        "help_label": "O que é a wallet de pagamentos",
+        "help": "É uma wallet Stellar que você vincula à Kiba para pagar as chamadas com seus próprios USDC. Use-a se você já tem ativos na Stellar; se não, pode continuar pagando com seu saldo. Ela é sua: a Kiba não pode mover o que está nela."
       },
       "credentials": {
         "label": "Credenciais",
@@ -1272,6 +1308,127 @@
         "results": "Ver o que os serviços entregam em Pedidos",
         "services": "Explorar os serviços disponíveis"
       }
+    }
+  },
+  "legal": {
+    "eyebrow": "Legal",
+    "back_login": "Entrar",
+    "back_app": "Voltar ao painel",
+    "updated": "Última atualização: 28 de dezembro de 2026",
+    "draft": "Rascunho em revisão. Descreve como a Kiba funciona hoje, na rede de testes da Stellar, e pode mudar antes do lançamento.",
+    "contact_title": "Contato",
+    "contact_text": "Dúvidas sobre esta página? Escreva para",
+    "privacy": {
+      "title": "Privacidade",
+      "sections": [
+        {
+          "title": "O que guardamos",
+          "body": [
+            "Seu e-mail e sua senha. A senha é guardada transformada (hash), não em texto: ninguém na Kiba consegue lê-la.",
+            "Se você vincular uma wallet, o endereço público dela. Nunca suas chaves privadas.",
+            "Os assistentes que você conecta e suas chaves de API. De cada chave guardamos uma impressão digital, não a chave.",
+            "Seu histórico: cada chamada com seu serviço, data e custo, o que você pediu e o que o serviço respondeu, além das suas recargas, devoluções e reclamações."
+          ]
+        },
+        {
+          "title": "Para que usamos",
+          "body": [
+            "Para você entrar na sua conta, cobrar cada chamada, mostrar seus pedidos e movimentações e resolver reclamações."
+          ]
+        },
+        {
+          "title": "O que outros veem",
+          "body": [
+            "O serviço que você chama recebe o conteúdo do seu pedido, porque precisa dele para responder. Ele é operado por um terceiro: preste atenção no que envia.",
+            "Os pagamentos são liquidados na Stellar, que é uma rede pública. Lá aparecem valores e endereços de wallet, não seu e-mail.",
+            "Se você criar a wallet com seu e-mail, ela é gerenciada pela Privy, um fornecedor externo."
+          ]
+        },
+        {
+          "title": "Métricas de uso",
+          "body": [
+            "Medimos quais telas e opções são usadas com uma ferramenta própria (Umami), sem cookies e sem identificar a pessoa. Também gravamos sessões de uso com todo o texto e os campos mascarados.",
+            "Para ficar fora das métricas, abra o painel uma vez com ?metrics=off no fim do endereço."
+          ]
+        },
+        {
+          "title": "Cookies e dados no seu navegador",
+          "body": [
+            "Usamos um único cookie, o da sua sessão, para manter você dentro da conta. Ele dura 30 dias ou até você sair.",
+            "Seu navegador também guarda algumas preferências, como o idioma."
+          ]
+        },
+        {
+          "title": "Suas opções",
+          "body": [
+            "Você pode revogar um assistente ou uma chave de API quando quiser, em Configurações → Credenciais.",
+            "Para apagar sua conta ou pedir uma cópia dos seus dados, escreva para nós."
+          ]
+        }
+      ]
+    },
+    "terms": {
+      "title": "Termos",
+      "sections": [
+        {
+          "title": "A Kiba está em beta, na rede de testes",
+          "body": [
+            "A Kiba funciona hoje na rede de testes (testnet) da Stellar. Os saldos e os pagamentos não têm valor real, e a rede de testes pode ser reiniciada."
+          ]
+        },
+        {
+          "title": "Sua conta",
+          "body": [
+            "Para usar a Kiba você precisa de um e-mail e de uma senha.",
+            "Você é responsável pelo que for feito com sua conta, com os assistentes que conectar e com suas chaves de API. Você pode revogá-los quando quiser."
+          ]
+        },
+        {
+          "title": "Os serviços são de terceiros",
+          "body": [
+            "Cada serviço do catálogo é publicado e operado pelo seu publicador, não pela Kiba. A Kiba conecta seu assistente ao serviço, cobra a chamada e paga o publicador.",
+            "Não garantimos que a resposta de um serviço seja correta ou completa."
+          ]
+        },
+        {
+          "title": "Preços e cobranças",
+          "body": [
+            "Cada serviço mostra seu preço por chamada no catálogo. O custo é descontado do seu saldo ou da sua wallet de pagamentos.",
+            "De cada chamada paga, a Kiba retém uma comissão de plataforma e o restante vai para o publicador. A porcentagem vigente aparece no painel de publicadores.",
+            "Você pode definir um limite diário de gasto em Configurações → Faturamento."
+          ]
+        },
+        {
+          "title": "Reclamações",
+          "body": [
+            "Se uma chamada não entregou o que prometia, você pode reclamar em Configurações → Transações. As reclamações são decididas com regras públicas, que estão no repositório da Kiba."
+          ]
+        },
+        {
+          "title": "Uso aceitável",
+          "body": [
+            "Não use a Kiba para atividades ilegais, para prejudicar outras pessoas nem para sobrecarregar os serviços. Podemos suspender uma conta ou um serviço que faça isso."
+          ]
+        },
+        {
+          "title": "Se você publica um serviço",
+          "body": [
+            "Você responde pelo que seu serviço entrega e por ter o direito de oferecê-lo. As reclamações sobre suas chamadas são decididas com as mesmas regras públicas."
+          ]
+        },
+        {
+          "title": "Código aberto",
+          "body": [
+            "O código da Kiba é aberto e publicado sob a licença MIT."
+          ]
+        },
+        {
+          "title": "Mudanças",
+          "body": [
+            "Estes termos podem mudar. A data acima indica quando foram atualizados pela última vez."
+          ]
+        }
+      ]
     }
   }
 }

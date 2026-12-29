@@ -18,6 +18,14 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * El gateway todavía no ofrece la recuperación de contraseña (la ruta no existe o está apagada):
+ * se le dice a la persona en vez de mostrar un error genérico.
+ */
+export function isRecoveryUnavailable(err: unknown): boolean {
+  return err instanceof ApiError && [404, 405, 501, 503].includes(err.status);
+}
+
 async function request<T>(
   path: string,
   init: RequestInit = {},
@@ -60,6 +68,18 @@ export const api = {
       body: JSON.stringify({ email, password }),
     }),
   logout: () => request<void>("/logout", { method: "POST" }),
+  /** Pide el correo con el enlace para crear una contraseña nueva. Responde igual exista o no la cuenta. */
+  requestPasswordReset: (email: string, lang?: string) =>
+    request<{ ok: boolean }>("/password/forgot", {
+      method: "POST",
+      body: JSON.stringify({ email, lang }),
+    }),
+  /** Cambia la contraseña con el código del enlace. 400 `invalid_token` si venció o ya se usó. */
+  resetPassword: (token: string, password: string) =>
+    request<{ ok: boolean }>("/password/reset", {
+      method: "POST",
+      body: JSON.stringify({ token, password }),
+    }),
   me: () => request<User>("/v1/me"),
 
   // Balance & billing

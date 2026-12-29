@@ -40,6 +40,28 @@ function PixelChevron({ color }: { color: string }) {
   );
 }
 
+/** Pie común de las pantallas de acceso y de las páginas legales. */
+export function AuthFooter() {
+  const { t } = useTranslation();
+  return (
+    <footer className="auth-footer">
+      <span>{t("auth.footer_copyright")}</span>
+      <span className="auth-footer-sep" aria-hidden="true">
+        •
+      </span>
+      <Link to="/privacy" data-kb-event="pie: privacidad">
+        {t("auth.footer_privacy")}
+      </Link>
+      <span className="auth-footer-sep" aria-hidden="true">
+        •
+      </span>
+      <Link to="/terms" data-kb-event="pie: términos">
+        {t("auth.footer_terms")}
+      </Link>
+    </footer>
+  );
+}
+
 /**
  * Estructura de las pantallas de acceso y registro (rebrand, tema oscuro): barra superior, título
  * con mascota a la izquierda y el formulario a la derecha, sobre dos halos de color.
@@ -97,9 +119,7 @@ export function AuthShell({
         <section className="auth-panel">{children}</section>
       </main>
 
-      <footer className="auth-footer">
-        <span>{t("auth.footer_copyright")}</span>
-      </footer>
+      <AuthFooter />
     </div>
   );
 }

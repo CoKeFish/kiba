@@ -10,6 +10,7 @@ import Transactions from "@/routes/Transactions";
 import Credentials from "@/routes/Credentials";
 import { ConnectPanel } from "@/components/ConnectPanel";
 import { useDialog } from "./useDialog";
+import { HelpTip } from "@/components/HelpTip";
 import "./dialogs.css";
 
 // La wallet de pagos carga el SDK de Privy: solo se descarga al abrir su sección.
@@ -75,9 +76,16 @@ export function SettingsDialog() {
         <div className="kb-dialog__body">
           <div className="kb-dialog__head">
             <div>
-              <h1 id="kb-settings-title" className="kb-dialog__title">
-                {t(`settings_dialog.sections.${current}.label`)}
-              </h1>
+              <div className="kb-dialog__title-row">
+                <h1 id="kb-settings-title" className="kb-dialog__title">
+                  {t(`settings_dialog.sections.${current}.label`)}
+                </h1>
+                {current === "wallet" && (
+                  <HelpTip label={t("settings_dialog.sections.wallet.help_label")}>
+                    {t("settings_dialog.sections.wallet.help")}
+                  </HelpTip>
+                )}
+              </div>
               <p className="kb-dialog__subtitle">{t(`settings_dialog.sections.${current}.desc`)}</p>
             </div>
             <button type="button" className="kb-dialog__close" onClick={close} aria-label={t("settings_dialog.close")}>

@@ -87,6 +87,12 @@ export default function Login() {
             </div>
           </div>
 
+          <p className="auth-forgot-wrap">
+            <Link to="/forgot-password" className="auth-forgot" data-kb-event="acceso: olvidé mi contraseña">
+              {t("auth.forgot")}
+            </Link>
+          </p>
+
           {error && (
             <p className="auth-error" id="auth-error" role="alert">
               <span className="auth-error__icon" aria-hidden="true">

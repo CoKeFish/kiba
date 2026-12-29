@@ -79,6 +79,40 @@
       "footer_link": "Log in",
       "failed": "Signup failed",
       "password_too_short": "Password must be at least 8 characters."
+    },
+    "forgot_page": {
+      "header_prompt": "Remembered it?",
+      "header_link": "Log in",
+      "title_1": "Reset your",
+      "title_2": "password",
+      "subtitle": "Enter your email and we'll send you a link to create a new one.",
+      "submit": "Send link →",
+      "submitting": "Sending…",
+      "footer_prompt": "Remembered it?",
+      "footer_link": "Log in",
+      "sent_title": "Check your email",
+      "sent_text": "If there is an account for {{email}}, we sent a link to create a new password.",
+      "sent_hint": "It can take a few minutes. Check your spam folder too.",
+      "back_to_login": "Back to log in",
+      "retry_prompt": "Didn't get it?",
+      "retry": "Request another link",
+      "unavailable": "Password recovery is not available yet. Please try again later.",
+      "failed": "We couldn't send the link. Please try again."
+    },
+    "reset_page": {
+      "title_1": "New",
+      "title_2": "password",
+      "subtitle": "Choose a password with 8 or more characters.",
+      "new_password": "New password",
+      "submit": "Save password →",
+      "submitting": "Saving…",
+      "done_title": "Password changed",
+      "done_text": "You can now log in with your new password.",
+      "go_login": "Log in",
+      "bad_link_title": "This link no longer works",
+      "bad_link_text": "It expired, was already used or is incomplete. Request a new one and open it from the most recent email.",
+      "request_new": "Request another link",
+      "failed": "We couldn't save the password. Please try again."
     }
   },
   "agents": {
@@ -1227,7 +1261,9 @@
       },
       "wallet": {
         "label": "Pay wallet",
-        "desc": "Link a wallet just for paying on Kiba. You can withdraw or revoke at any time."
+        "desc": "Link a wallet just for paying on Kiba. You can withdraw or revoke at any time.",
+        "help_label": "What the pay wallet is",
+        "help": "A Stellar wallet you link to Kiba to pay for calls with your own USDC. Use it if you already hold assets on Stellar; if not, you can keep paying from your balance. It is yours: Kiba cannot move what is in it."
       },
       "credentials": {
         "label": "Credentials",
@@ -1272,6 +1308,127 @@
         "results": "See what services deliver in Requests",
         "services": "Explore the available services"
       }
+    }
+  },
+  "legal": {
+    "eyebrow": "Legal",
+    "back_login": "Log in",
+    "back_app": "Back to the dashboard",
+    "updated": "Last updated: December 28, 2026",
+    "draft": "Draft under review. It describes how Kiba works today, on the Stellar test network, and may change before launch.",
+    "contact_title": "Contact",
+    "contact_text": "Questions about this page? Write to us at",
+    "privacy": {
+      "title": "Privacy",
+      "sections": [
+        {
+          "title": "What we store",
+          "body": [
+            "Your email and your password. The password is stored transformed (hashed), not as text: nobody at Kiba can read it.",
+            "If you link a wallet, its public address. Never your private keys.",
+            "The assistants you connect and your API keys. For each key we store a fingerprint, not the key.",
+            "Your history: every call with its service, date and cost, what you asked for and what the service answered, plus your top-ups, refunds and claims."
+          ]
+        },
+        {
+          "title": "What we use it for",
+          "body": [
+            "To let you into your account, charge each call, show you your requests and transactions, and resolve claims."
+          ]
+        },
+        {
+          "title": "What others see",
+          "body": [
+            "The service you call receives the content of your request, because it needs it to answer. A third party runs it: mind what you send.",
+            "Payments settle on Stellar, which is a public network. Amounts and wallet addresses are visible there, not your email.",
+            "If you create the wallet with your email, it is managed by Privy, an external provider."
+          ]
+        },
+        {
+          "title": "Usage metrics",
+          "body": [
+            "We measure which screens and options are used with a tool we host (Umami), with no cookies and without identifying the person. We also record usage sessions with all text and fields masked.",
+            "To opt out of metrics, open the dashboard once with ?metrics=off at the end of the address."
+          ]
+        },
+        {
+          "title": "Cookies and data in your browser",
+          "body": [
+            "We use a single cookie, your session cookie, to keep you logged in. It lasts 30 days or until you log out.",
+            "Your browser also stores a few preferences, such as the language."
+          ]
+        },
+        {
+          "title": "Your choices",
+          "body": [
+            "You can revoke an assistant or an API key at any time, under Settings → Credentials.",
+            "To delete your account or ask for a copy of your data, write to us."
+          ]
+        }
+      ]
+    },
+    "terms": {
+      "title": "Terms",
+      "sections": [
+        {
+          "title": "Kiba is in beta, on a test network",
+          "body": [
+            "Kiba runs today on the Stellar test network (testnet). Balances and payments have no real value, and the test network can be reset."
+          ]
+        },
+        {
+          "title": "Your account",
+          "body": [
+            "To use Kiba you need an email and a password.",
+            "You are responsible for what is done with your account, the assistants you connect and your API keys. You can revoke them at any time."
+          ]
+        },
+        {
+          "title": "Services belong to third parties",
+          "body": [
+            "Each service in the catalog is published and run by its publisher, not by Kiba. Kiba connects your assistant to the service, charges the call and pays the publisher.",
+            "We do not guarantee that a service's answer is correct or complete."
+          ]
+        },
+        {
+          "title": "Prices and charges",
+          "body": [
+            "Each service shows its price per call in the catalog. The cost is taken from your balance or from your pay wallet.",
+            "Of each paid call, Kiba keeps a platform fee and the rest goes to the publisher. The current percentage is shown in the publisher dashboard.",
+            "You can set a daily spending limit under Settings → Billing."
+          ]
+        },
+        {
+          "title": "Claims",
+          "body": [
+            "If a call did not deliver what it promised, you can file a claim from Settings → Transactions. Claims are decided under public rules, which are in Kiba's repository."
+          ]
+        },
+        {
+          "title": "Acceptable use",
+          "body": [
+            "Do not use Kiba for illegal activities, to harm other people or to overload the services. We may suspend an account or a service that does."
+          ]
+        },
+        {
+          "title": "If you publish a service",
+          "body": [
+            "You answer for what your service delivers and for having the right to offer it. Claims about your calls are decided under the same public rules."
+          ]
+        },
+        {
+          "title": "Open source",
+          "body": [
+            "Kiba's code is open and published under the MIT license."
+          ]
+        },
+        {
+          "title": "Changes",
+          "body": [
+            "These terms may change. The date above shows when they were last updated."
+          ]
+        }
+      ]
     }
   }
 }

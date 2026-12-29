@@ -111,6 +111,23 @@
   margin: 0 0 6px;
 }
 
+/* Título con su «?» de ayuda al lado; el globo de la ayuda se alinea con el título. */
+.kb-dialog__title-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+
+.kb-dialog__title-row .kb-dialog__title {
+  margin: 0;
+}
+
+.kb-dialog__title-row .kb-helptip__btn {
+  margin: -6px 0;
+}
+
 .kb-dialog__subtitle {
   margin: 0;
   font-size: 14px;
