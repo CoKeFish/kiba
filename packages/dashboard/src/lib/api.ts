@@ -77,6 +77,15 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ daily_limit_usd }),
     }),
+  /** Límite propio de una conexión (un asistente o una API key); `null` la deja sin límite propio. */
+  setConnectionLimit: (connectionId: string, daily_limit_usd: number | null) =>
+    request<LimitsResponse>(`/v1/limits/connections/${encodeURIComponent(connectionId)}`, {
+      method: "PUT",
+      body: JSON.stringify({ daily_limit_usd }),
+    }),
+  /** Detiene todo el gasto de la cuenta hasta que la persona lo reanude. */
+  stopSpending: () => request<LimitsResponse>("/v1/limits/stop", { method: "POST" }),
+  resumeSpending: () => request<LimitsResponse>("/v1/limits/resume", { method: "POST" }),
 
   // Wallet propia del usuario
   spend: () => request<SpendStatus>("/v1/spend"),
@@ -420,6 +429,31 @@ export type LimitsResponse = {
     /** Cuándo se renueva (segundos Unix): las próximas 00:00 UTC. */
     resets_at: number;
   };
+  // Lo que sigue es opcional: un gateway anterior a la vista «Límites» no lo manda.
+  /** Si la persona detuvo el gasto de la cuenta, y desde cuándo (segundos Unix). */
+  spending?: { stopped: boolean; stopped_at: number | null };
+  /** Los asistentes conectados y las API keys de la cuenta, con su límite propio y lo gastado hoy. */
+  connections?: LimitConnection[];
+  /** Lo gastado hoy desde el propio panel (Playground), que no es una conexión. */
+  panel?: { spent_usd: number; spent_base_units: number };
+};
+
+/** Una conexión de la cuenta en `/v1/limits`: un asistente conectado o una API key. */
+export type LimitConnection = {
+  id: string;
+  kind: "assistant" | "api_key";
+  /** Vacío si la conexión gastó hoy y ya no queda rastro de ella. */
+  name: string;
+  connected_at: number | null;
+  last_used_at: number | null;
+  /** false si ya no puede entrar (revocada, desconectada o vencida); sigue saliendo si gastó hoy. */
+  active: boolean;
+  /** null = sin límite propio: solo la frena el de la cuenta. */
+  limit_usd: number | null;
+  spent_usd: number;
+  remaining_usd: number | null;
+  /** Su límite quedó por encima del de la cuenta: manda el de la cuenta. */
+  above_account_limit: boolean;
 };
 
 export type Transaction = {

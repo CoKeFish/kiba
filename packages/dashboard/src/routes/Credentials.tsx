@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -27,6 +28,10 @@ export default function Credentials() {
       <header className="credentials-head">
         <h1 className="credentials-title">{t("credentials.title")}</h1>
         <p className="credentials-subtitle">{t("credentials.subtitle")}</p>
+        {/* Cuánto puede gastar cada clave y cada app conectada se pone en la vista «Límites». */}
+        <Link to="/app/limits" className="credentials-limits-link" data-kb-event="credenciales: ir a límites">
+          {t("credentials.limits_link")}
+        </Link>
       </header>
 
       <ApiKeysSection />

@@ -231,6 +231,12 @@
   margin: 0;
 }
 
+/* Enlace a la vista «Límites», debajo de la tarjeta. Puede partirse en dos líneas en móvil. */
+.billing-limit__more {
+  margin: 10px 4px 0;
+  white-space: normal;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .billing-limit__bar-fill {
     transition: none;

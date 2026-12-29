@@ -16,6 +16,7 @@ import MediaCatalog from "@/routes/MediaCatalog";
 import Playground from "@/routes/Playground";
 import Usage from "@/routes/Usage";
 import Billing from "@/routes/Billing";
+import Limits from "@/routes/Limits";
 import Settings from "@/routes/Settings";
 import PublisherOverview from "@/routes/publisher/Overview";
 import PublisherAgents from "@/routes/publisher/Agents";
@@ -74,6 +75,8 @@ export default function App() {
         <Route path="playground" element={<Playground />} />
         <Route path="credentials" element={<Credentials />} />
         <Route path="billing" element={<Billing />} />
+        {/* La vista de límites: límite de la cuenta, botón de detener y límite de cada conexión. */}
+        <Route path="limits" element={<Limits />} />
         {/* /app/platform (Platform Revenue) retirada del dashboard de usuario final:
             mostraba la tesorería/comisión de Kiba — info interna, no una herramienta
             del usuario. Platform.tsx queda sin cablear por si vuelve como vista admin. */}
