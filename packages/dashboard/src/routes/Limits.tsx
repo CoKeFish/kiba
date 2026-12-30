@@ -19,6 +19,9 @@ import { DailyLimitCard } from "@/components/DailyLimitCard";
 import "./billing.css";
 import "./limits.css";
 
+/** Cero se escribe «$0.00»: `formatUsd` usa cuatro decimales por debajo de 0,10 USD y un «$0.0000» parece un error. */
+const usd = (n: number) => (n === 0 ? formatUsd(0, 2) : formatUsd(n));
+
 /** El gateway acepta hasta 7 decimales (1 USD = 1e7 unidades base). */
 const UNITS_PER_USD = 1e7;
 
@@ -28,6 +31,26 @@ function parseAmount(raw: string): number | null {
   if (s === "") return null;
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * Si el navegador se sabe sin red. Hace falta mirarlo aparte: sin red, react-query no llega a
+ * pedir nada y deja la consulta en pausa, sin error, así que la página se quedaría mostrando
+ * «cargando» o los datos de antes sin avisar.
+ */
+function useOffline(): boolean {
+  const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && navigator.onLine === false);
+  useEffect(() => {
+    const on = () => setOffline(false);
+    const off = () => setOffline(true);
+    window.addEventListener("online", on);
+    window.addEventListener("offline", off);
+    return () => {
+      window.removeEventListener("online", on);
+      window.removeEventListener("offline", off);
+    };
+  }, []);
+  return offline;
 }
 
 /** Por qué no se pudo cargar: sin red, sin permiso, o cualquier otra cosa. */
@@ -45,6 +68,7 @@ export default function Limits() {
     // Lo gastado hoy cambia mientras los asistentes llaman.
     refetchInterval: 30_000,
   });
+  const offline = useOffline();
 
   const head = (
     <header className="billing-head">
@@ -55,7 +79,7 @@ export default function Limits() {
 
   // Sin datos: cargando, o no se pudo cargar.
   if (!data) {
-    const problem = isError ? loadProblem(error) : null;
+    const problem = offline ? "offline" : isError ? loadProblem(error) : null;
     return (
       <div className="billing-page limits-page">
         {head}
@@ -90,10 +114,10 @@ export default function Limits() {
     <div className="billing-page limits-page">
       {head}
 
-      {isError && (
+      {(offline || isError) && (
         <div className="limits-banner limits-banner--warn" role="alert">
-          <AlertCircle size={18} />
-          <p>{t(loadProblem(error) === "offline" ? "limits.err_offline" : "limits.err_refresh")}</p>
+          {offline ? <WifiOff size={18} /> : <AlertCircle size={18} />}
+          <p>{t(offline || loadProblem(error) === "offline" ? "limits.err_offline" : "limits.err_refresh")}</p>
           <button type="button" className="limits-btn" onClick={() => refetch()} disabled={isFetching}>
             {t("limits.retry")}
           </button>
@@ -146,7 +170,7 @@ export default function Limits() {
 
           {data.panel && data.panel.spent_usd > 0 && (
             <p className="billing-limit__note limits-conns__panel">
-              {t("limits.panel_spent", { spent: formatUsd(data.panel.spent_usd) })}
+              {t("limits.panel_spent", { spent: usd(data.panel.spent_usd) })}
             </p>
           )}
         </section>
@@ -163,6 +187,9 @@ function StopControl({ spending }: { spending: NonNullable<LimitsResponse["spend
   const [error, setError] = useState<string | null>(null);
 
   const mutation = useMutation({
+    // Sin red tiene que fallar en el momento y decirlo. Por defecto react-query lo dejaría en
+    // «Deteniendo…» y lo mandaría solo al volver la red: la persona creería que ya detuvo el gasto.
+    networkMode: "always",
     mutationFn: (action: "stop" | "resume") => (action === "stop" ? api.stopSpending() : api.resumeSpending()),
     onSuccess: (fresh) => {
       // Las dos rutas responden lo mismo que el GET.
@@ -266,6 +293,8 @@ function ConnectionRow({ connection: c, accountLimit }: { connection: LimitConne
   }, [notice]);
 
   const mutation = useMutation({
+    // Sin red falla en el momento, en vez de quedarse en «Guardando…».
+    networkMode: "always",
     mutationFn: (value: number | null) => api.setConnectionLimit(c.id, value),
     onSuccess: (fresh, value) => {
       qc.setQueryData(["limits"], fresh);
@@ -276,7 +305,7 @@ function ConnectionRow({ connection: c, accountLimit }: { connection: LimitConne
     onError: (e: Error) => {
       const code = e instanceof ApiError ? e.code : undefined;
       if (code === "connection_limit_over_account") {
-        setError(t("limits.err_over_account", { account: formatUsd(accountLimit) }));
+        setError(t("limits.err_over_account", { account: usd(accountLimit) }));
       } else if (code === "invalid_limit") {
         setError(t("limits.err_invalid", { max: accountLimit }));
       } else if (code === "connection_not_found") {
@@ -284,7 +313,8 @@ function ConnectionRow({ connection: c, accountLimit }: { connection: LimitConne
         setError(t("limits.err_gone"));
         qc.invalidateQueries({ queryKey: ["limits"] });
       } else {
-        setError(e.message);
+        // Lo que dice el gateway; si ni siquiera llegó (sin red, gateway caído), un texto propio.
+        setError(e instanceof ApiError ? e.message : t("limits.err_save"));
       }
     },
   });
@@ -300,8 +330,8 @@ function ConnectionRow({ connection: c, accountLimit }: { connection: LimitConne
   // Con el límite en 0 la barra va llena: no queda nada por gastar.
   const pct = hasLimit ? (limit > 0 ? Math.min(100, Math.max(0, (c.spent_usd / limit) * 100)) : 100) : 0;
   const today = hasLimit
-    ? t("limits.today_of", { spent: formatUsd(c.spent_usd), limit: formatUsd(limit) })
-    : t("limits.today_no_limit", { spent: formatUsd(c.spent_usd) });
+    ? t("limits.today_of", { spent: usd(c.spent_usd), limit: usd(limit) })
+    : t("limits.today_no_limit", { spent: usd(c.spent_usd) });
   const reached = hasLimit && limit > 0 && c.remaining_usd !== null && c.remaining_usd <= 0;
 
   const typed = parseAmount(draft);
@@ -330,7 +360,7 @@ function ConnectionRow({ connection: c, accountLimit }: { connection: LimitConne
       return;
     }
     if (next > accountLimit) {
-      setError(t("limits.err_over_account", { account: formatUsd(accountLimit) }));
+      setError(t("limits.err_over_account", { account: usd(accountLimit) }));
       return;
     }
     setError(null);
@@ -381,7 +411,7 @@ function ConnectionRow({ connection: c, accountLimit }: { connection: LimitConne
         {c.active && reached && <p className="billing-limit__note billing-limit__note--strong">{t("limits.reached")}</p>}
         {c.active && c.above_account_limit && (
           <p className="billing-limit__note billing-limit__note--strong">
-            {t("limits.above_account", { account: formatUsd(accountLimit) })}
+            {t("limits.above_account", { account: usd(accountLimit) })}
           </p>
         )}
       </div>

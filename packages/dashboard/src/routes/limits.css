@@ -188,8 +188,9 @@
 
 .limits-row {
   display: grid;
-  /* La tercera columna no crece con lo que lleve dentro: un aviso largo no aplasta a las otras dos. */
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) fit-content(210px);
+  /* La tercera columna tiene ancho fijo: así lo gastado queda alineado de una fila a otra (también
+     en una conexión revocada, que no lleva botón) y un aviso largo no aplasta a las otras dos. */
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 210px;
   align-items: start;
   gap: 12px 20px;
   padding: 16px;

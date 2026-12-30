@@ -41,6 +41,8 @@ export function DailyLimitCard() {
   }, [saved]);
 
   const mutation = useMutation({
+    // Sin red falla en el momento, en vez de quedarse en «Guardando…».
+    networkMode: "always",
     mutationFn: (value: number | null) => api.setDailyLimit(value),
     onSuccess: (fresh) => {
       // El PUT responde lo mismo que el GET: se muestra de una vez y se vuelve a pedir.
@@ -54,7 +56,9 @@ export function DailyLimitCard() {
       setError(
         e instanceof ApiError && e.code === "invalid_limit"
           ? t("billing.limit_err_invalid", { max: daily?.max_usd })
-          : e.message,
+          : e instanceof ApiError
+            ? e.message
+            : t("limits.err_save"),
       );
     },
   });
@@ -97,8 +101,9 @@ export function DailyLimitCard() {
   // Con el límite en 0 la barra va llena: no queda nada por gastar.
   const pct = limit > 0 ? Math.min(100, Math.max(0, (daily.spent_usd / limit) * 100)) : 100;
   const today = t("billing.limit_today", {
-    spent: formatUsd(daily.spent_usd),
-    limit: formatUsd(limit),
+    // Cero se escribe «$0.00»: con cuatro decimales («$0.0000») parece un error.
+    spent: daily.spent_usd === 0 ? formatUsd(0, 2) : formatUsd(daily.spent_usd),
+    limit: limit === 0 ? formatUsd(0, 2) : formatUsd(limit),
   });
   const resetsAt = new Date(daily.resets_at * 1000).toLocaleTimeString([], {
     hour: "2-digit",

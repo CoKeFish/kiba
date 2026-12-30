@@ -258,6 +258,7 @@
     "err_invalid": "Enter a number between 0 and {{max}}.",
     "err_over_account": "It can't be higher than the account's limit ({{account}}). Raise the account's limit first.",
     "err_gone": "That connection is no longer active.",
+    "err_save": "Couldn't save the limit. Check your connection and try again.",
     "panel_spent": "Spent today from this panel (Playground): {{spent}}. It isn't a connection: only the account's limit holds it back."
   },
   "payments": {

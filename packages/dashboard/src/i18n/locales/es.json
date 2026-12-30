@@ -258,6 +258,7 @@
     "err_invalid": "Escribe un número entre 0 y {{max}}.",
     "err_over_account": "No puede ser mayor que el límite de la cuenta ({{account}}). Sube primero el de la cuenta.",
     "err_gone": "Esa conexión ya no está activa.",
+    "err_save": "No se pudo guardar el límite. Revisa tu conexión y vuelve a intentar.",
     "panel_spent": "Gastado hoy desde este panel (Playground): {{spent}}. No es una conexión: solo lo frena el límite de la cuenta."
   },
   "payments": {
