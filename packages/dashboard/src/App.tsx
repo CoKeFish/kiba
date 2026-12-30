@@ -42,8 +42,14 @@ function Protected({ children }: { children: React.ReactNode }) {
 // landing (cuyos CTAs apuntan a /login y /signup) parecía "perder la sesión".
 function GuestOnly({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) return <div className="p-10 text-sm text-[var(--color-fg-muted)]">Loading…</div>;
-  if (user) return <Navigate to="/app" replace />;
+  if (user) {
+    // Quien llegó aquí porque se le cerró la sesión vuelve a la página en la que estaba (`from` lo
+    // pone `Protected`). Sin esto, esta guarda ganaba la carrera y mandaba siempre al inicio.
+    const from = (location.state as { from?: string } | null)?.from;
+    return <Navigate to={from?.startsWith("/app") ? from : "/app"} replace />;
+  }
   return <>{children}</>;
 }
 

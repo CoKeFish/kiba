@@ -5,8 +5,22 @@
   margin-top: 0;
 }
 
-.limits-dimmed {
-  opacity: 0.6;
+/* Solo para lector de pantalla: lo último que pasó en la página. */
+.limits-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* El título de la banda recibe el foco al detener, para que se lea; no es un control. */
+.limits-banner__title:focus {
+  outline: none;
 }
 
 /* Cargando, sin conexión, sin permiso o error */
@@ -293,6 +307,11 @@
 
 .limits-form .billing-limit__input {
   max-width: 130px;
+}
+
+/* El nombre de una conexión puede ser una sola palabra larga: que parta en vez de desbordar. */
+.limits-form .billing-limit__label {
+  overflow-wrap: anywhere;
 }
 
 .limits-form__remove {

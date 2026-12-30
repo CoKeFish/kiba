@@ -72,11 +72,16 @@ function ApiKeysSection() {
       setNewSecret(data.secret);
       setName("");
       qc.invalidateQueries({ queryKey: ["api-keys"] });
+      // Una API key nueva es una conexión nueva en Límites.
+      qc.invalidateQueries({ queryKey: ["limits"] });
     },
   });
   const revokeMut = useMutation({
     mutationFn: (id: string) => api.revokeApiKey(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["api-keys"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["api-keys"] });
+      qc.invalidateQueries({ queryKey: ["limits"] });
+    },
   });
 
   const onCreate = (e: FormEvent) => {
@@ -204,7 +209,10 @@ function OAuthSection() {
   });
   const revokeMut = useMutation({
     mutationFn: (id: string) => api.revokeOAuth(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["oauth-connections"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["oauth-connections"] });
+      qc.invalidateQueries({ queryKey: ["limits"] });
+    },
   });
 
   return (

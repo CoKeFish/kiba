@@ -47,6 +47,17 @@ async function request<T>(
   return res.json();
 }
 
+/**
+ * Tope de espera de una acción de límites (detener, reanudar, guardar). Con la red «conectada»
+ * pero sin respuesta, la petición fallaría recién cuando se rinda el proxy, minutos después, y
+ * mientras tanto el botón diría «Deteniendo…». Así falla a los 20 segundos y se puede reintentar.
+ */
+const LIMIT_ACTION_TIMEOUT_MS = 20_000;
+const limitActionSignal = (): AbortSignal | undefined =>
+  typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+    ? AbortSignal.timeout(LIMIT_ACTION_TIMEOUT_MS)
+    : undefined;
+
 export const api = {
   // Auth
   signup: (email: string, password: string) =>
@@ -76,16 +87,18 @@ export const api = {
     request<LimitsResponse>("/v1/limits", {
       method: "PUT",
       body: JSON.stringify({ daily_limit_usd }),
+      signal: limitActionSignal(),
     }),
   /** Límite propio de una conexión (un asistente o una API key); `null` la deja sin límite propio. */
   setConnectionLimit: (connectionId: string, daily_limit_usd: number | null) =>
     request<LimitsResponse>(`/v1/limits/connections/${encodeURIComponent(connectionId)}`, {
       method: "PUT",
       body: JSON.stringify({ daily_limit_usd }),
+      signal: limitActionSignal(),
     }),
   /** Detiene todo el gasto de la cuenta hasta que la persona lo reanude. */
-  stopSpending: () => request<LimitsResponse>("/v1/limits/stop", { method: "POST" }),
-  resumeSpending: () => request<LimitsResponse>("/v1/limits/resume", { method: "POST" }),
+  stopSpending: () => request<LimitsResponse>("/v1/limits/stop", { method: "POST", signal: limitActionSignal() }),
+  resumeSpending: () => request<LimitsResponse>("/v1/limits/resume", { method: "POST", signal: limitActionSignal() }),
 
   // Wallet propia del usuario
   spend: () => request<SpendStatus>("/v1/spend"),

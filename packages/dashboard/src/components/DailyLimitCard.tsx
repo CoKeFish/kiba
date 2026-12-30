@@ -8,24 +8,16 @@ import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Gauge } from "lucide-react";
 import { api, ApiError } from "@/lib/api";
-import { formatUsd } from "@/lib/format";
-
-/** El gateway acepta hasta 7 decimales (1 USD = 1e7 unidades base). */
-const UNITS_PER_USD = 1e7;
-
-/** Lo escrito en el campo como número, o null si no es un número. */
-function parseAmount(raw: string): number | null {
-  const s = raw.trim();
-  if (s === "") return null;
-  const n = Number(s);
-  return Number.isFinite(n) ? n : null;
-}
+import { useAuth } from "@/lib/auth";
+import { LIMIT_DECIMALS, formatLimitUsd, limitToInput, parseLimit } from "@/lib/limit-input";
 
 export function DailyLimitCard() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const id = useId();
-  const { data, isError } = useQuery({ queryKey: ["limits"], queryFn: api.limits });
+  const { refresh } = useAuth();
+  // Al entrar se pide siempre: lo gastado hoy cambia sin que esta pantalla lo sepa.
+  const { data, isError } = useQuery({ queryKey: ["limits"], queryFn: api.limits, staleTime: 0, refetchOnMount: "always" });
   const daily = data?.daily;
 
   // Lo que la persona escribió; null = no tocó el campo y se muestra el límite guardado.
@@ -44,21 +36,30 @@ export function DailyLimitCard() {
     // Sin red falla en el momento, en vez de quedarse en «Guardando…».
     networkMode: "always",
     mutationFn: (value: number | null) => api.setDailyLimit(value),
-    onSuccess: (fresh) => {
+    onMutate: async () => {
+      // Un refresco que ya iba en camino no puede pisar después lo que se guarde.
+      await qc.cancelQueries({ queryKey: ["limits"] });
+    },
+    onSuccess: async (fresh) => {
+      await qc.cancelQueries({ queryKey: ["limits"] });
       // El PUT responde lo mismo que el GET: se muestra de una vez y se vuelve a pedir.
       qc.setQueryData(["limits"], fresh);
-      qc.invalidateQueries({ queryKey: ["limits"] });
+      void qc.invalidateQueries({ queryKey: ["limits"] });
       setDraft(null);
       setError(null);
       setSaved(true);
     },
     onError: (e: Error) => {
+      // La sesión se cerró: el panel lleva a iniciar sesión. Reintentar no serviría.
+      if (e instanceof ApiError && e.status === 401) {
+        void refresh();
+        return;
+      }
       setError(
         e instanceof ApiError && e.code === "invalid_limit"
           ? t("billing.limit_err_invalid", { max: daily?.max_usd })
-          : e instanceof ApiError
-            ? e.message
-            : t("limits.err_save"),
+          : // El gateway respondió con un fallo, o ni respondió: un texto del panel, en su idioma.
+            t(e instanceof ApiError ? "limits.err_save_server" : "limits.err_save"),
       );
     },
   });
@@ -93,17 +94,17 @@ export function DailyLimitCard() {
 
   const limit = daily.limit_usd;
   const max = daily.max_usd;
-  const value = draft ?? String(limit);
-  const typed = parseAmount(value);
-  const next = typed === null ? null : Math.round(typed * UNITS_PER_USD) / UNITS_PER_USD;
-  const unchanged = next === limit;
+  const value = draft ?? limitToInput(limit);
+  const parsed = parseLimit(value);
+  // Solo se apaga «Guardar» cuando lo escrito es exactamente el límite guardado.
+  const unchanged = parsed.ok && parsed.value === limit;
 
   // Con el límite en 0 la barra va llena: no queda nada por gastar.
   const pct = limit > 0 ? Math.min(100, Math.max(0, (daily.spent_usd / limit) * 100)) : 100;
   const today = t("billing.limit_today", {
-    // Cero se escribe «$0.00»: con cuatro decimales («$0.0000») parece un error.
-    spent: daily.spent_usd === 0 ? formatUsd(0, 2) : formatUsd(daily.spent_usd),
-    limit: limit === 0 ? formatUsd(0, 2) : formatUsd(limit),
+    // Sin esconder decimales: lo que se lee es lo que se guardó (un límite de 0.125 no es «$0.13»).
+    spent: formatLimitUsd(daily.spent_usd),
+    limit: formatLimitUsd(limit),
   });
   const resetsAt = new Date(daily.resets_at * 1000).toLocaleTimeString([], {
     hour: "2-digit",
@@ -115,12 +116,20 @@ export function DailyLimitCard() {
     e.preventDefault();
     if (mutation.isPending || unchanged) return;
     setSaved(false);
-    if (typed === null || next === null || typed < 0 || typed > max) {
+    if (!parsed.ok) {
+      setError(
+        parsed.reason === "too_many_decimals"
+          ? t("limits.err_decimals", { max: LIMIT_DECIMALS })
+          : t("billing.limit_err_invalid", { max }),
+      );
+      return;
+    }
+    if (parsed.value > max) {
       setError(t("billing.limit_err_invalid", { max }));
       return;
     }
     setError(null);
-    mutation.mutate(next);
+    mutation.mutate(parsed.value);
   }
 
   function resetToDefault() {
@@ -150,7 +159,7 @@ export function DailyLimitCard() {
       <p className="billing-limit__note">{t("billing.limit_resets", { time: resetsAt })}</p>
       {(daily.returned_usd ?? 0) > 0 && (
         <p className="billing-limit__note">
-          {t("billing.limit_returned", { amount: formatUsd(daily.returned_usd ?? 0) })}
+          {t("billing.limit_returned", { amount: formatLimitUsd(daily.returned_usd ?? 0) })}
         </p>
       )}
 
@@ -162,11 +171,10 @@ export function DailyLimitCard() {
           <input
             id={`${id}-input`}
             className="billing-limit__input"
-            type="number"
+            type="text"
             inputMode="decimal"
-            min={0}
-            max={max}
-            step="any"
+            autoComplete="off"
+            spellCheck={false}
             value={value}
             readOnly={mutation.isPending}
             onChange={(e) => {
@@ -207,7 +215,7 @@ export function DailyLimitCard() {
           disabled={mutation.isPending}
           data-kb-event="límite diario: volver al valor por defecto"
         >
-          {t("billing.limit_reset_default", { amount: formatUsd(daily.default_usd) })}
+          {t("billing.limit_reset_default", { amount: formatLimitUsd(daily.default_usd) })}
         </button>
       )}
 
