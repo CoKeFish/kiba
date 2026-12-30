@@ -58,6 +58,8 @@ import { loadSession, requireAuth, wantsJson } from './http-auth';
 import { mountAccountRoutes } from './account-http';
 import { guardAsyncRoutes, routeErrors } from './async-routes';
 import { mountAdminRoutes } from './admin-http';
+import { mountArbitrationRoutes } from './arbitration-http';
+import { runClaimDeadlines } from './arbitration';
 import { asksRating, mountCallRoutes } from './calls-http';
 import { mountCredentialRoutes } from './credentials-http';
 import { adminAccountsWarnings, adminEmails } from './admins';
@@ -104,9 +106,6 @@ import {
   submitPrepared,
 } from './spend';
 import {
-  claimInfoForTransactions,
-  createClaim,
-  listClaimsOfUser,
   listHoldsOfPublisher,
   retentionEnabled,
   runRetentionJob,
@@ -1392,33 +1391,11 @@ app.post('/v1/spend/submit', requireAuth, async (req, res) => {
   }
 });
 
-// ─── Retención de ganancias y reclamos (retention.ts) ──
+// ─── Retención de ganancias y reclamos (retention.ts, arbitration.ts) ──
 
-/** Reclamos del usuario. */
-app.get('/v1/claims', requireAuth, async (req, res) => {
-  res.json(await listClaimsOfUser(req.bearerUser!.id));
-});
-
-/** ¿Qué llamadas de estas se pueden reclamar todavía, y cuáles ya tienen reclamo? */
-app.post('/v1/claims/info', requireAuth, async (req, res) => {
-  const ids = Array.isArray(req.body?.transactionIds)
-    ? (req.body.transactionIds as unknown[]).map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 200)
-    : [];
-  res.json(await claimInfoForTransactions(req.bearerUser!.id, ids));
-});
-
-/** El usuario reclama una llamada de su historial. */
-app.post('/v1/claims', requireAuth, async (req, res) => {
-  const { transactionId, reason } = req.body ?? {};
-  if (!Number.isInteger(Number(transactionId)) || typeof reason !== 'string') {
-    return res.status(400).json({ error: 'transactionId y reason requeridos' });
-  }
-  try {
-    res.json(await createClaim(req.bearerUser!.id, Number(transactionId), reason));
-  } catch (err) {
-    res.status(400).json({ error: (err as Error).message });
-  }
-});
+// Presentar un reclamo, la bandeja y la respuesta del publicador y el registro público de
+// decisiones viven en arbitration-http.ts.
+mountArbitrationRoutes(app);
 
 // La cola de reclamos y la confianza en los publicadores (/v1/admin/*) viven en admin-http.ts.
 mountAdminRoutes(app);
@@ -1765,6 +1742,12 @@ if (mppSellEnabled() && mppSessionsEnabled()) {
     void runMppSessionJob(mppRefund).catch((err) => console.error('[mpp] job de sesiones falló:', (err as Error).message));
   }, CHANNEL_JOB_INTERVAL_MS);
 }
+
+// Reclamos: marca «no respondió» los que agotaron el plazo del publicador y pone a correr el de
+// Kiba. No depende de que la retención esté encendida.
+setInterval(() => {
+  void runClaimDeadlines().catch((err) => console.error('[arbitraje] job de plazos falló:', (err as Error).message));
+}, CHANNEL_JOB_INTERVAL_MS);
 
 // Retención de ganancias: cierra períodos, fondea los escrows nuevos y libera los vencidos.
 const RETENTION_JOB_INTERVAL_MS = Number(process.env.RETENTION_JOB_INTERVAL_MS) || 5 * 60_000;

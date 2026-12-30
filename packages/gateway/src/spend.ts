@@ -26,6 +26,7 @@ import {
   Contract,
   Horizon,
   Keypair,
+  Memo,
   Operation,
   TransactionBuilder,
   rpc,
@@ -53,7 +54,8 @@ export interface SpendChain {
   latestLedger(): Promise<number>;
   /** Transacciones que firma el usuario (fuente = owner), sin firmar, en XDR. */
   buildTrustline(owner: string): Promise<string>;
-  buildPayment(from: string, to: string, amount: bigint): Promise<string>;
+  /** `memoHashHex`: una huella de 32 bytes (64 caracteres hexadecimales) que viaja en el memo. */
+  buildPayment(from: string, to: string, amount: bigint, memoHashHex?: string): Promise<string>;
   /** Llamada a un contrato que firma el usuario (fuente = owner), lista para firmar, en XDR. */
   buildContractCall(owner: string, contract: string, fn: string, args: xdr.ScVal[]): Promise<string>;
   /** Envía una transacción ya firmada por su fuente, con las comisiones a cargo del collector. */
@@ -176,26 +178,24 @@ class StellarSpendChain implements SpendChain {
     });
   }
 
-  private async classic(source: string, op: xdr.Operation): Promise<string> {
+  private async classic(source: string, op: xdr.Operation, memoHashHex?: string): Promise<string> {
     // Comisión mínima: la paga el collector con fee-bump al enviarla.
-    return new TransactionBuilder(await this.horizon.loadAccount(source), {
+    const builder = new TransactionBuilder(await this.horizon.loadAccount(source), {
       fee: '100',
       networkPassphrase: this.cfg.networkPassphrase,
-    })
-      .addOperation(op)
-      .setTimeout(PREPARED_TTL_S)
-      .build()
-      .toXDR();
+    }).addOperation(op);
+    if (memoHashHex) builder.addMemo(Memo.hash(memoHashHex));
+    return builder.setTimeout(PREPARED_TTL_S).build().toXDR();
   }
 
   buildTrustline(owner: string): Promise<string> {
     return this.classic(owner, Operation.changeTrust({ asset: this.usdc }));
   }
 
-  buildPayment(from: string, to: string, amount: bigint): Promise<string> {
+  buildPayment(from: string, to: string, amount: bigint, memoHashHex?: string): Promise<string> {
     const units = amount.toString().padStart(8, '0');
     const asString = `${units.slice(0, -7)}.${units.slice(-7)}`;
-    return this.classic(from, Operation.payment({ destination: to, asset: this.usdc, amount: asString }));
+    return this.classic(from, Operation.payment({ destination: to, asset: this.usdc, amount: asString }), memoHashHex);
   }
 
   async buildContractCall(owner: string, contract: string, fn: string, args: xdr.ScVal[]): Promise<string> {

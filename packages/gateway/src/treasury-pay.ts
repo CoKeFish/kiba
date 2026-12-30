@@ -57,6 +57,7 @@ interface Row {
   applied: boolean;
   error: string | null;
   updated_at: number;
+  memo_hash?: string | null;
 }
 const view = (r: Row): TreasuryPayment => ({
   id: Number(r.id),
@@ -75,6 +76,10 @@ const load = async (id: number) => (await db.prepare('SELECT * FROM treasury_pay
 function treasury(): Keypair {
   return Keypair.fromRawEd25519Seed(Buffer.from(getMasterWallet().secretKey.slice(0, 32)));
 }
+/** La cuenta de la tesorería en la red. */
+export function treasuryAddress(): string {
+  return treasury().publicKey();
+}
 
 type PaidHandler = (p: TreasuryPayment) => Promise<void>;
 const handlers = new Map<string, PaidHandler>();
@@ -85,18 +90,23 @@ export function onTreasuryPaid(kind: string, fn: PaidHandler): void {
 
 /**
  * Anota un pago por hacer. `kind` + `ref` lo identifican: anotarlo otra vez devuelve el mismo.
- * Con `tx` queda dentro de la transacción de base de datos de quien lo pide.
+ * Con `tx` queda dentro de la transacción de base de datos de quien lo pide. `memoHash` es una
+ * huella SHA-256 en hexadecimal que viaja en el memo de la transacción.
  */
-export async function queueTreasuryPayment(q: { kind: string; ref: string; to: string; amount: number }, tx?: Tx): Promise<number> {
+export async function queueTreasuryPayment(
+  q: { kind: string; ref: string; to: string; amount: number; memoHash?: string },
+  tx?: Tx,
+): Promise<number> {
   if (!Number.isInteger(q.amount) || q.amount <= 0) throw new Error('monto de pago inválido');
+  if (q.memoHash !== undefined && !/^[0-9a-f]{64}$/.test(q.memoHash)) throw new Error('huella de memo inválida');
   const d = tx ?? db;
   const now = nowS();
   const made = (await d
     .prepare(
-      `INSERT INTO treasury_payments (kind, ref, to_address, amount, status, attempts, applied, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 'new', 0, FALSE, ?, ?) ON CONFLICT (kind, ref) DO NOTHING RETURNING id`,
+      `INSERT INTO treasury_payments (kind, ref, to_address, amount, status, attempts, applied, created_at, updated_at, memo_hash)
+       VALUES (?, ?, ?, ?, 'new', 0, FALSE, ?, ?, ?) ON CONFLICT (kind, ref) DO NOTHING RETURNING id`,
     )
-    .get(q.kind, q.ref, q.to, q.amount, now, now)) as { id: number } | undefined;
+    .get(q.kind, q.ref, q.to, q.amount, now, now, q.memoHash ?? null)) as { id: number } | undefined;
   if (made) return Number(made.id);
   const existing = (await d.prepare('SELECT id FROM treasury_payments WHERE kind = ? AND ref = ?').get(q.kind, q.ref)) as { id: number };
   return Number(existing.id);
@@ -166,7 +176,8 @@ export async function sendTreasuryPayment(id: number): Promise<TreasuryPayment> 
     const txHash = await enqueueChainTask(async () => {
       const sc = getSpendChain();
       const k = treasury();
-      const tx = TransactionBuilder.fromXDR(await sc.buildPayment(k.publicKey(), row!.to_address, BigInt(row!.amount)), sc.passphrase()) as Transaction;
+      const xdr = await sc.buildPayment(k.publicKey(), row!.to_address, BigInt(row!.amount), row!.memo_hash ?? undefined);
+      const tx = TransactionBuilder.fromXDR(xdr, sc.passphrase()) as Transaction;
       tx.sign(k);
       const hash = tx.hash().toString('hex');
       const expiresAt = Number(tx.timeBounds?.maxTime ?? 0) || nowS() + 600;

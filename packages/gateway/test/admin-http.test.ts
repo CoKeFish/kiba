@@ -388,11 +388,14 @@ test('administrador: rechazar un reclamo y devolverlo completo', async () => {
   const rejected = await http('POST', `/v1/admin/claims/${a.claimId}/resolve`, who, { decision: 'reject', note: 'El servicio entregó lo pedido.' });
   assert.deepEqual([rejected.status, rejected.data.status], [200, 'rejected']);
   assert.equal(await creditsOf(a.buyer.id), 0);
-  // Ya resuelto, no se resuelve otra vez.
-  assert.equal((await http('POST', `/v1/admin/claims/${a.claimId}/resolve`, who, { decision: 'refund' })).status, 400);
+  // Ya decidido, no se decide otra vez.
+  const again = await http('POST', `/v1/admin/claims/${a.claimId}/resolve`, who, { decision: 'refund', note: 'Pensándolo mejor, se devuelve.' });
+  assert.deepEqual([again.status, again.data.code], [409, 'not_open']);
   assert.equal(await creditsOf(a.buyer.id), 0);
+  // Sin explicación no se decide.
+  assert.equal((await http('POST', `/v1/admin/claims/${a.claimId}/resolve`, who, { decision: 'refund' })).status, 400);
   // Una decisión que no existe.
-  assert.equal((await http('POST', `/v1/admin/claims/${a.claimId}/resolve`, who, { decision: 'regalar' })).status, 400);
+  assert.equal((await http('POST', `/v1/admin/claims/${a.claimId}/resolve`, who, { decision: 'regalar', note: 'Se le regala al usuario.' })).status, 400);
 });
 
 test('con una API key o con el token de un asistente de una cuenta administradora: 403, y nada cambia', async () => {

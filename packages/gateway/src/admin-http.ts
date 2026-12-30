@@ -11,17 +11,10 @@
  */
 import type { Express, NextFunction, Request, Response } from 'express';
 import { isAdminUser, listAdminAccounts } from './admins';
-import { usdcBody } from './chain';
+import { decideClaim, listClaimsForAdmin } from './arbitration';
+import { amountBody, sendClaimError } from './arbitration-http';
 import { requireAuth, requireHuman } from './http-auth';
-import {
-  AmbiguousEmailError,
-  RETENTION_DAYS,
-  listClaimsForAdmin,
-  resolveClaim,
-  setPublisherTrustByEmail,
-  setPublisherTrustOf,
-  type Trust,
-} from './retention';
+import { AmbiguousEmailError, RETENTION_DAYS, setPublisherTrustByEmail, setPublisherTrustOf, type Trust } from './retention';
 
 /** Solo una cuenta administradora, con la sesión del panel. Va después de `requireHuman`. */
 async function requireAdmin(req: Request, res: Response, next: NextFunction) {
@@ -39,30 +32,28 @@ const adminOnly = [requireAuth, requireHuman, requireAdmin];
 
 /** Tienen que montarse después de `cookieParser()` y `loadSession`. */
 export function mountAdminRoutes(app: Express): void {
-  /** Cola de reclamos para quien los resuelve. */
-  app.get('/v1/admin/claims', ...adminOnly, async (_req, res) => {
+  /** Cola de reclamos para quien los decide, con los plazos, la respuesta del publicador y la llamada. */
+  app.get('/v1/admin/claims', ...adminOnly, async (req, res) => {
     try {
-      res.json(await listClaimsForAdmin());
+      res.json(await listClaimsForAdmin(req.user!.id));
     } catch (err) {
       console.error('[admin] cola de reclamos:', (err as Error).message);
       res.status(500).json({ error: 'no se pudo leer la cola de reclamos' });
     }
   });
 
-  /** Resolver un reclamo: rechazarlo, o devolver todo o parte (`amount` en USDC). */
+  /**
+   * Decidir un reclamo: `decision` es `reject` o `refund`. La devolución es total, o una parte
+   * dada con `amount` (en USDC) o con `percent`. `note` es la explicación, obligatoria. Con
+   * `summary: true` un rechazo no espera la respuesta del publicador (sección 8 de las reglas).
+   */
   app.post('/v1/admin/claims/:id/resolve', ...adminOnly, async (req, res) => {
-    const { decision, amount, note } = req.body ?? {};
-    if (decision !== 'reject' && decision !== 'refund') return res.status(400).json({ error: 'decision inválida' });
+    const { decision, amount, percent, note, summary } = req.body ?? {};
     try {
-      res.json(
-        await resolveClaim(req.user!.id, Number(req.params.id), {
-          decision,
-          amount: decision === 'refund' ? usdcBody(amount) : undefined,
-          note: typeof note === 'string' ? note : undefined,
-        }),
-      );
+      const id = /^\d{1,15}$/.test(req.params.id) ? Number(req.params.id) : NaN;
+      res.json(await decideClaim(req.user!.id, id, { decision, amount: amountBody(amount), percent, note, summary }));
     } catch (err) {
-      res.status(400).json({ error: (err as Error).message });
+      sendClaimError(err, res, 'decidir un reclamo');
     }
   });
 

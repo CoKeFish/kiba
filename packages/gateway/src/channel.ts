@@ -53,7 +53,7 @@ import {
   StrKey,
 } from '@stellar/stellar-sdk';
 import { resolveChainConfig } from 'kiba-sdk';
-import { db, withTransaction } from './db';
+import { db, withTransaction, type Tx } from './db';
 import { onTreasuryPaid, queueTreasuryPayment, sendTreasuryPayment } from './treasury-pay';
 import { enqueueChainTask } from './treasury-queue';
 import { getMasterWallet } from './wallets';
@@ -858,12 +858,14 @@ export async function confirmChannel(r: { holdId: number; channelId: number; amo
  * y vuelve a estar disponible. Si Kiba ya había cobrado ese consumo al contrato, o el canal ya
  * no está abierto, Kiba le queda debiendo ese monto a la wallet y se lo paga (`payOwed`).
  */
-export async function refundToChannel(channelId: number, amount: number): Promise<void> {
-  const open = await db
+export async function refundToChannel(channelId: number, amount: number, tx?: Tx): Promise<void> {
+  // Con `tx` queda dentro de la transacción de quien la pide: o se hace con lo demás, o no se hace.
+  const d = tx ?? db;
+  const open = await d
     .prepare(`UPDATE pay_channels SET spent = GREATEST(0, spent - ?) WHERE id = ? AND status = 'open' RETURNING id`)
     .get(amount, channelId);
   if (open) return;
-  await db.prepare('UPDATE pay_channels SET owed = owed + ? WHERE id = ?').run(amount, channelId);
+  await d.prepare('UPDATE pay_channels SET owed = owed + ? WHERE id = ?').run(amount, channelId);
 }
 
 /**

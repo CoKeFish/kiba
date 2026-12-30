@@ -474,6 +474,8 @@ async function runInit(): Promise<void> {
       UNIQUE (kind, ref)
     )`);
   await pool.query(`CREATE INDEX IF NOT EXISTS treasury_payments_open ON treasury_payments (status) WHERE status <> 'done'`);
+  // Huella (SHA-256, en hexadecimal) que viaja en el memo de la transacción, cuando el pago la lleva.
+  await pool.query(`ALTER TABLE treasury_payments ADD COLUMN IF NOT EXISTS memo_hash TEXT`);
   // MPP como vendedor (mpp-sell.ts): pruebas de pago ya usadas y registro de cada pago recibido.
   await pool.query(`
     CREATE TABLE IF NOT EXISTS mpp_store (
@@ -586,6 +588,42 @@ async function runInit(): Promise<void> {
   // Un reclamo por llamada.
   await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS idx_claims_earning ON claims(earning_id)`);
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_claims_user ON claims(user_id, id)`);
+  // Arbitraje (arbitration.ts): el motivo, la etapa del publicador con su plazo, el plazo de Kiba,
+  // los datos públicos de la decisión con su huella y la transacción que la deja en la red. Todas
+  // admiten NULL: un reclamo anterior a este cambio se queda como estaba y se puede decidir igual.
+  for (const col of [
+    'category TEXT',
+    'rules_version TEXT',
+    'publisher_id BIGINT',
+    'publisher_due_at BIGINT',
+    'publisher_response TEXT',
+    'publisher_amount BIGINT',
+    'publisher_note TEXT',
+    'publisher_responded_at BIGINT',
+    'kiba_due_at BIGINT',
+    'summary_rejection BOOLEAN NOT NULL DEFAULT FALSE',
+    'decided_by TEXT',
+    'record_json TEXT',
+    'record_hash TEXT',
+    'decision_tx TEXT',
+  ]) {
+    await pool.query(`ALTER TABLE claims ADD COLUMN IF NOT EXISTS ${col}`);
+  }
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_claims_publisher ON claims(publisher_id, id)`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_claims_decided ON claims(resolved_at, id) WHERE status <> 'open'`);
+  // Lo que le fue pasando a cada reclamo, en orden: quién hizo qué y cuándo.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS claim_events (
+      id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+      claim_id BIGINT NOT NULL,
+      kind TEXT NOT NULL,
+      actor TEXT NOT NULL,
+      actor_id BIGINT,
+      data TEXT,
+      created_at BIGINT NOT NULL
+    )
+  `);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_claim_events_claim ON claim_events(claim_id, id)`);
 
   // Depósito retirable (channel.ts): un canal de pago de Stellar por usuario.
   await pool.query(`

@@ -27,7 +27,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Asset, Horizon, Keypair, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
 import { LocalKeypairSigner, TrustlessWorkEscrowClient, resolveChainConfig } from 'kiba-sdk';
-import { db, withTransaction } from './db';
+import { db, withTransaction, type Tx } from './db';
 import { EMAIL_KEY_SQL, normalizeEmail } from './emails';
 import { BASE_UNITS_PER_TOKEN } from './chain';
 import { enqueueChainTask } from './treasury-queue';
@@ -610,7 +610,25 @@ export async function listHoldsOfPublisher(userId: number, limit = 50): Promise<
 
 export type ClaimStatus = 'open' | 'rejected' | 'refunded';
 
-interface ClaimRow {
+/**
+ * Un reclamo que no se puede presentar, responder o decidir. `status` es el estado HTTP que le
+ * toca y `code` lo dice en una palabra, para quien lo lee desde un programa.
+ */
+export class ClaimError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ClaimError';
+  }
+}
+
+/** Qué hizo el publicador con un reclamo. NULL mientras corre su plazo (o en uno anterior al arbitraje). */
+export type PublisherResponse = 'accepted' | 'partial' | 'rejected' | 'none';
+
+export interface ClaimRow {
   id: number;
   user_id: number;
   earning_id: number;
@@ -624,6 +642,21 @@ interface ClaimRow {
   created_at: number;
   resolved_at: number | null;
   resolved_by: number | null;
+  // Arbitraje (arbitration.ts). Todo NULL en un reclamo anterior a ese cambio.
+  category: string | null;
+  rules_version: string | null;
+  publisher_id: number | null;
+  publisher_due_at: number | null;
+  publisher_response: PublisherResponse | null;
+  publisher_amount: number | null;
+  publisher_note: string | null;
+  publisher_responded_at: number | null;
+  kiba_due_at: number | null;
+  summary_rejection: boolean;
+  decided_by: string | null;
+  record_json: string | null;
+  record_hash: string | null;
+  decision_tx: string | null;
 }
 
 export interface ClaimView {
@@ -639,9 +672,25 @@ export interface ClaimView {
   resolvedAt: number | null;
   /** Solo en la cola de administración. */
   userEmail?: string;
+  // Arbitraje. Opcionales: un panel anterior a este cambio no los espera.
+  /** Motivo, por categoría (sección 2 de las reglas). null en un reclamo anterior al arbitraje. */
+  category?: string | null;
+  rulesVersion?: string | null;
+  /** Hasta cuándo puede responder el publicador (unix s). null si el servicio no tiene publicador. */
+  publisherDueAt?: number | null;
+  publisherResponse?: PublisherResponse | null;
+  publisherAmountBaseUnits?: number | null;
+  publisherNote?: string | null;
+  publisherRespondedAt?: number | null;
+  /** Hasta cuándo debería decidir Kiba (unix s). null mientras corre el plazo del publicador. */
+  kibaDueAt?: number | null;
+  /** Rechazado sin más trámite (sección 8 de las reglas). */
+  summaryRejection?: boolean;
+  /** Quién lo decidió: `kiba`, o `publisher` si el publicador aceptó la devolución total. */
+  decidedBy?: string | null;
 }
 
-const claimView = (c: ClaimRow & { email?: string }): ClaimView => ({
+export const claimView = (c: ClaimRow & { email?: string }): ClaimView => ({
   id: Number(c.id),
   transactionId: Number(c.tx_id),
   service: c.service,
@@ -653,9 +702,19 @@ const claimView = (c: ClaimRow & { email?: string }): ClaimView => ({
   createdAt: Number(c.created_at),
   resolvedAt: n(c.resolved_at),
   ...(c.email ? { userEmail: c.email } : {}),
+  category: c.category ?? null,
+  rulesVersion: c.rules_version ?? null,
+  publisherDueAt: n(c.publisher_due_at),
+  publisherResponse: c.publisher_response ?? null,
+  publisherAmountBaseUnits: n(c.publisher_amount),
+  publisherNote: c.publisher_note ?? null,
+  publisherRespondedAt: n(c.publisher_responded_at),
+  kibaDueAt: n(c.kiba_due_at),
+  summaryRejection: !!c.summary_rejection,
+  decidedBy: c.decided_by ?? null,
 });
 
-interface EarningRow {
+export interface EarningRow {
   id: number;
   service: string;
   amount_lamports: number;
@@ -666,6 +725,34 @@ interface EarningRow {
   channel_id: number | null;
   hold_id: number | null;
   settled_at: number | null;
+  call_id: string | null;
+}
+
+/** Lo que el arbitraje anota de un reclamo al presentarlo. */
+export interface ClaimFiling {
+  category: string | null;
+  rulesVersion: string | null;
+  publisherId: number | null;
+  publisherDueAt: number | null;
+  publisherResponse: PublisherResponse | null;
+  publisherRespondedAt: number | null;
+  kibaDueAt: number | null;
+}
+
+export interface CreateClaimHooks {
+  /** Con la llamada ya bloqueada y sin otro reclamo: qué más se anota. Lanzar aquí no crea nada. */
+  filing?: (tx: Tx, earning: EarningRow) => Promise<ClaimFiling>;
+  /** Con el reclamo ya creado, en la misma transacción. */
+  filed?: (tx: Tx, claim: ClaimRow) => Promise<void>;
+}
+
+export interface ResolveClaimHooks {
+  /** Con el reclamo ya tomado, dentro de la transacción. Lanzar aquí lo deja como estaba. */
+  taken?: (tx: Tx, claim: ClaimRow) => Promise<void>;
+  /** El monto a devolver cuando depende del reclamo (una parte de lo reclamado). */
+  amountOf?: (claim: ClaimRow, left: number) => number;
+  /** Al final de la transacción, con el reclamo ya decidido y, si la hay, la devolución hecha. */
+  done?: (tx: Tx, claim: ClaimRow) => Promise<void>;
 }
 
 /** ¿Hasta cuándo se puede reclamar una llamada? null = ya no (su ganancia se liberó) o nunca. */
@@ -683,33 +770,59 @@ async function claimableUntil(e: EarningRow): Promise<{ ok: boolean; until: numb
  * El usuario reclama una llamada de su historial. Solo mientras la ganancia de esa llamada no
  * se haya liberado al publicador: después ya no hay de dónde devolver.
  */
-export async function createClaim(userId: number, transactionId: number, reason: string): Promise<ClaimView> {
+export async function createClaim(
+  userId: number,
+  transactionId: number,
+  reason: string,
+  hooks: CreateClaimHooks = {},
+  at = nowS(),
+): Promise<ClaimView> {
   const text = reason.trim();
-  if (text.length < 10) throw new Error('cuenta qué pasó (al menos 10 caracteres)');
+  if (text.length < 10) throw new ClaimError(400, 'invalid_text', 'cuenta qué pasó (al menos 10 caracteres)');
   const e = (await db
     .prepare('SELECT * FROM agent_earnings WHERE tx_id = ? AND user_id = ?')
     .get(transactionId, userId)) as EarningRow | undefined;
-  if (!e) throw new Error('esa llamada no se puede reclamar');
-  if (Number(e.amount_lamports) - Number(e.refunded) <= 0) throw new Error('esa llamada ya se devolvió');
-  if (!(await claimableUntil(e)).ok) throw new Error('el plazo para reclamar esta llamada ya pasó');
+  if (!e) throw new ClaimError(404, 'not_claimable', 'esa llamada no se puede reclamar');
+  if (Number(e.amount_lamports) - Number(e.refunded) <= 0) throw new ClaimError(409, 'already_refunded', 'esa llamada ya se devolvió');
+  if (!(await claimableUntil(e)).ok) throw new ClaimError(409, 'too_late', 'el plazo para reclamar esta llamada ya pasó');
   const row = await withTransaction(async (tx) => {
     // La ganancia y su retención quedan bloqueadas: el reclamo entra antes de la liberación o no entra.
     const cur = (await tx.prepare('SELECT hold_id, settled_at FROM agent_earnings WHERE id = ? FOR UPDATE').get(e.id)) as {
       hold_id: number | null;
       settled_at: number | null;
     };
-    if (cur.settled_at != null) throw new Error('el plazo para reclamar esta llamada ya pasó');
+    if (cur.settled_at != null) throw new ClaimError(409, 'too_late', 'el plazo para reclamar esta llamada ya pasó');
     if (cur.hold_id != null) {
       const h = (await tx.prepare('SELECT status FROM earning_holds WHERE id = ? FOR UPDATE').get(cur.hold_id)) as { status: HoldStatus } | undefined;
-      if (!h || (h.status !== 'funding' && h.status !== 'held')) throw new Error('el plazo para reclamar esta llamada ya pasó');
+      if (!h || (h.status !== 'funding' && h.status !== 'held')) throw new ClaimError(409, 'too_late', 'el plazo para reclamar esta llamada ya pasó');
     }
-    if (await tx.prepare('SELECT 1 FROM claims WHERE earning_id = ?').get(e.id)) throw new Error('ya reclamaste esta llamada');
-    return (await tx
+    if (await tx.prepare('SELECT 1 FROM claims WHERE earning_id = ?').get(e.id)) throw new ClaimError(409, 'already_claimed', 'ya reclamaste esta llamada');
+    const f = hooks.filing ? await hooks.filing(tx, e) : null;
+    const claim = (await tx
       .prepare(
-        `INSERT INTO claims (user_id, earning_id, tx_id, service, amount, reason, status, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, 'open', ?) RETURNING *`,
+        `INSERT INTO claims (user_id, earning_id, tx_id, service, amount, reason, status, created_at,
+                             category, rules_version, publisher_id, publisher_due_at, publisher_response, publisher_responded_at, kiba_due_at)
+         VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *`,
       )
-      .get(userId, e.id, transactionId, e.service, Number(e.amount_lamports) - Number(e.refunded), text.slice(0, 2000), nowS())) as ClaimRow;
+      .get(
+        userId,
+        e.id,
+        transactionId,
+        e.service,
+        Number(e.amount_lamports) - Number(e.refunded),
+        // Hasta 2.000 caracteres, contados como caracteres: cortar por unidades partiría un emoji.
+        [...text].slice(0, 2000).join(''),
+        at,
+        f?.category ?? null,
+        f?.rulesVersion ?? null,
+        f?.publisherId ?? null,
+        f?.publisherDueAt ?? null,
+        f?.publisherResponse ?? null,
+        f?.publisherRespondedAt ?? null,
+        f?.kibaDueAt ?? null,
+      )) as ClaimRow;
+    await hooks.filed?.(tx, claim);
+    return claim;
   });
   return claimView(row);
 }
@@ -761,72 +874,71 @@ export async function listClaimsForAdmin(limit = 100): Promise<ClaimView[]> {
   return rows.map(claimView);
 }
 
-/** Devuelve `amount` al usuario por donde pagó: a su depósito si pagó con él, si no a sus créditos. */
-async function refundToOrigin(e: EarningRow, amount: number, claimId: number): Promise<'deposit' | 'credit'> {
+/**
+ * Devuelve `amount` al usuario por donde pagó: a su depósito si pagó con él, si no a sus créditos.
+ * Va dentro de la transacción de la decisión: el reclamo no puede quedar «devuelto» sin que el
+ * dinero haya vuelto, ni al revés.
+ */
+async function refundToOrigin(tx: Tx, e: EarningRow, amount: number, claimId: number, at: number): Promise<'deposit' | 'credit'> {
   const userId = Number(e.user_id);
-  if (e.paid_with === 'deposit' && e.channel_id != null) {
-    await refundToChannel(Number(e.channel_id), amount);
-    await db
-      .prepare(
-        `INSERT INTO transactions (user_id, type, amount_lamports, service, metadata, created_at)
-         VALUES (?, 'refund', ?, ?, ?, ?)`,
-      )
-      .run(userId, amount, e.service, JSON.stringify({ reason: 'reclamo aceptado', claimId, to: 'deposit' }), nowS());
-    return 'deposit';
-  }
-  await withTransaction(async (tx) => {
-    await tx.prepare('UPDATE users SET balance_lamports = balance_lamports + ? WHERE id = ?').run(amount, userId);
-    await tx
-      .prepare(
-        `INSERT INTO transactions (user_id, type, amount_lamports, service, metadata, created_at)
-         VALUES (?, 'refund', ?, ?, ?, ?)`,
-      )
-      .run(userId, amount, e.service, JSON.stringify({ reason: 'reclamo aceptado', claimId, to: 'credit' }), nowS());
-  });
-  return 'credit';
+  const to = e.paid_with === 'deposit' && e.channel_id != null ? 'deposit' : 'credit';
+  if (to === 'deposit') await refundToChannel(Number(e.channel_id), amount, tx);
+  else await tx.prepare('UPDATE users SET balance_lamports = balance_lamports + ? WHERE id = ?').run(amount, userId);
+  await tx
+    .prepare(
+      `INSERT INTO transactions (user_id, type, amount_lamports, service, metadata, created_at)
+       VALUES (?, 'refund', ?, ?, ?, ?)`,
+    )
+    .run(userId, amount, e.service, JSON.stringify({ reason: 'reclamo aceptado', claimId, to }), at);
+  return to;
 }
 
 /**
- * Un administrador resuelve un reclamo: lo rechaza, o devuelve todo o parte (`amount` en
- * unidades base; sin `amount` = todo lo reclamado). Lo devuelto sale de la ganancia del
- * publicador: si su escrow ya está fondeado, se recupera de ahí al liberar.
+ * Se decide un reclamo: se rechaza, o se devuelve todo o parte (`amount` en unidades base; sin
+ * `amount` = todo lo reclamado). Lo devuelto sale de la ganancia del publicador: si su escrow ya
+ * está fondeado, se recupera de ahí al liberar. `adminId` es la cuenta que decide; null cuando no
+ * decide una persona de Kiba (el publicador aceptó la devolución total).
+ *
+ * Todo pasa en una sola transacción: el reclamo, la ganancia, la retención y la devolución. Las
+ * reglas de quién puede decidir y cuándo las pone el arbitraje (arbitration.ts) con `hooks`.
  */
 export async function resolveClaim(
-  adminId: number,
+  adminId: number | null,
   claimId: number,
   args: { decision: 'reject' | 'refund'; amount?: number; note?: string },
+  hooks: ResolveClaimHooks = {},
+  at = nowS(),
 ): Promise<ClaimView> {
+  if (args.decision !== 'reject' && args.decision !== 'refund') throw new ClaimError(400, 'invalid_decision', 'decisión inválida');
   const note = args.note?.trim().slice(0, 2000) || null;
-  if (args.decision === 'reject') {
-    const row = (await db
-      .prepare(`UPDATE claims SET status = 'rejected', note = ?, resolved_at = ?, resolved_by = ? WHERE id = ? AND status = 'open' RETURNING *`)
-      .get(note, nowS(), adminId, claimId)) as ClaimRow | undefined;
-    if (!row) throw new Error('el reclamo no está abierto');
-    return claimView(row);
-  }
-
-  const result = await withTransaction(async (tx): Promise<{ claim: ClaimRow; earning: EarningRow; amount: number }> => {
-    // Reclamar el reclamo primero: dos resoluciones a la vez no devuelven dos veces.
+  const decided = await withTransaction(async (tx): Promise<ClaimRow> => {
+    // Tomar el reclamo primero: dos decisiones a la vez no deciden ni devuelven dos veces.
     const claim = (await tx
-      .prepare(`UPDATE claims SET status = 'refunded', note = ?, resolved_at = ?, resolved_by = ? WHERE id = ? AND status = 'open' RETURNING *`)
-      .get(note, nowS(), adminId, claimId)) as ClaimRow | undefined;
-    if (!claim) throw new Error('el reclamo no está abierto');
-    const e = (await tx.prepare('SELECT * FROM agent_earnings WHERE id = ? FOR UPDATE').get(claim.earning_id)) as EarningRow;
-    const left = Number(e.amount_lamports) - Number(e.refunded);
-    const amount = args.amount === undefined ? Math.min(Number(claim.amount), left) : args.amount;
-    if (!Number.isInteger(amount) || amount <= 0) throw new Error('monto inválido');
-    if (amount > left) throw new Error('el monto supera lo que queda de esa llamada');
-    if (e.settled_at != null) throw new Error('la ganancia de esa llamada ya se liberó');
-    if (e.hold_id != null) {
-      const h = (await tx.prepare('SELECT status FROM earning_holds WHERE id = ? FOR UPDATE').get(e.hold_id)) as { status: HoldStatus } | undefined;
-      if (!h || (h.status !== 'funding' && h.status !== 'held')) throw new Error('la ganancia de esa llamada ya se liberó');
-      // Con el escrow ya fondeado, lo devuelto se recupera de ahí al liberar.
-      if (h.status === 'held') await tx.prepare('UPDATE earning_holds SET refund_due = refund_due + ? WHERE id = ?').run(amount, e.hold_id);
+      .prepare(`UPDATE claims SET status = ?, note = ?, resolved_at = ?, resolved_by = ? WHERE id = ? AND status = 'open' RETURNING *`)
+      .get(args.decision === 'reject' ? 'rejected' : 'refunded', note, at, adminId, claimId)) as ClaimRow | undefined;
+    if (!claim) throw new ClaimError(409, 'not_open', 'el reclamo no está abierto');
+    await hooks.taken?.(tx, claim);
+    let amount = 0;
+    if (args.decision === 'refund') {
+      const e = (await tx.prepare('SELECT * FROM agent_earnings WHERE id = ? FOR UPDATE').get(claim.earning_id)) as EarningRow;
+      const left = Number(e.amount_lamports) - Number(e.refunded);
+      amount = hooks.amountOf ? hooks.amountOf(claim, left) : args.amount === undefined ? Math.min(Number(claim.amount), left) : args.amount;
+      if (!Number.isInteger(amount) || amount <= 0) throw new ClaimError(400, 'invalid_amount', 'monto inválido');
+      if (amount > left) throw new ClaimError(400, 'amount_over', 'el monto supera lo que queda de esa llamada');
+      if (e.settled_at != null) throw new ClaimError(409, 'already_released', 'la ganancia de esa llamada ya se liberó');
+      if (e.hold_id != null) {
+        const h = (await tx.prepare('SELECT status FROM earning_holds WHERE id = ? FOR UPDATE').get(e.hold_id)) as { status: HoldStatus } | undefined;
+        if (!h || (h.status !== 'funding' && h.status !== 'held')) throw new ClaimError(409, 'already_released', 'la ganancia de esa llamada ya se liberó');
+        // Con el escrow ya fondeado, lo devuelto se recupera de ahí al liberar.
+        if (h.status === 'held') await tx.prepare('UPDATE earning_holds SET refund_due = refund_due + ? WHERE id = ?').run(amount, e.hold_id);
+      }
+      await tx.prepare('UPDATE agent_earnings SET refunded = refunded + ? WHERE id = ?').run(amount, e.id);
+      await tx.prepare('UPDATE claims SET refund_amount = ? WHERE id = ?').run(amount, claimId);
+      await refundToOrigin(tx, e, amount, claimId, at);
     }
-    await tx.prepare('UPDATE agent_earnings SET refunded = refunded + ? WHERE id = ?').run(amount, e.id);
-    await tx.prepare('UPDATE claims SET refund_amount = ? WHERE id = ?').run(amount, claimId);
-    return { claim: { ...claim, refund_amount: amount }, earning: e, amount };
+    await hooks.done?.(tx, { ...claim, refund_amount: amount });
+    // Se lee como quedó: los pasos de arriba pudieron anotar algo más en el reclamo.
+    return (await tx.prepare('SELECT * FROM claims WHERE id = ?').get(claimId)) as ClaimRow;
   });
-  await refundToOrigin(result.earning, result.amount, claimId);
-  return claimView(result.claim);
+  return claimView(decided);
 }
