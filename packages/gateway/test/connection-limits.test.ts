@@ -426,7 +426,7 @@ test('diez y diez a la vez de dos conexiones con cupo para tres cada una y la cu
   for (const c of [a, b]) assert.ok(passed.filter((x) => x.who === c.connection).length <= 3, 'ninguna conexión pasa de tres');
   for (const x of all.filter((y) => y.r.status !== 200)) {
     assert.equal(x.r.status, 429);
-    assert.ok(['account', 'connection'].includes(x.r.data.limitedBy));
+    assert.ok(['account', 'connection'].includes(x.r.data.limitedBy), `límite desconocido: ${x.r.data.limitedBy}`);
   }
   assert.equal(await spent(u), USD(0.02));
   assert.equal(await credits(u), USD(5) - USD(0.02));
@@ -670,7 +670,7 @@ test('el nombre de la conexión llega limpio al texto que lee el asistente: no p
   assert.ok(shown, r.data.error);
   assert.equal(shown[1], plainConnectionName(sneaky.slice(0, 64)));
   assert.doesNotMatch(shown[1], /[\n\r<>{}":»«]/);
-  assert.ok(shown[1].length <= 40);
+  assert.ok(shown[1].length <= 40, 'el nombre que se muestra no pasa de 40 caracteres');
   // Lo mismo en el dato que acompaña al texto.
   assert.equal(r.data.connection.name, shown[1]);
   assert.equal((r.data.error as string).split('\n').length, 1, 'el texto sigue en una línea');
@@ -846,7 +846,7 @@ test('la persona detiene el gasto: la siguiente llamada de pago de cualquier con
 
   const stopped = await ownerStops(u);
   assert.equal(stopped.data.spending.stopped, true);
-  assert.ok(Math.abs(stopped.data.spending.stopped_at - nowS()) <= 5);
+  assert.ok(Math.abs(stopped.data.spending.stopped_at - nowS()) <= 5, 'queda anotada la hora en que se detuvo');
 
   for (const headers of [key.headers, claude.headers, session(u)]) {
     refusedByStop(await callService(headers));
@@ -1044,7 +1044,7 @@ test('un servicio le paga a otro y su publicador detuvo su cuenta: la llamada hi
   assert.match(out.text, /gasto detenido por el publicador: este servicio no pudo pagar a otro servicio que necesita, porque su publicador detuvo el gasto de su cuenta/);
   assert.match(out.text, /No es la cuenta de quien pidió la llamada la que está detenida/);
   // Nada del publicador: ni su correo, ni el nombre de su clave, ni la dirección de su panel, ni cifras.
-  assert.ok(!out.text.includes(publisher.email));
+  assert.ok(!out.text.includes(publisher.email), 'el aviso no trae el correo del publicador');
   assert.doesNotMatch(out.text, /clave secreta|app\/billing|\d+\.\d+ USD/);
 
   // El servicio del publicador sí recibió el rechazo, con su código.
@@ -1168,7 +1168,7 @@ test('la persona ve cada conexión con su nombre, su clase, cuándo se conectó,
   assert.deepEqual(v.data.spending, { stopped: false, stopped_at: null });
   // Ningún secreto en lo que se ve.
   const text = JSON.stringify(v.data);
-  for (const secret of [script.secret, claude.secret, claude.refresh, idle.secret]) assert.ok(!text.includes(secret.slice(8, 28)));
+  for (const secret of [script.secret, claude.secret, claude.refresh, idle.secret]) assert.ok(!text.includes(secret.slice(8, 28)), 'la vista no trae ningún secreto');
 });
 
 test('una conexión revocada que gastó hoy sigue en la vista, marcada, hasta el cambio de día', async () => {
@@ -1215,7 +1215,7 @@ test('con una API key o con el token de un asistente, /v1/limits muestra la cuen
     // La cuenta sí la ve entera: su límite, lo gastado y si está detenida.
     assert.deepEqual([v.data.daily.limit_usd, v.data.daily.spent_usd, v.data.spending.stopped], [1, 0.01, false]);
     const text = JSON.stringify(v.data);
-    assert.ok(!text.includes('otra clave') && !text.includes(other.connection));
+    assert.ok(!text.includes('otra clave') && !text.includes(other.connection), 'la vista no trae nada de otra conexión');
   }
   assert.equal(((await view(script.headers)).data.connections as Array<Record<string, any>>)[0].limit_usd, 0.05);
   assert.equal(((await view(claude.headers)).data.connections as Array<Record<string, any>>)[0].limit_usd, 0.02);

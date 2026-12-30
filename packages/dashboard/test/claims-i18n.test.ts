@@ -183,8 +183,14 @@ test("las respuestas del publicador son las tres de la sección 7", { skip: !rul
 
 test("el registro dice qué hizo el publicador con las palabras de la sección 11", { skip: !rulesThere }, () => {
   const did = (lang: "es" | "en", key: string) => lower(text(lang, `arbitration.publisher.${key}`));
-  assert.ok(lower(rules("es")).includes(`${did("es", "accepted")}, ${did("es", "partial")}, ${did("es", "rejected")}, ${did("es", "none")} o ${did("es", "not_asked")}`));
-  assert.ok(lower(rules("en")).includes(`${did("en", "accepted")}, ${did("en", "partial")}, ${did("en", "rejected")}, ${did("en", "none")} or ${did("en", "not_asked")}`));
+  assert.ok(
+    lower(rules("es")).includes(`${did("es", "accepted")}, ${did("es", "partial")}, ${did("es", "rejected")}, ${did("es", "none")} o ${did("es", "not_asked")}`),
+    "las reglas en español no traen las cinco respuestas con las palabras del panel",
+  );
+  assert.ok(
+    lower(rules("en")).includes(`${did("en", "accepted")}, ${did("en", "partial")}, ${did("en", "rejected")}, ${did("en", "none")} or ${did("en", "not_asked")}`),
+    "las reglas en inglés no traen las cinco respuestas con las palabras del panel",
+  );
 });
 
 test("las decisiones se llaman como en la sección 8", { skip: !rulesThere }, () => {

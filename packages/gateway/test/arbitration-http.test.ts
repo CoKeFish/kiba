@@ -192,7 +192,10 @@ test('181 · la persona reclama desde el panel: se crea esperando al publicador,
     [r.data.status, r.data.category, r.data.reason, r.data.amountBaseUnits, r.data.rulesVersion, r.data.publisherResponse, r.data.kibaDueAt],
     ['open', 'incomplete_or_damaged', TEXT, USDC(3), RULES_VERSION, null, null],
   );
-  assert.ok(r.data.publisherDueAt >= before + PUBLISHER_RESPONSE_HOURS * HOUR && r.data.publisherDueAt <= nowS() + PUBLISHER_RESPONSE_HOURS * HOUR);
+  assert.ok(
+    r.data.publisherDueAt >= before + PUBLISHER_RESPONSE_HOURS * HOUR && r.data.publisherDueAt <= nowS() + PUBLISHER_RESPONSE_HOURS * HOUR,
+    'el plazo del publicador vence a las 48 horas de reclamar',
+  );
   // En su lista, con la etapa en la que está.
   const mine = await http('GET', '/v1/claims', session(s.buyer));
   assert.equal(mine.status, 200);
@@ -333,7 +336,10 @@ test('196 y 197 · el publicador propone una parte o no acepta: queda respondido
   const partial = await http('POST', `/v1/publisher/claims/${s.claimId}/respond`, session(s.publisher), { response: 'partial', amount: '1.5', note: 'Se entregó la mitad del texto.' });
   assert.equal(partial.status, 200, partial.text);
   assert.deepEqual([partial.data.status, partial.data.publisherResponse, partial.data.publisherAmountBaseUnits, partial.data.stage], ['open', 'partial', USDC(1.5), 'kiba']);
-  assert.ok(partial.data.kibaDueAt >= before + KIBA_DECISION_HOURS * HOUR && partial.data.kibaDueAt <= nowS() + KIBA_DECISION_HOURS * HOUR);
+  assert.ok(
+    partial.data.kibaDueAt >= before + KIBA_DECISION_HOURS * HOUR && partial.data.kibaDueAt <= nowS() + KIBA_DECISION_HOURS * HOUR,
+    'el plazo de Kiba vence a las 72 horas de la respuesta',
+  );
   assert.equal(await creditsOf(s.buyer), 0);
 
   const b = await paidCall(s.buyer, 'traductor', 2);
@@ -590,7 +596,7 @@ test('227 a 230 · el registro público se lee sin sesión: trae los datos de la
     assert.ok(!pub.text.includes(`"${k}"`), `no puede salir el campo «${k}»`);
   }
   // 230 · días, sin hora.
-  assert.ok(!/\d{4}-\d{2}-\d{2}T\d{2}/.test(pub.text));
+  assert.ok(!/\d{4}-\d{2}-\d{2}T\d{2}/.test(pub.text), 'el registro público trae días, no horas');
   assert.ok(!/"\w*":\s*1[6-9]\d{8}\b/.test(pub.text), 'ninguna marca de tiempo en segundos');
   // Con sesión, con API key o sin nada, la respuesta es la misma: no hay una versión con más datos.
   assert.equal((await http('GET', '/v1/arbitration/decisions', session(s.admin))).text, pub.text);
@@ -677,7 +683,7 @@ test('238 · un panel anterior a este cambio: la lista de reclamos conserva todo
     assert.ok(k in queue.data[0], `falta «${k}» en la cola`);
   }
   // Y el estado sigue siendo uno de los tres de siempre.
-  assert.ok(['open', 'rejected', 'refunded'].includes(mine.data[0].status));
+  assert.ok(['open', 'rejected', 'refunded'].includes(mine.data[0].status), `estado desconocido: ${mine.data[0].status}`);
 });
 
 // ─── Lo que salió de las revisiones independientes ──────────────────────────

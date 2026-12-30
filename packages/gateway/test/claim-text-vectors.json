@@ -17,6 +17,7 @@
   {"name": "media pareja suelta", "text": "abcdefghi\ud800", "clean": "abcdefghi", "read": 9, "valid": false},
   {"name": "el espacio en blanco del braille", "text": "abcdefghi\u2800", "clean": "abcdefghi", "read": 9, "valid": false},
   {"name": "un codigo que no es un caracter", "text": "abcdefghi\ufffe", "clean": "abcdefghi", "read": 9, "valid": false},
+  {"name": "un codigo que no es un caracter, dentro de un texto que si vale", "text": "abcdefghij\ufffe y mas", "clean": "abcdefghij y mas", "read": 16, "valid": true},
   {"name": "un caracter tag escondido", "text": "abcdefghij\udb40\udc78", "clean": "abcdefghij", "read": 10, "valid": true},
   {"name": "caracteres de control pegados", "text": "abc\u0000def\u0007ghij", "clean": "abcdefghij", "read": 10, "valid": true},
   {"name": "diez signos sin ninguna letra", "text": "!!!!!!!!!!", "clean": "!!!!!!!!!!", "read": 10, "valid": false},

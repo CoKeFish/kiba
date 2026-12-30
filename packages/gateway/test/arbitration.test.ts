@@ -1246,7 +1246,7 @@ test('227 a 230 · el registro público: qué trae, qué no puede traer, solo lo
   const pub = await publicDecisions();
   // 229 · solo lo decidido.
   assert.deepEqual([pub.total, pub.decisions.map((d) => d.number)], [2, [c1.id, c2.id]], 'el abierto no aparece; lo más reciente va primero');
-  assert.ok(!pub.decisions.some((d) => d.number === c3.id));
+  assert.ok(!pub.decisions.some((d) => d.number === c3.id), 'el reclamo que sigue abierto no sale en el registro público');
   // 227 · lo que trae.
   const d = pub.decisions[0];
   assert.deepEqual(
@@ -1314,7 +1314,7 @@ test('231 · cuando el escrow se libera o se reparte, su enlace se añade a la f
   const today = new Date().toISOString().slice(0, 10);
   assert.deepEqual([after1.escrow.status, after1.escrow.day], ['split', today], 'con devolución: el escrow se reparte');
   assert.deepEqual([after2.escrow.status, after2.escrow.day], ['released', today], 'sin devolución: se libera entero');
-  assert.ok(after2.escrow.url!.includes('/contract/CESCROW'));
+  assert.ok(after2.escrow.url!.includes('/contract/CESCROW'), 'el enlace lleva al contrato del escrow');
   // El enlace es un dato que se añade después: lo que se fijó al decidir no cambia.
   assert.deepEqual([after1.record, after1.recordHash], [before1.record, before1.recordHash]);
 });
@@ -1360,7 +1360,7 @@ test('233 · muchas filas: el registro va por páginas, con tope', async () => {
   for (const odd of [{ page: 0 }, { page: -3 }, { page: NaN }, { pageSize: 0 }, { pageSize: -1 }, { page: 1.7 }]) {
     const r = await publicDecisions(odd);
     assert.equal(r.page, 1);
-    assert.ok(r.decisions.length >= 1 && r.decisions.length <= 50);
+    assert.ok(r.decisions.length >= 1 && r.decisions.length <= 50, 'una página rara devuelve la primera, con su tamaño normal');
   }
   // Juntando las páginas no falta ni se repite ninguna.
   const all = [...p1.decisions, ...(await publicDecisions({ page: 2 })).decisions, ...p3.decisions].map((d) => d.number);
@@ -1624,7 +1624,7 @@ test('292 · un rechazo sin más trámite queda dicho en el registro público y 
   assert.deepEqual([pub.publisher, pub.decision, pub.summary], ['not_asked', 'rejected', true]);
   assert.equal(JSON.parse(pub.record!).summary, true);
   assert.equal(recordHashOf(pub.record!), pub.recordHash);
-  assert.ok([...landed.values()].some((x) => x.memo === pub.recordHash));
+  assert.ok([...landed.values()].some((x) => x.memo === pub.recordHash), 'la transacción de la decisión lleva la huella del registro');
 });
 
 test('293 · la explicación de una decisión se guarda entera aunque lleve emojis: 2.000 caracteres son 2.000', async () => {
@@ -1647,7 +1647,7 @@ test('294 · una respuesta enorme del servicio llega recortada desde la base de 
   const [p] = await listClaimsForPublisher(s.publisher, 100, s.at);
   assert.equal(p.call!.truncated, true);
   assert.equal([...p.call!.response!].length, 6000);
-  assert.ok(p.call!.response!.startsWith('🙂'.repeat(4000)) && !p.call!.response!.includes('\ufffd'));
+  assert.ok(p.call!.response!.startsWith('🙂'.repeat(4000)) && !p.call!.response!.includes('\ufffd'), 'el recorte no parte ningún emoji');
   const [q] = await listClaimsForAdmin(s.admin, 100, s.at);
   assert.deepEqual([[...q.call!.response!].length, q.call!.truncated], [6000, true]);
   // Una respuesta corta llega entera y sin la marca de recorte.
@@ -1732,7 +1732,7 @@ test('299 · la transacción entró pero su aviso se perdió: el registro la rec
   await decideClaim(s.admin, s.claim.id, { decision: 'reject', note: WHY }, s.at + PUB_H + 60);
   await decisionAnchorsIdle();
   const tx = (await claimRow(s.claim.id)).decision_tx as string;
-  assert.ok(tx);
+  assert.ok(tx, 'la transacción de la decisión quedó guardada con el reclamo');
   // Como si el gateway se hubiera caído justo antes de anotarla en el reclamo.
   await db.prepare('UPDATE claims SET decision_tx = NULL WHERE id = ?').run(s.claim.id);
   await db.prepare(`DELETE FROM claim_events WHERE claim_id = ? AND kind = 'anchored'`).run(s.claim.id);
@@ -1944,7 +1944,7 @@ test('305 · el trabajo periódico, como lo llama el gateway: en una pasada venc
   await decideClaim(s.admin, c2.id, { decision: 'reject', note: WHY }, s.at + 2 * HOUR);
   await decisionAnchorsIdle();
   const tx = (await claimRow(c2.id)).decision_tx as string;
-  assert.ok(tx);
+  assert.ok(tx, 'la transacción de la decisión quedó guardada con el reclamo');
   // Como si el gateway se hubiera caído justo antes de anotarla en el reclamo.
   await db.prepare('UPDATE claims SET decision_tx = NULL WHERE id = ?').run(c2.id);
   await db.prepare(`DELETE FROM claim_events WHERE claim_id = ? AND kind = 'anchored'`).run(c2.id);
@@ -2144,6 +2144,9 @@ test('313 · el publicador vincula otra wallet y el servicio sigue registrado co
   const bare = await paidCall(buyer, 'traductor', 1, { payTo: 'GOTRACOBRA' });
   await db.prepare('UPDATE agent_earnings SET publisher_id = NULL WHERE id = ?').run(bare.earningId);
   assert.deepEqual(await asked(bare.transactionId), [publisher, at + PUB_H]);
+  // Una llamada más, cobrada mientras la primera wallet no era de nadie más: se reclama después, cuando ya es de otra cuenta.
+  const kept = await paidCall(buyer, 'traductor', 1, { payTo: 'GPRIMERA' });
+  assert.deepEqual(await stampOf(kept.earningId), ['GPRIMERA', publisher]);
   // Otra cuenta vincula después la primera wallet (firmó con ella): lo que se cobre desde entonces queda a su nombre.
   await linkWallet(other, 'GPRIMERA', 'external');
   const later = await paidCall(buyer, 'traductor', 1, { payTo: 'GPRIMERA' });
@@ -2153,8 +2156,10 @@ test('313 · el publicador vincula otra wallet y el servicio sigue registrado co
   const last = await paidCall(buyer, 'traductor', 1, { payTo: 'GPRIMERA' });
   assert.deepEqual(await stampOf(last.earningId), ['GPRIMERA', other]);
   assert.deepEqual(await asked(last.transactionId), [other, at + PUB_H]);
-  // Lo que ya se cobró no cambia de manos.
+  // Lo que ya se cobró no cambia de manos: por esa llamada se le pregunta a quien publicaba entonces, no a quien tiene hoy la wallet.
   assert.deepEqual(await stampOf(after.earningId), ['GPRIMERA', publisher]);
+  assert.deepEqual(await asked(kept.transactionId), [publisher, at + PUB_H]);
+  assert.deepEqual((await listClaimsForPublisher(other, 100, at)).map((x) => x.service), ['traductor'], 'a la otra cuenta solo le llega el reclamo de lo que cobró ella');
   // Cada vinculación queda una vez; volver a vincular la que ya tiene no añade nada.
   await linkWallet(other, 'GTERCERA', 'external');
   assert.deepEqual(await walletHistory(), [
@@ -2268,4 +2273,44 @@ test('317 · los textos de ejemplo que también comprueba el panel: el gateway g
     assert.equal(c.reason, v.clean, v.name);
     assert.equal((await claimRow(c.id)).reason, v.clean, v.name);
   }
+});
+
+test('320 · a la cuenta que responde le quitan la wallet a mano y su historial no está: sigue siendo parte del reclamo que la nombra, y ni lo decide ni se le dice quién reclama', async () => {
+  const s = await filed();
+  assert.equal(Number((await claimRow(s.claim.id)).publisher_id), s.publisher);
+  // Como tras una limpieza o una restauración de la base: sin wallet vinculada, sin historial y con el servicio dado de baja.
+  await db.prepare('UPDATE users SET spend_address = NULL WHERE id = ?').run(s.publisher);
+  await db.prepare('DELETE FROM wallet_links WHERE user_id = ?').run(s.publisher);
+  await db.prepare('DELETE FROM user_agents WHERE user_id = ?').run(s.publisher);
+  assert.deepEqual(await walletHistory(), []);
+  // Lo único que la une al caso es el propio reclamo, que la tiene anotada como quien responde.
+  await assert.rejects(decideClaim(s.publisher, s.claim.id, { decision: 'reject', note: WHY }, s.at + PUB_H + 60), fails(403, 'party_cannot_decide'));
+  const [mine] = await listClaimsForAdmin(s.publisher, 100, s.at);
+  assert.deepEqual([mine.youAreParty, mine.userEmail, mine.publisherEmail], [true, undefined, null]);
+  // Quien no es parte lo ve entero y lo decide.
+  const [theirs] = await listClaimsForAdmin(s.admin, 100, s.at);
+  assert.deepEqual([theirs.youAreParty, theirs.userEmail, theirs.publisherEmail], [false, BUYER, PUBLISHER]);
+  assert.equal((await decideClaim(s.admin, s.claim.id, { decision: 'reject', note: WHY }, s.at + PUB_H + 60)).status, 'rejected');
+});
+
+test('321 · en la cola de quien decide, quien reclama, quien responde y quien tiene hoy el servicio en su lista ven el caso marcado como suyo, sin el correo de la otra parte', async () => {
+  const buyer = await createUser(BUYER);
+  const first = await createUser(PUBLISHER);
+  const second = await createUser('otro-publicador@ejemplo.com');
+  const admin = await createUser(DECIDER);
+  await publish(first, 'traductor');
+  const call = await paidCall(buyer, 'traductor', 3, { daysAgo: 2 });
+  // Quien lo publicaba lo da de baja y otra cuenta registra el mismo nombre, ayer.
+  await db.prepare('DELETE FROM user_agents WHERE service = ?').run('traductor');
+  await publish(second, 'traductor', 1);
+  const at = now();
+  const c = await fileClaim(buyer, { transactionId: call.transactionId, category: 'not_delivered', reason: TEXT }, at);
+  // Las tres son parte, cada una por una razón distinta: reclama, responde por esa llamada, o tiene hoy el servicio.
+  for (const party of [buyer, first, second]) {
+    const [mine] = await listClaimsForAdmin(party, 100, at);
+    assert.deepEqual([mine.id, mine.youAreParty, mine.userEmail, mine.publisherEmail], [c.id, true, undefined, null], `cuenta ${party}`);
+  }
+  // Quien no es parte lo ve entero.
+  const [seen] = await listClaimsForAdmin(admin, 100, at);
+  assert.deepEqual([seen.id, seen.youAreParty, seen.userEmail, seen.publisherEmail], [c.id, false, BUYER, PUBLISHER]);
 });
