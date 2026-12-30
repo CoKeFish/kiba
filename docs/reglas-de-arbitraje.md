@@ -187,8 +187,8 @@ Cada reclamo decidido queda en un registro público, que se puede leer sin inici
 - servicio;
 - día en que se presentó y día en que se decidió;
 - motivo, por categoría;
-- qué hizo el publicador: aceptó, propuso una parte, no aceptó, no respondió, o no se le
-  preguntó (sección 7, y el rechazo sin más trámite de la sección 8);
+- qué hizo el publicador: aceptó, propuso una parte, no aceptó, no respondió o no se le preguntó
+  (sección 7, y el rechazo sin más trámite de la sección 8);
 - decisión, monto reclamado y monto devuelto;
 - si fue un rechazo sin más trámite;
 - versión de las reglas con la que se decidió;

@@ -10,6 +10,7 @@ import Results from "@/routes/Results";
 import ResultDetail from "@/routes/ResultDetail";
 import Rate from "@/routes/Rate";
 import Verify from "@/routes/Verify";
+import ArbitrationRecord from "@/routes/ArbitrationRecord";
 import Credentials from "@/routes/Credentials";
 import Agents from "@/routes/Agents";
 import MediaCatalog from "@/routes/MediaCatalog";
@@ -25,6 +26,7 @@ import PublisherPayouts from "@/routes/publisher/Payouts";
 import PublisherPricing from "@/routes/publisher/Pricing";
 import PublisherPublish from "@/routes/publisher/Publish";
 import PublisherExternal from "@/routes/publisher/External";
+import PublisherClaims from "@/routes/PublisherClaims";
 import { PublisherGate } from "@/components/PublisherGate";
 import { useAuth } from "@/lib/auth";
 
@@ -96,9 +98,13 @@ export default function App() {
         <Route path="publisher/pricing" element={<PublisherGate><PublisherPricing /></PublisherGate>} />
         <Route path="publisher/publish" element={<PublisherGate><PublisherPublish /></PublisherGate>} />
         <Route path="publisher/external" element={<PublisherGate><PublisherExternal /></PublisherGate>} />
+        {/* Los reclamos de llamadas a sus servicios: verlos y responderlos dentro del plazo. */}
+        <Route path="publisher/claims" element={<PublisherGate><PublisherClaims /></PublisherGate>} />
       </Route>
       {/* Verificación pública de una licencia (la URL que acompaña a la licencia). Sin sesión. */}
       <Route path="/verify/:id" element={<Verify />} />
+      {/* Registro público de las decisiones de arbitraje. Sin sesión. */}
+      <Route path="/arbitration" element={<ArbitrationRecord />} />
       {/* Enlaces externos legacy (p.ej. el "View all agents" del landing apunta a
           /agents): normalizamos el path plano a su equivalente bajo /app. */}
       <Route path="/agents" element={<Navigate to="/app/agents" replace />} />

@@ -23,6 +23,7 @@ import {
   X,
   ShieldAlert,
   Globe,
+  Scale,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useMode, type DashboardMode } from "@/lib/mode";
@@ -58,6 +59,7 @@ const publisherNav = [
   { to: "/app/publisher/pricing", label: "nav.pricing", icon: Tag },
   { to: "/app/publisher/publish", label: "nav.publish", icon: Rocket },
   { to: "/app/publisher/external", label: "nav.external", icon: Globe },
+  { to: "/app/publisher/claims", label: "nav.publisher_claims", icon: Scale },
 ];
 
 export function AppLayout() {

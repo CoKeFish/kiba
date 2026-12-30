@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { api, type Transaction } from "@/lib/api";
+import { useNowSeconds } from "@/lib/page-state";
 import { movementToName } from "@/lib/serviceNames";
 import { Card, CardBody, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -19,11 +21,14 @@ import {
 import { format } from "date-fns";
 import { ExternalLink } from "lucide-react";
 import { ClaimControl } from "@/components/claims/ClaimControl";
+import { rulesUrl } from "@/components/claims/ClaimParts";
 
 type Filter = "all" | "call" | "topup" | "refund";
 
 export default function Transactions() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  // La hora de ahora, para saber de cada reclamo si todavía espera al publicador.
+  const now = useNowSeconds();
   const [filter, setFilter] = useState<Filter>("all");
   const { data: txs = [], isLoading } = useQuery({
     queryKey: ["transactions", "all"],
@@ -157,7 +162,7 @@ export default function Transactions() {
                     </Td>
                     <Td label={t("transactions.col.claim")}>
                       {tx.type === "call" ? (
-                        <ClaimControl transactionId={Number(tx.id)} info={claimInfo[tx.id]} />
+                        <ClaimControl transactionId={Number(tx.id)} info={claimInfo[tx.id]} now={now} />
                       ) : (
                         <span className="text-xs text-[var(--color-fg-muted)]">—</span>
                       )}
@@ -169,6 +174,21 @@ export default function Transactions() {
           )}
         </CardBody>
       </Card>
+
+      <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[var(--color-fg-muted)]">
+        <span>{t("claims.history_note")}</span>
+        <a
+          href={rulesUrl(i18n.resolvedLanguage)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1 text-[var(--color-primary)] hover:underline"
+        >
+          {t("claims.rules")} <ExternalLink className="w-3 h-3" aria-hidden="true" />
+        </a>
+        <Link to="/arbitration" className="text-[var(--color-primary)] hover:underline">
+          {t("claims.public_record")}
+        </Link>
+      </p>
     </div>
   );
 }

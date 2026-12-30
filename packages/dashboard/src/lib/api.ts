@@ -1,3 +1,7 @@
+import type { ClaimCategory, ClaimStage } from "./claim-stage";
+
+export type { ClaimCategory, ClaimStage };
+
 const BASE = "/api";
 
 /**
@@ -9,12 +13,15 @@ export class ApiError extends Error {
   code?: string;
   /** Desde cuándo se puede reintentar (segundos Unix), si el gateway lo dice. */
   retryAt?: number;
-  constructor(message: string, status: number, code?: string, retryAt?: number) {
+  /** El cuerpo de la respuesta, cuando trae algo más que el mensaje y el código. */
+  body?: unknown;
+  constructor(message: string, status: number, code?: string, retryAt?: number, body?: unknown) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.retryAt = retryAt;
+    this.body = body;
   }
 }
 
@@ -35,13 +42,15 @@ async function request<T>(
     let msg = `HTTP ${res.status}`;
     let code: string | undefined;
     let retryAt: number | undefined;
+    let body: unknown;
     try {
       const j = await res.json();
+      body = j;
       if (j.error) msg = j.error;
       if (typeof j.code === "string") code = j.code;
       if (typeof j.retryAt === "number") retryAt = j.retryAt;
     } catch {}
-    throw new ApiError(msg, res.status, code, retryAt);
+    throw new ApiError(msg, res.status, code, retryAt, body);
   }
   if (res.status === 204) return undefined as T;
   return res.json();
@@ -57,6 +66,8 @@ const limitActionSignal = (): AbortSignal | undefined =>
   typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
     ? AbortSignal.timeout(LIMIT_ACTION_TIMEOUT_MS)
     : undefined;
+/** El mismo tope para presentar, responder o decidir un reclamo: que el botón no se quede «Enviando…». */
+const claimActionSignal = limitActionSignal;
 
 export const api = {
   // Auth
@@ -140,12 +151,55 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ transactionIds }),
     }),
-  createClaim: (transactionId: number, reason: string) =>
-    request<Claim>("/v1/claims", { method: "POST", body: JSON.stringify({ transactionId, reason }) }),
-  adminClaims: () => request<Claim[]>("/v1/admin/claims"),
-  /** `amount` en USDC; sin él se devuelve todo lo reclamado. */
-  adminResolveClaim: (id: number, body: { decision: "reject" | "refund"; amount?: number; note?: string }) =>
-    request<Claim>(`/v1/admin/claims/${id}/resolve`, { method: "POST", body: JSON.stringify(body) }),
+  /** Presenta un reclamo: un motivo de los cuatro de las reglas y qué pasó (10 a 2.000 caracteres). */
+  createClaim: (transactionId: number, category: ClaimCategory, reason: string) =>
+    request<Claim>("/v1/claims", {
+      method: "POST",
+      body: JSON.stringify({ transactionId, category, reason }),
+      signal: claimActionSignal(),
+    }),
+  /** Los reclamos de la cuenta, con su etapa y la transacción de su decisión. */
+  myClaims: () => request<UserClaim[]>("/v1/claims"),
+  /** Bandeja del publicador: los reclamos de sus servicios, sin nada que diga quién reclama. */
+  publisherClaims: () => request<PublisherClaim[]>("/v1/publisher/claims"),
+  /**
+   * El publicador responde un reclamo, una sola vez y dentro de su plazo. `accept` decide la
+   * devolución total en el momento. `amount` (USDC) va solo con `partial`; `note` es obligatoria
+   * con `partial` y con `reject`.
+   */
+  respondToClaim: (id: number, body: ClaimResponseBody) =>
+    request<PublisherClaim>(`/v1/publisher/claims/${id}/respond`, {
+      method: "POST",
+      body: JSON.stringify(body),
+      signal: claimActionSignal(),
+    }),
+  adminClaims: () => request<AdminClaim[]>("/v1/admin/claims"),
+  /**
+   * Decide un reclamo. `note` es la explicación, obligatoria. La devolución es total, o una parte
+   * dada con `amount` (USDC) o con `percent` (no los dos). `summary` solo con `reject`: rechaza
+   * sin esperar la respuesta del publicador.
+   */
+  adminResolveClaim: (id: number, body: ClaimDecisionBody) =>
+    request<Claim>(`/v1/admin/claims/${id}/resolve`, {
+      method: "POST",
+      body: JSON.stringify(body),
+      signal: claimActionSignal(),
+    }),
+  /**
+   * Cambia la confianza en un publicador, que decide cuántos días espera su ganancia. Por correo
+   * o, si ese correo es de más de una cuenta, por el id de la cuenta.
+   */
+  adminSetPublisherTrust: (who: { email: string } | { userId: string }, trust: PublisherTrust) =>
+    request<PublisherTrustResult>("/v1/admin/publishers/trust", {
+      method: "POST",
+      body: JSON.stringify({ ...who, trust }),
+      signal: claimActionSignal(),
+    }),
+  /** Registro público de decisiones. No necesita sesión. */
+  publicDecisions: (page = 1, pageSize = 20) =>
+    request<PublicDecisions>(`/v1/arbitration/decisions?page=${page}&pageSize=${pageSize}`),
+  /** Lo que fijan las reglas de arbitraje: motivos, plazos y versión. No necesita sesión. */
+  arbitrationRules: () => request<ArbitrationRules>("/v1/arbitration/rules"),
   /** Las cuentas administradoras que hay, con la fecha en que se creó cada una. */
   adminAccounts: () => request<AdminAccounts>("/v1/admin/accounts"),
   publisherHolds: () => request<{ enabled: boolean; holds: Hold[] }>("/v1/publisher/holds"),
@@ -566,6 +620,30 @@ export type AdminAccounts = {
   withoutAccount: string[];
 };
 
+/** Qué hizo el publicador con un reclamo. `none`: no respondió a tiempo, o el servicio no tiene publicador. */
+export type PublisherResponse = "accepted" | "partial" | "rejected" | "none";
+
+/**
+ * La transacción propia de una decisión. `anchored`: ya está en la red. `pending`: en camino.
+ * `none`: esa decisión no lleva transacción propia.
+ */
+export type DecisionTx = { status: "anchored" | "pending" | "none"; hash?: string; url?: string };
+
+/** Lo que Kiba guardó de una llamada reclamada. Cada texto llega hasta un tope de caracteres. */
+export type CallEvidence = {
+  /** Cuándo se hizo la llamada (unix s). */
+  at: number;
+  /** Cómo terminó, según lo que Kiba guardó. */
+  status: string;
+  /** Lo que se le envió al servicio. */
+  request: string;
+  /** Lo que respondió el servicio, o el error. */
+  response: string | null;
+  error: string | null;
+  /** Alguno de los textos llegó recortado. */
+  truncated: boolean;
+};
+
 /** Reclamo de una llamada (gateway retention.ts). Montos en unidades base (1 USDC = 1e7). */
 export type Claim = {
   id: number;
@@ -575,11 +653,32 @@ export type Claim = {
   reason: string;
   status: "open" | "rejected" | "refunded";
   refundedBaseUnits: number;
+  /** La explicación de la decisión. */
   note: string | null;
   createdAt: number;
   resolvedAt: number | null;
-  /** Solo en la cola de administración. */
+  /** Solo en la cola de administración, y ahí no llega cuando la cuenta que mira es parte del caso. */
   userEmail?: string;
+  // Arbitraje. Opcionales: un gateway anterior a ese cambio no los manda.
+  /** Motivo, por categoría (sección 2 de las reglas). null en un reclamo anterior al arbitraje. */
+  category?: string | null;
+  rulesVersion?: string | null;
+  /**
+   * Hasta cuándo puede responder el publicador (unix s). null si no se le pregunta a nadie: ninguna
+   * cuenta responde por esa llamada, o quien reclama es quien publica el servicio.
+   */
+  publisherDueAt?: number | null;
+  /** null mientras corre el plazo del publicador. */
+  publisherResponse?: PublisherResponse | null;
+  publisherAmountBaseUnits?: number | null;
+  publisherNote?: string | null;
+  publisherRespondedAt?: number | null;
+  /** Hasta cuándo debería decidir Kiba (unix s). null mientras corre el plazo del publicador. */
+  kibaDueAt?: number | null;
+  /** Rechazado sin más trámite (sección 8 de las reglas). */
+  summaryRejection?: boolean;
+  /** Quién lo decidió: `kiba`, o `publisher` si el publicador aceptó la devolución total. */
+  decidedBy?: string | null;
 };
 
 export type ClaimInfo = {
@@ -587,7 +686,140 @@ export type ClaimInfo = {
   claimable: boolean;
   /** Hasta cuándo (unix s); null si aún no tiene fecha. */
   until: number | null;
+  /** El reclamo que ya tiene. Aquí no trae la etapa: se saca de sus campos (lib/claim-stage.ts). */
   claim: Claim | null;
+  /** Por qué no se puede reclamar, cuando no es por el plazo: `license_purchase`. */
+  why?: string;
+};
+
+/** Un reclamo en la lista de quien lo presentó (`GET /v1/claims`). */
+export type UserClaim = Claim & { stage: ClaimStage; decisionTx: DecisionTx };
+
+/** Un reclamo como lo ve el publicador: sin nada que diga quién reclama. */
+export type PublisherClaim = {
+  id: number;
+  service: string;
+  amountBaseUnits: number;
+  category: string | null;
+  /** Lo que escribió quien reclama. */
+  reason: string;
+  status: Claim["status"];
+  stage: ClaimStage;
+  createdAt: number;
+  publisherDueAt: number | null;
+  publisherResponse: PublisherResponse | null;
+  publisherAmountBaseUnits: number | null;
+  publisherNote: string | null;
+  publisherRespondedAt: number | null;
+  kibaDueAt: number | null;
+  /** ¿Todavía puede responder? */
+  canRespond: boolean;
+  refundedBaseUnits: number;
+  /** La explicación de la decisión. */
+  note: string | null;
+  resolvedAt: number | null;
+  decidedBy: string | null;
+  summaryRejection: boolean;
+  decisionTx: DecisionTx;
+  call: CallEvidence | null;
+};
+
+/** `amount` en USDC, como texto con punto decimal: solo con `partial`. */
+export type ClaimResponseBody =
+  | { response: "accept" }
+  | { response: "partial"; amount: string; note: string }
+  | { response: "reject"; note: string };
+
+/** Un reclamo como lo ve quien decide. */
+export type AdminClaim = Claim & {
+  stage: ClaimStage;
+  /** Quien reclama es también quien publica el servicio. */
+  selfClaim: boolean;
+  /** La cuenta que mira es parte del caso: no puede decidirlo. */
+  youAreParty: boolean;
+  /** Se puede decidir ya. Mientras corre el plazo del publicador solo cabe el rechazo sin más trámite. */
+  canDecide: boolean;
+  /** Kiba se pasó de su plazo. El reclamo sigue abierto y la ganancia retenida. */
+  kibaOverdue: boolean;
+  /** null si ninguna cuenta responde por esa llamada, y también cuando la cuenta que mira es parte del caso. */
+  publisherEmail: string | null;
+  decisionTx: DecisionTx;
+  /** La transacción de la decisión lleva varios intentos sin entrar: hay que mirarla a mano. */
+  decisionTxStuck: boolean;
+  /** Solo en los reclamos abiertos. */
+  call: CallEvidence | null;
+};
+
+/**
+ * Una decisión. Sin `amount` ni `percent`, la devolución es total. `amount` va en USDC, como
+ * texto con punto decimal. `summary` solo con `reject`.
+ */
+export type ClaimDecisionBody =
+  | { decision: "reject"; note: string; summary?: boolean }
+  | { decision: "refund"; note: string; amount?: string; percent?: number };
+
+export type PublisherTrust = "new" | "verified" | "trusted";
+
+export type PublisherTrustResult = { ok: true; userId: string; email: string; trust: PublisherTrust; retentionDays: number };
+
+/** Una cuenta entre las que hay que escoger cuando un correo es de más de una (409 `ambiguous_email`). */
+export type TrustAccount = { id: string; email: string; createdAt: number; isPublisher: boolean; publisherName: string | null };
+
+/** El estado del escrow donde estuvo la ganancia de una llamada reclamada. */
+export type EscrowLink = {
+  /**
+   * `held`: la ganancia sigue retenida. `released`: se liberó al publicador. `split`: se repartió
+   * entre el publicador y lo devuelto. `void`: todo se devolvió antes de fondear, no hubo escrow.
+   * `pending`: todavía no entra a un escrow. `none`: esa ganancia no pasó por una retención.
+   */
+  status: "held" | "released" | "split" | "void" | "pending" | "none";
+  contract?: string;
+  url?: string;
+  /** Día en que se liberó o se repartió (UTC). */
+  day?: string;
+};
+
+/** Una fila del registro público de decisiones. No trae nada que identifique a nadie. */
+export type PublicDecision = {
+  number: number;
+  service: string;
+  /** Día en que se presentó y día en que se decidió (UTC), `AAAA-MM-DD`. */
+  filed: string;
+  decided: string;
+  category: string | null;
+  /** null en una decisión anterior al arbitraje: no hubo etapa del publicador. */
+  publisher: PublisherResponse | "not_asked" | null;
+  decision: "rejected" | "refund_full" | "refund_partial";
+  /** Fue un rechazo sin más trámite, sin esperar al publicador. Un gateway anterior no lo manda. */
+  summary?: boolean;
+  /** Lo reclamado y lo devuelto, en USDC, con sus 7 decimales. */
+  claimed: string;
+  refunded: string;
+  asset: "USDC";
+  rules: string | null;
+  /** El texto exacto del que sale la huella; null en una decisión anterior a este registro. */
+  record: string | null;
+  recordHash: string | null;
+  decisionTx: DecisionTx;
+  escrow: EscrowLink;
+};
+
+export type PublicDecisions = {
+  rulesVersion: string;
+  page: number;
+  pageSize: number;
+  total: number;
+  decisions: PublicDecision[];
+};
+
+/** Lo que fijan las reglas de arbitraje (`GET /v1/arbitration/rules`). */
+export type ArbitrationRules = {
+  version: string;
+  categories: string[];
+  publisherResponseHours: number;
+  kibaDecisionHours: number;
+  textMin: number;
+  textMax: number;
 };
 
 /** Ganancia de un servicio en un período, retenida en un escrow hasta que vence su plazo. */

@@ -187,8 +187,8 @@ Each decided claim goes into a public record, which can be read without signing 
 - the service;
 - the day it was filed and the day it was decided;
 - the reason, by category;
-- what the publisher did: accepted, proposed a part, did not accept, did not answer, or was not
-  asked (section 7, and the rejection with no further steps of section 8);
+- what the publisher did: accepted, proposed a part, did not accept, did not answer or was not asked
+  (section 7, and the rejection with no further steps of section 8);
 - the decision, the amount claimed and the amount refunded;
 - whether it was a rejection with no further steps;
 - the version of the rules it was decided with;

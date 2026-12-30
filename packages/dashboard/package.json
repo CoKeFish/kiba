@@ -9,7 +9,7 @@
     "preview": "vite preview --host 0.0.0.0 --port 5173",
     "doctor": "react-doctor .",
     "doctor:verbose": "react-doctor . --verbose",
-    "test": "node --import tsx --test --test-reporter=spec test/limit-input.test.ts"
+    "test": "node --import tsx --test --test-reporter=spec test/limit-input.test.ts && node --import tsx --test --test-reporter=spec test/claim-stage.test.ts && node --import tsx --test --test-reporter=spec test/claims-i18n.test.ts"
   },
   "dependencies": {
     "react": "^19.0.0",
