@@ -143,18 +143,22 @@ usuario.** Queda anotado que no respondió.
 
 Responde la cuenta que publicaba el servicio cuando se hizo la llamada. Kiba lo deja anotado
 con cada llamada cobrada: es la cuenta que en ese momento tenía vinculada la wallet dueña del
-servicio en el registro. Lo que pase después no cambia a quién se le pregunta: ni dar de baja el
-servicio, ni volver a registrarlo desde otra cuenta, ni cambiar de wallet. Quien registra después
-ese mismo nombre no responde por las llamadas anteriores ni las ve.
+servicio en el registro o, si ninguna la tenía, la última que la tuvo. Una cuenta que vincula
+otra wallet sigue respondiendo por lo que registró con la anterior. Lo que pase después no
+cambia a quién se le pregunta: ni dar de baja el servicio, ni volver a registrarlo desde otra
+cuenta, ni cambiar de wallet. Quien registra después ese mismo nombre no responde por las
+llamadas anteriores ni las ve.
 
-Si en ese momento la wallet dueña del servicio no era de ninguna cuenta de Kiba, responde la
-cuenta que la tenga vinculada cuando se presenta el reclamo, y si no hay, la que tenga vinculada
-la wallet que cobró esa llamada. Vincular una wallet pide firmar con ella. Si tampoco hay, no
-hay a quién preguntarle: el reclamo pasa directo a la decisión de Kiba, y tanto en el reclamo
-como en el registro queda que al publicador no se le preguntó.
+Si en ese momento la wallet dueña del servicio no era ni había sido de ninguna cuenta de Kiba,
+responde la cuenta que la tenga vinculada cuando se presenta el reclamo, y si no hay, la cuenta
+de la wallet que cobró esa llamada: de su ganancia saldría la devolución. En los dos casos, si
+ninguna cuenta la tiene vinculada, vale la última que la tuvo. Vincular una wallet pide firmar
+con ella. Si tampoco hay, no hay a quién preguntarle: el reclamo pasa directo a la decisión de
+Kiba, y tanto en el reclamo como en el registro queda que al publicador no se le preguntó.
 
 En las llamadas anteriores a esta versión de las reglas Kiba no tiene anotado ese dato:
-responde la cuenta que tenga vinculada la wallet que cobró la llamada.
+responde la cuenta de la wallet que cobró la llamada (la que la tiene vinculada o, si ninguna,
+la última que la tuvo).
 
 Si reclamas una llamada a un servicio que publicas tú, tampoco hay etapa del publicador: el
 reclamo pasa directo a Kiba y lo decide una cuenta que no es la tuya.
@@ -179,8 +183,8 @@ dice que fue sin más trámite.
 
 El equipo de Kiba. La cuenta que decide un reclamo no puede ser la cuenta que reclama, ni la
 del publicador de ese servicio (quien responde el reclamo, quien lo tiene hoy en su lista y
-quien tiene la wallet que era dueña del servicio cuando se hizo la llamada), ni la de quien
-cobró esa llamada.
+quien tiene o tuvo vinculada la wallet que era dueña del servicio cuando se hizo la llamada), ni
+la de quien cobró esa llamada (quien tiene o tuvo vinculada la wallet que la cobró).
 
 En esta versión la decisión es final: no hay apelación ni árbitros de fuera del equipo.
 
@@ -248,7 +252,7 @@ publicada el día en que se presentó.
 | Explicación en cada decisión (sección 8) | Aplica. Es obligatoria |
 | La cuenta que decide no puede ser parte del caso (sección 9) | Aplica |
 | Hasta 20 reclamos abiertos por cuenta, sin contar aquellos en los que Kiba se pasó de su plazo (sección 5) | Aplica |
-| Responde la cuenta que publicaba el servicio cuando se hizo la llamada, anotada con el cobro; si no tenía cuenta, la que tenga la wallet dueña o la que cobró; un reclamo sobre un servicio propio pasa directo a Kiba (sección 7) | Aplica |
+| Responde la cuenta que publicaba el servicio cuando se hizo la llamada, anotada con el cobro; una cuenta que cambia de wallet sigue respondiendo por lo que registró con la anterior; si no tenía cuenta, la que tenga la wallet dueña o la que cobró; un reclamo sobre un servicio propio pasa directo a Kiba (sección 7) | Aplica |
 | Rechazo sin más trámite solo para una cuenta con al menos otros dos reclamos, y dicho en el registro (sección 8) | Aplica |
 | Transacción en Stellar de cada decisión, con la huella de sus datos públicos (sección 10) | Aplica |
 | Registro público sin iniciar sesión (sección 11) | Aplica |

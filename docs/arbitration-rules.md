@@ -143,18 +143,22 @@ sent.** It is recorded that they did not answer.
 
 The account that published the service when the call was made answers. Kiba records it with
 each paid call: it is the account that, at that moment, had linked the wallet that owned the
-service in the registry. What happens afterwards does not change who is asked: removing the
-service, registering it again from another account, or changing wallets. Whoever registers that
-same name later does not answer for the earlier calls and does not see them.
+service in the registry or, if none had, the last one that did. An account that links another
+wallet keeps answering for what it registered with the previous one. What happens afterwards
+does not change who is asked: removing the service, registering it again from another account,
+or changing wallets. Whoever registers that same name later does not answer for the earlier
+calls and does not see them.
 
-If at that moment the wallet that owned the service did not belong to any Kiba account, the
-account that has it linked when the claim is filed answers, and if there is none, the account
-that has linked the wallet that was paid for that call. Linking a wallet requires signing with
-it. If there is none either, there is nobody to ask: the claim goes straight to Kiba's decision,
-and both the claim and the record say the publisher was not asked.
+If at that moment the wallet that owned the service did not belong and had never belonged to
+any Kiba account, the account that has it linked when the claim is filed answers, and if there
+is none, the account of the wallet that was paid for that call: the refund would come out of its
+earnings. In both cases, if no account has it linked, the last one that had it counts. Linking a
+wallet requires signing with it. If there is none either, there is nobody to ask: the claim goes
+straight to Kiba's decision, and both the claim and the record say the publisher was not asked.
 
 For calls made before this version of the rules Kiba does not have that data recorded: the
-account that has linked the wallet that was paid for the call answers.
+account of the wallet that was paid for the call answers (the one that has it linked or, if
+none, the last one that had it).
 
 If you claim a call to a service you publish yourself, there is no publisher stage either: the
 claim goes straight to Kiba, and an account that is not yours decides it.
@@ -179,8 +183,9 @@ further steps.
 
 The Kiba team. The account that decides a claim cannot be the account that claims, or the
 account of the publisher of that service (the one that answers the claim, the one that has it
-in its list today and the one that has the wallet that owned the service when the call was
-made), or the account that was paid for that call.
+in its list today and the one that has or had linked the wallet that owned the service when the
+call was made), or the account that was paid for that call (the one that has or had linked the
+wallet that was paid).
 
 In this version the decision is final: there is no appeal and there are no arbitrators from
 outside the team.
@@ -249,7 +254,7 @@ published on the day it was filed.
 | Explanation in each decision (section 8) | Applies. It is required |
 | The account that decides cannot be a party to the case (section 9) | Applies |
 | Up to 20 open claims per account, not counting those on which Kiba is past its deadline (section 5) | Applies |
-| The account that published the service when the call was made answers, recorded with the payment; if it had no account, the one that has the owner wallet or the one that was paid; a claim on your own service goes straight to Kiba (section 7) | Applies |
+| The account that published the service when the call was made answers, recorded with the payment; an account that changes wallets keeps answering for what it registered with the previous one; if it had no account, the one that has the owner wallet or the one that was paid; a claim on your own service goes straight to Kiba (section 7) | Applies |
 | Rejection with no further steps only for an account with at least two other claims, and stated in the record (section 8) | Applies |
 | Stellar transaction for each decision, with the hash of its public data (section 10) | Applies |
 | Public record without signing in (section 11) | Applies |

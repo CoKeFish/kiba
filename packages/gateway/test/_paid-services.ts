@@ -15,6 +15,8 @@ import { PLATFORM_CERT_HEADER } from 'kiba-sdk';
 import { setX402Scheme, X402_NETWORK } from '../src/x402';
 
 export const PAY_TO = 'GB3JDWCQJCWMJ3IILWIGDTQJJC5567PGVEVXSCVPEQOTDN64VJBDQBYX';
+/** La wallet dueña de cada servicio en el registro. No es la que cobra: un servicio puede cobrar con otra. */
+export const OWNER_WALLET = 'GDVEU3DD4KOFECV66VIHWEZOYX4ZKR3WV27L464SIIPOU2IUI3JCZA57';
 const nowS = () => Math.floor(Date.now() / 1000);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -89,7 +91,7 @@ export async function startPaidServices(): Promise<PaidServices> {
         pricePerCall: 0.01,
         description: 'servicio de prueba',
         endpoint: `${agentBase}/svc/${name}`,
-        ownerWallet: PAY_TO,
+        ownerWallet: OWNER_WALLET,
         acceptedToken: 'USDC',
       });
     }

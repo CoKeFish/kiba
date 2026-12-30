@@ -118,6 +118,19 @@ export function initDb(): Promise<void> {
 }
 
 /**
+ * Pone en el historial de wallets (wallet-links.ts) las que ya estaban vinculadas cuando llegó la
+ * tabla, y cualquiera que falte. Corre en cada arranque y no repite filas.
+ */
+export async function backfillWalletLinks(): Promise<void> {
+  await pool.query(
+    `INSERT INTO wallet_links (address, user_id, linked_at)
+     SELECT u.spend_address, u.id, EXTRACT(EPOCH FROM NOW())::bigint FROM users u
+     WHERE u.spend_address IS NOT NULL
+       AND (SELECT h.user_id FROM wallet_links h WHERE h.address = u.spend_address ORDER BY h.id DESC LIMIT 1) IS DISTINCT FROM u.id`,
+  );
+}
+
+/**
  * Índice único sobre el correo sin contar mayúsculas ni espacios (ver emails.ts). Respalda la
  * comprobación que hace el registro. Si la base ya tiene dos cuentas con el mismo correo, el índice
  * no se puede crear: se avisa y el arranque sigue, porque el registro no depende de él. Tampoco se
@@ -431,6 +444,21 @@ async function runInit(): Promise<void> {
   await pool.query(
     `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_spend_address ON users(spend_address) WHERE spend_address IS NOT NULL`,
   );
+  // Cada vinculación de una wallet a una cuenta (wallet-links.ts). Una cuenta puede cambiar de
+  // wallet; la anterior sigue siendo suya, y hace falta saberlo para decir quién publica un
+  // servicio registrado con ella.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS wallet_links (
+      id BIGSERIAL PRIMARY KEY,
+      address TEXT NOT NULL,
+      user_id BIGINT NOT NULL,
+      linked_at BIGINT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )
+  `);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_wallet_links_address ON wallet_links(address, id DESC)`);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_wallet_links_user ON wallet_links(user_id)`);
+  await backfillWalletLinks();
   // Retención de ganancias con reclamos (retention.ts).
   // Confianza en el publicador: decide cuántos días espera su ganancia ('new' | 'verified' | 'trusted').
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS publisher_trust TEXT NOT NULL DEFAULT 'new'`);
@@ -708,8 +736,9 @@ async function runInit(): Promise<void> {
   // Wallet que pagó, cuando no es un usuario de Kiba (agentes externos por MPP).
   await pool.query(`ALTER TABLE agent_earnings ADD COLUMN IF NOT EXISTS payer_address TEXT`);
   // Quién publicaba el servicio cuando se hizo la llamada: la wallet dueña en el registro y la
-  // cuenta que la tenía vinculada en ese momento. A esa cuenta se le pregunta si la llamada se
-  // reclama (arbitration.ts). NULL en las ganancias anteriores y en las que no pasan por el proxy.
+  // cuenta que la controlaba en ese momento (la que la tenía vinculada o, si ninguna, la última
+  // que la tuvo: wallet-links.ts). A esa cuenta se le pregunta si la llamada se reclama
+  // (arbitration.ts). NULL en las ganancias anteriores y en las que no pasan por el proxy.
   await pool.query(`ALTER TABLE agent_earnings ADD COLUMN IF NOT EXISTS owner_address TEXT`);
   await pool.query(`ALTER TABLE agent_earnings ADD COLUMN IF NOT EXISTS publisher_id BIGINT`);
   // Lote del contrato de uso que ya contó esta ganancia (usage_batches.id): nunca se cuenta dos veces.

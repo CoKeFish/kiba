@@ -16,6 +16,7 @@ import { BASE_UNITS_PER_TOKEN } from './chain';
 import { enqueueChainTask } from './treasury-queue';
 import { KIBA_PAY_REF, kibaPayEnabled, reconcileKibaPays, sendKibaPay, treasuryClient } from './kiba-pay';
 import { retentionEnabled } from './retention';
+import { walletHolderSql } from './wallet-links';
 
 /** Monto mínimo (unidades base) para liquidar. Default 1 USDC = 1e7 stroops. */
 export const MIN_PAYOUT = Number(process.env.SETTLEMENT_MIN_PAYOUT) || BASE_UNITS_PER_TOKEN;
@@ -44,8 +45,9 @@ export async function recordEarning(args: {
   payerAddress?: string;
   /**
    * Wallet dueña del servicio en el registro cuando se hizo la llamada. Con ella queda anotada la
-   * cuenta que la tenía vinculada en ese momento: a esa cuenta se le pregunta si la llamada se
-   * reclama, pase lo que pase después con el nombre del servicio o con la wallet de la cuenta.
+   * cuenta que la controla en ese momento (la que la tiene vinculada o, si ninguna, la última que
+   * la tuvo): a esa cuenta se le pregunta si la llamada se reclama, pase lo que pase después con
+   * el nombre del servicio o con la wallet de la cuenta.
    */
   ownerAddress?: string;
 }): Promise<number> {
@@ -57,7 +59,7 @@ export async function recordEarning(args: {
     .prepare(
       `INSERT INTO agent_earnings (service, pay_to, amount_lamports, created_at, user_id, tx_id, paid_with, channel_id, call_id, payer_address,
                                    owner_address, publisher_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT id FROM users WHERE spend_address = ? ORDER BY id LIMIT 1)) RETURNING id`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::text, ${walletHolderSql('?::text')}) RETURNING id`,
     )
     .run(
       args.service,
@@ -70,6 +72,7 @@ export async function recordEarning(args: {
       p?.channelId ?? null,
       args.callId ?? null,
       args.payerAddress ?? null,
+      owner,
       owner,
       owner,
     );

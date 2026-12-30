@@ -37,6 +37,7 @@ import {
 } from '@stellar/stellar-sdk';
 import { resolveChainConfig } from 'kiba-sdk';
 import { db } from './db';
+import { recordWalletLink } from './wallet-links';
 import { getMasterWallet } from './wallets';
 
 /** Validez de una transacción preparada para que el usuario la firme. */
@@ -275,6 +276,8 @@ async function assertAddressFree(userId: number, address: string): Promise<void>
 export async function linkWallet(userId: number, address: string, kind: WalletKind): Promise<void> {
   await assertAddressFree(userId, address);
   await db.prepare('UPDATE users SET spend_address = ?, spend_kind = ? WHERE id = ?').run(address, kind, userId);
+  // Queda anotado que la controló, aunque después vincule otra (wallet-links.ts).
+  await recordWalletLink(userId, address);
 }
 
 // ─── Transacciones que firma el usuario ─────────────────────────────────────

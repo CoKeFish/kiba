@@ -37,7 +37,7 @@ import { handleMcpRequest } from '../src/mcp';
 import { mcpTokenVerifier, protectedResourceMetadataUrl } from '../src/mcp-oauth';
 import { limitStatus, plainConnectionName, setDailyLimit, utcDay } from '../src/limits';
 import { setChannelChain } from '../src/channel';
-import { PAY_TO, startPaidServices, type PaidServices } from './_paid-services';
+import { OWNER_WALLET, PAY_TO, startPaidServices, type PaidServices } from './_paid-services';
 
 const USD = (n: number) => Math.round(n * 1e7);
 const nowS = () => Math.floor(Date.now() / 1000);
@@ -556,23 +556,28 @@ test('pagando parte con créditos y parte con el depósito de la wallet, todo su
 
 test('cada llamada cobrada deja anotado quién publicaba el servicio, pague con créditos o con el depósito: la wallet dueña y la cuenta que la tenía vinculada', async () => {
   const publisher = await account(0);
+  const payee = await account(0);
   const u = await account(USD(0.01)); // créditos para dos llamadas; después paga el depósito
   await openDeposit(u, USD(1));
   const key = await apiKey(u);
   const stamps = async () =>
-    ((await db.prepare('SELECT paid_with, owner_address, publisher_id FROM agent_earnings WHERE user_id = ? ORDER BY id').all(u.id)) as Array<Record<string, any>>).map(
-      (e) => [e.paid_with, e.owner_address, e.publisher_id == null ? null : Number(e.publisher_id)],
+    ((await db.prepare('SELECT paid_with, owner_address, publisher_id, pay_to FROM agent_earnings WHERE user_id = ? ORDER BY id').all(u.id)) as Array<Record<string, any>>).map(
+      (e) => [e.paid_with, e.owner_address, e.publisher_id == null ? null : Number(e.publisher_id), e.pay_to],
     );
+  // El servicio de estas pruebas cobra con una wallet y está registrado con otra, como puede pasar
+  // con uno de verdad. La que cobra ya es de una cuenta: no por eso queda anotada como quien publica.
+  assert.notEqual(OWNER_WALLET, PAY_TO);
+  await db.prepare('UPDATE users SET spend_address = ? WHERE id = ?').run(PAY_TO, payee.id);
   // La wallet dueña del servicio todavía no es de ninguna cuenta: queda la wallet, sin cuenta.
   await calls(1, key.headers);
-  assert.deepEqual(await stamps(), [['credit', PAY_TO, null]]);
+  assert.deepEqual(await stamps(), [['credit', OWNER_WALLET, null, PAY_TO]]);
   // Una cuenta la vincula: las llamadas de ahí en adelante quedan a su nombre, y la anterior no cambia.
-  await db.prepare('UPDATE users SET spend_address = ? WHERE id = ?').run(PAY_TO, publisher.id);
+  await db.prepare('UPDATE users SET spend_address = ? WHERE id = ?').run(OWNER_WALLET, publisher.id);
   await calls(2, key.headers);
   assert.deepEqual(await stamps(), [
-    ['credit', PAY_TO, null],
-    ['credit', PAY_TO, publisher.id],
-    ['deposit', PAY_TO, publisher.id],
+    ['credit', OWNER_WALLET, null, PAY_TO],
+    ['credit', OWNER_WALLET, publisher.id, PAY_TO],
+    ['deposit', OWNER_WALLET, publisher.id, PAY_TO],
   ]);
 });
 

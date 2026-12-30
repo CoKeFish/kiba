@@ -30,6 +30,7 @@ import {
   type PublisherResponse,
 } from './retention';
 import { getTreasuryPayment, onTreasuryPaid, queueTreasuryPayment, sendTreasuryPayment, treasuryAddress } from './treasury-pay';
+import { walletHolderSql } from './wallet-links';
 
 // ─── Lo que fijan las reglas ────────────────────────────────────────────────
 
@@ -53,6 +54,16 @@ export const CLAIM_TEXT_MAX = 2000;
 export const MAX_OPEN_CLAIMS = 20;
 /** El rechazo sin más trámite es para reclamos repetidos: la cuenta tiene que tener al menos estos otros. */
 export const SUMMARY_MIN_OTHER_CLAIMS = 2;
+
+/**
+ * ¿Una cuenta controla, o controló, la wallet que cobró la ganancia `e` o la que era dueña del
+ * servicio cuando se hizo la llamada? Quien sí, es parte del caso. Lleva dos `?`, los dos con el
+ * id de la cuenta.
+ */
+const PARTY_BY_WALLET_SQL = `(
+  EXISTS (SELECT 1 FROM users w WHERE w.id = ? AND (w.spend_address = e.pay_to OR w.spend_address = e.owner_address))
+  OR EXISTS (SELECT 1 FROM wallet_links h WHERE h.user_id = ? AND (h.address = e.pay_to OR h.address = e.owner_address))
+)`;
 
 /** Lo que se le deja ver de la llamada a quien responde o decide: hasta aquí de cada texto. */
 const EVIDENCE_MAX_CHARS = 6000;
@@ -205,11 +216,13 @@ export async function fileClaim(
           throw new ClaimError(409, 'too_many_open', `tienes ${MAX_OPEN_CLAIMS} reclamos abiertos: cuando se decida alguno puedes presentar otro`);
         }
         // Responde la cuenta que publicaba el servicio cuando se hizo la llamada. Quedó anotada en
-        // el cobro en ese momento: la que tenía vinculada la wallet dueña del servicio en el
-        // registro. Lo que pase después con el nombre del servicio o con la wallet de esa cuenta no
-        // cambia a quién se le pregunta. Si entonces la wallet dueña no era de ninguna cuenta,
-        // responde la que hoy la tenga vinculada, y si no, la que tenga la wallet que cobró la
-        // llamada: vincular una wallet pide firmar con ella, así que es de quien dice serlo.
+        // el cobro en ese momento: la que controlaba la wallet dueña del servicio en el registro
+        // (la tenía vinculada o, si ninguna, fue la última en tenerla: quien vincula otra wallet
+        // sigue siendo quien publica lo que registró con la anterior). Lo que pase después con el
+        // nombre del servicio o con la wallet de esa cuenta no cambia a quién se le pregunta. Si
+        // entonces la wallet dueña no era de ninguna cuenta, responde la que hoy la controle, y si
+        // no, la que controle la wallet que cobró la llamada, que es de cuya ganancia saldría la
+        // devolución. Vincular una wallet pide firmar con ella, así que es de quien dice serlo.
         // La lista de servicios de cada cuenta (`user_agents`) no sirve para esto: no se entera de
         // lo que se registra o se da de baja por fuera del panel, y mostraría el reclamo y la
         // llamada a una cuenta que no la sirvió.
@@ -217,8 +230,8 @@ export async function fileClaim(
           .prepare(
             `SELECT COALESCE(
                (SELECT u.id FROM users u WHERE u.id = e.publisher_id),
-               (SELECT u.id FROM users u WHERE u.spend_address = e.owner_address),
-               (SELECT u.id FROM users u WHERE u.spend_address = e.pay_to)
+               ${walletHolderSql('e.owner_address')},
+               ${walletHolderSql('e.pay_to')}
              ) AS publisher
              FROM agent_earnings e WHERE e.id = ?`,
           )
@@ -476,16 +489,14 @@ export async function listClaimsForAdmin(adminId: number | null = null, limit = 
     .prepare(
       `SELECT c.*, u.email, p.email AS publisher_email, tp.status AS anchor_status,
               (SELECT ua.user_id FROM user_agents ua WHERE ua.service = c.service) AS owner_now,
-              EXISTS (SELECT 1 FROM agent_earnings e JOIN users w ON (w.spend_address = e.pay_to OR w.spend_address = e.owner_address)
-                      WHERE e.id = c.earning_id AND w.id = ?) AS paid_me
+              EXISTS (SELECT 1 FROM agent_earnings e WHERE e.id = c.earning_id AND ${PARTY_BY_WALLET_SQL}) AS paid_me
        FROM claims c JOIN users u ON u.id = c.user_id LEFT JOIN users p ON p.id = c.publisher_id ${ANCHOR_JOIN}
        ORDER BY (c.status = 'open') DESC, CASE WHEN c.status = 'open' THEN c.id END ASC, c.id DESC LIMIT ?`,
     )
-    .all(adminId, limit)) as Array<ClaimRowWithAnchor & { email: string; publisher_email: string | null; owner_now: number | null; paid_me: boolean }>;
+    .all(adminId, adminId, limit)) as Array<ClaimRowWithAnchor & { email: string; publisher_email: string | null; owner_now: number | null; paid_me: boolean }>;
   const evidence = await evidenceFor(rows.filter((c) => c.status === 'open').map((c) => Number(c.id)));
   return rows.map((c) => {
     const stage = stageOf(c, at);
-    const publisherId = c.publisher_id ?? c.owner_now;
     const me = adminId == null ? null : Number(adminId);
     const youAreParty = me != null && (!!c.paid_me || [c.user_id, c.publisher_id, c.owner_now].some((v) => v != null && Number(v) === me));
     return {
@@ -493,7 +504,8 @@ export async function listClaimsForAdmin(adminId: number | null = null, limit = 
       // A quien es parte del caso no se le dice quién es la otra parte: no lo va a decidir.
       ...(youAreParty ? { userEmail: undefined } : {}),
       stage,
-      selfClaim: publisherId != null && Number(publisherId) === Number(c.user_id),
+      // Reclamo sobre un servicio propio: quien reclama es la cuenta que responde por esa llamada.
+      selfClaim: c.publisher_id != null && Number(c.publisher_id) === Number(c.user_id),
       youAreParty,
       canDecide: stage === 'kiba',
       kibaOverdue: stage === 'kiba' && c.kiba_due_at != null && at > Number(c.kiba_due_at),
@@ -674,11 +686,8 @@ export async function decideClaim(adminId: number, claimId: number, input: Decis
         const owner = (await tx.prepare('SELECT user_id FROM user_agents WHERE service = ?').get(c.service)) as { user_id: number } | undefined;
         const parties = [c.user_id, c.publisher_id, owner?.user_id].filter((v) => v != null).map(Number);
         const paid = await tx
-          .prepare(
-            `SELECT 1 FROM agent_earnings e JOIN users w ON (w.spend_address = e.pay_to OR w.spend_address = e.owner_address)
-             WHERE e.id = ? AND w.id = ?`,
-          )
-          .get(c.earning_id, adminId);
+          .prepare(`SELECT 1 FROM agent_earnings e WHERE e.id = ? AND ${PARTY_BY_WALLET_SQL}`)
+          .get(c.earning_id, adminId, adminId);
         if (parties.includes(Number(adminId)) || paid) throw new ClaimError(403, 'party_cannot_decide', 'no puedes decidir un reclamo del que eres parte');
         /** ¿Se decide sin esperar la respuesta del publicador? */
         let skipped = false;

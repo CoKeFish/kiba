@@ -7,9 +7,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { Account, Asset, Keypair, Memo, Networks, Operation, TransactionBuilder, type Transaction } from '@stellar/stellar-sdk';
-import { db, initDb, pool } from '../src/db';
+import { backfillWalletLinks, db, initDb, pool } from '../src/db';
 import { recordEarning } from '../src/settlement';
-import { setSpendChain, type SpendChain } from '../src/spend';
+import { linkWallet, setSpendChain, type SpendChain } from '../src/spend';
 import { runTreasuryPayments, treasuryAddress } from '../src/treasury-pay';
 import { chainQueuePending } from '../src/treasury-queue';
 import {
@@ -2110,3 +2110,162 @@ test('310 · cada cobro anota la wallet dueña del servicio y la cuenta que la t
   assert.deepEqual(await stampOf(a.earningId), [walletOf(publisher), publisher]);
 });
 
+
+/** El historial de wallets vinculadas, en orden: [wallet, cuenta]. */
+const walletHistory = async () =>
+  ((await db.prepare('SELECT address, user_id FROM wallet_links ORDER BY id').all()) as Array<Record<string, any>>).map((h) => [h.address, Number(h.user_id)]);
+
+test('313 · el publicador vincula otra wallet y el servicio sigue registrado con la anterior: por las llamadas de después se le sigue preguntando a su cuenta', async () => {
+  const buyer = await createUser(BUYER);
+  const publisher = await createUser(PUBLISHER);
+  const other = await createUser('otra-cuenta@ejemplo.com');
+  // Vincula su wallet (firmó con ella) y publica el servicio: el registro la anota como dueña.
+  await linkWallet(publisher, 'GPRIMERA', 'external');
+  await publish(publisher, 'traductor');
+  assert.equal(registry.get('traductor'), 'GPRIMERA');
+  // Abre un depósito desde otra wallet: pasa a ser la vinculada. El servicio sigue con la primera.
+  await linkWallet(publisher, 'GSEGUNDA', 'external');
+  const at = now();
+  const claim = (transactionId: number) => fileClaim(buyer, { transactionId, category: 'not_delivered', reason: TEXT }, at);
+  const asked = async (transactionId: number) => {
+    const c = await claim(transactionId);
+    const p = (await claimRow(c.id)).publisher_id;
+    return [p == null ? null : Number(p), c.publisherDueAt];
+  };
+  const after = await paidCall(buyer, 'traductor', 2, { payTo: 'GPRIMERA' });
+  assert.deepEqual(await stampOf(after.earningId), ['GPRIMERA', publisher]);
+  assert.deepEqual(await asked(after.transactionId), [publisher, at + PUB_H]);
+  assert.equal((await listClaimsForPublisher(publisher, 100, at)).length, 1);
+  // Una ganancia de antes de anotar quién publicaba, cobrada por esa primera wallet: también es suya.
+  const old = await paidCall(buyer, 'traductor', 1, { owner: null, payTo: 'GPRIMERA' });
+  assert.deepEqual(await stampOf(old.earningId), [null, null]);
+  assert.deepEqual(await asked(old.transactionId), [publisher, at + PUB_H]);
+  // Un cobro que quedó sin cuenta anotada, con esa wallet como dueña: también.
+  const bare = await paidCall(buyer, 'traductor', 1, { payTo: 'GOTRACOBRA' });
+  await db.prepare('UPDATE agent_earnings SET publisher_id = NULL WHERE id = ?').run(bare.earningId);
+  assert.deepEqual(await asked(bare.transactionId), [publisher, at + PUB_H]);
+  // Otra cuenta vincula después la primera wallet (firmó con ella): lo que se cobre desde entonces queda a su nombre.
+  await linkWallet(other, 'GPRIMERA', 'external');
+  const later = await paidCall(buyer, 'traductor', 1, { payTo: 'GPRIMERA' });
+  assert.deepEqual(await stampOf(later.earningId), ['GPRIMERA', other]);
+  // Y vincula otra: de las dos cuentas que tuvieron la primera wallet, cuenta la última.
+  await linkWallet(other, 'GTERCERA', 'external');
+  const last = await paidCall(buyer, 'traductor', 1, { payTo: 'GPRIMERA' });
+  assert.deepEqual(await stampOf(last.earningId), ['GPRIMERA', other]);
+  assert.deepEqual(await asked(last.transactionId), [other, at + PUB_H]);
+  // Lo que ya se cobró no cambia de manos.
+  assert.deepEqual(await stampOf(after.earningId), ['GPRIMERA', publisher]);
+  // Cada vinculación queda una vez; volver a vincular la que ya tiene no añade nada.
+  await linkWallet(other, 'GTERCERA', 'external');
+  assert.deepEqual(await walletHistory(), [
+    ['GPRIMERA', publisher],
+    ['GSEGUNDA', publisher],
+    ['GPRIMERA', other],
+    ['GTERCERA', other],
+  ]);
+  // Una wallet que nunca fue de ninguna cuenta sigue sin tener a quién preguntarle.
+  registerOutside('traductor', 'GNUNCA');
+  const nobody = await paidCall(buyer, 'traductor', 1, { payTo: 'GNUNCA' });
+  assert.deepEqual(await stampOf(nobody.earningId), ['GNUNCA', null]);
+  assert.deepEqual(await asked(nobody.transactionId), [null, null]);
+});
+
+test('314 · quien tuvo vinculada la wallet dueña del servicio, o la que cobró, es parte del reclamo aunque hoy tenga otra: no lo decide ni se le dice quién reclama', async () => {
+  const buyer = await createUser(BUYER);
+  const exOwner = await createUser('tuvo-la-duena@ejemplo.com');
+  const holder = await createUser(PUBLISHER);
+  const exPayee = await createUser('tuvo-la-que-cobra@ejemplo.com');
+  const admin = await createUser(DECIDER);
+  await linkWallet(exOwner, 'GDUENA', 'external');
+  await linkWallet(exOwner, 'GDUENA2', 'external');
+  await linkWallet(holder, 'GDUENA', 'external');
+  await linkWallet(exPayee, 'GCOBRA', 'external');
+  await linkWallet(exPayee, 'GCOBRA2', 'external');
+  // Registrado por fuera del panel: ninguna cuenta lo tiene en su lista.
+  registerOutside('resumidor', 'GDUENA');
+  const call = await paidCall(buyer, 'resumidor', 1, { payTo: 'GCOBRA' });
+  assert.deepEqual(await stampOf(call.earningId), ['GDUENA', holder]);
+  const at = now();
+  const c = await fileClaim(buyer, { transactionId: call.transactionId, category: 'not_delivered', reason: TEXT }, at);
+  assert.equal(Number((await claimRow(c.id)).publisher_id), holder);
+  for (const party of [buyer, holder, exOwner, exPayee]) {
+    await assert.rejects(decideClaim(party, c.id, { decision: 'reject', note: WHY, summary: true }, at + 60), fails(403, 'party_cannot_decide'), `cuenta ${party}`);
+  }
+  for (const party of [holder, exOwner, exPayee]) {
+    const mine = await listClaimsForAdmin(party, 100, at);
+    assert.deepEqual(mine.map((x) => [x.youAreParty, x.userEmail]), [[true, undefined]], `cuenta ${party}`);
+  }
+  // Quien no tuvo ninguna de las dos wallets lo ve entero y lo decide cuando le toca a Kiba.
+  const seen = await listClaimsForAdmin(admin, 100, at);
+  assert.deepEqual(seen.map((x) => [x.youAreParty, x.userEmail]), [[false, BUYER]]);
+  assert.equal((await decideClaim(admin, c.id, { decision: 'reject', note: WHY }, at + PUB_H + 60)).status, 'rejected');
+});
+
+test('315 · «reclamo sobre un servicio propio» en la cola de quien decide: solo cuando quien reclama es la cuenta que responde por esa llamada', async () => {
+  const listed = await createUser(PUBLISHER);
+  const admin = await createUser(DECIDER);
+  await publish(listed, 'traductor');
+  const at = now();
+  const claim = (transactionId: number) => fileClaim(listed, { transactionId, category: 'not_delivered', reason: TEXT }, at);
+  // Llama a su propio servicio y reclama: es un reclamo propio.
+  const own = await claim((await paidCall(listed, 'traductor', 1)).transactionId);
+  // El nombre lo registró por fuera una wallet sin cuenta. Lo sigue teniendo en su lista, pero esa llamada no la sirvió.
+  registerOutside('traductor', 'GSINCUENTA');
+  const notMine = await claim((await paidCall(listed, 'traductor', 1, { payTo: 'GSINCUENTA' })).transactionId);
+  assert.deepEqual([Number((await claimRow(own.id)).publisher_id), (await claimRow(notMine.id)).publisher_id], [listed, null]);
+  assert.equal(await whyNoPublisher(notMine.id), 'no_publisher_account');
+  const queue = await listClaimsForAdmin(admin, 100, at);
+  const flag = (id: number) => queue.find((x) => x.id === id)!.selfClaim;
+  assert.deepEqual([flag(own.id), flag(notMine.id)], [true, false]);
+  // Sigue siendo parte de los dos: no decide ninguno.
+  for (const c of [own, notMine]) {
+    await assert.rejects(decideClaim(listed, c.id, { decision: 'reject', note: WHY }, at + 60), fails(403, 'party_cannot_decide'));
+  }
+});
+
+test('316 · las wallets que ya estaban vinculadas antes de guardarse el historial entran en él al arrancar, una sola vez', async () => {
+  const buyer = await createUser(BUYER);
+  const publisher = await createUser(PUBLISHER);
+  await createUser('sin-wallet@ejemplo.com'); // una cuenta sin wallet no entra en el historial
+  // Como estaba antes: la wallet en la cuenta y nada en el historial.
+  await db.prepare('UPDATE users SET spend_address = ? WHERE id = ?').run('GANTIGUA', publisher);
+  assert.deepEqual(await walletHistory(), []);
+  await backfillWalletLinks();
+  assert.deepEqual(await walletHistory(), [['GANTIGUA', publisher]]);
+  await backfillWalletLinks();
+  assert.deepEqual(await walletHistory(), [['GANTIGUA', publisher]]);
+  // Vincula otra: por lo que registró con la antigua se le sigue preguntando.
+  await linkWallet(publisher, 'GNUEVA', 'external');
+  registerOutside('traductor', 'GANTIGUA');
+  const call = await paidCall(buyer, 'traductor', 1, { payTo: 'GANTIGUA' });
+  assert.deepEqual(await stampOf(call.earningId), ['GANTIGUA', publisher]);
+  const at = now();
+  const c = await fileClaim(buyer, { transactionId: call.transactionId, category: 'not_delivered', reason: TEXT }, at);
+  assert.deepEqual([Number((await claimRow(c.id)).publisher_id), c.publisherDueAt], [publisher, at + PUB_H]);
+});
+
+/** Textos de ejemplo que comprueban por igual el gateway y el panel (test/claim-text-vectors.json). */
+const TEXT_VECTORS = JSON.parse(readFileSync(new URL('./claim-text-vectors.json', import.meta.url), 'utf8')) as Array<{
+  name: string;
+  text: string;
+  clean: string;
+  read: number;
+  valid: boolean;
+}>;
+
+test('317 · los textos de ejemplo que también comprueba el panel: el gateway guarda lo mismo y acepta o rechaza lo mismo', async () => {
+  const s = await scene();
+  const at = now();
+  assert.equal(TEXT_VECTORS.length >= 25, true);
+  for (const v of TEXT_VECTORS) {
+    const call = await paidCall(s.buyer, 'traductor', 1);
+    const filing = fileClaim(s.buyer, { transactionId: call.transactionId, category: 'not_delivered', reason: v.text }, at);
+    if (!v.valid) {
+      await assert.rejects(filing, fails(400, 'invalid_text'), v.name);
+      continue;
+    }
+    const c = await filing;
+    assert.equal(c.reason, v.clean, v.name);
+    assert.equal((await claimRow(c.id)).reason, v.clean, v.name);
+  }
+});
