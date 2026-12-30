@@ -67,3 +67,57 @@
     display: none;
   }
 }
+
+/* Dentro de una ventana (Configuración), que hasta 900 px ocupa toda la pantalla, las tablas
+   se apilan también en tableta: con siete columnas no caben a 768 px. */
+@media (min-width: 721px) and (max-width: 900px) {
+  .kb-dialog .ui-table--stack,
+  .kb-dialog .ui-table--stack tbody,
+  .kb-dialog .ui-table--stack tr,
+  .kb-dialog .ui-table--stack td {
+    display: block;
+    width: 100%;
+  }
+
+  .kb-dialog .ui-table--stack thead {
+    display: none;
+  }
+
+  .kb-dialog .ui-table--stack tr {
+    padding: 8px 20px 12px;
+  }
+
+  .kb-dialog .ui-table--stack tr:hover {
+    background: transparent;
+  }
+
+  .kb-dialog .ui-table--stack td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 7px 0;
+    text-align: right !important;
+  }
+
+  .kb-dialog .ui-table--stack td > * {
+    margin-left: auto;
+  }
+
+  .kb-dialog .ui-table--stack td[data-label]::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    margin-right: auto;
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-fg-muted);
+    text-align: left;
+  }
+
+  .kb-dialog .ui-table--stack td:empty {
+    display: none;
+  }
+}

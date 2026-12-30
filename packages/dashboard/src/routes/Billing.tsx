@@ -255,10 +255,10 @@ export default function Billing() {
                 <tbody>
                   {topups.map((t2) => (
                     <tr key={t2.id}>
-                      <td className="billing-table__muted">
+                      <td className="billing-table__muted" data-label={t("billing.th_date")}>
                         {format(new Date(t2.created_at * 1000), "MMM d, yyyy HH:mm")}
                       </td>
-                      <td>
+                      <td data-label={t("billing.th_description")}>
                         <div>{movementToName(t2)}</div>
                         {t2.tx_signature && (
                           <a
@@ -273,16 +273,21 @@ export default function Billing() {
                           </a>
                         )}
                       </td>
-                      <td>
+                      <td data-label={t("billing.th_type")}>
                         <span className="billing-badge">{t("billing.badge_topup")}</span>
                       </td>
-                      <td className="billing-table__mono billing-table__ok">
+                      <td
+                        className="billing-table__mono billing-table__ok"
+                        data-label={t("billing.th_amount_kibix", { kibix_label: KIBIX_LABEL })}
+                      >
                         + {formatKibixLabel(baseUnitsToKibix(t2.amount_lamports))}
                       </td>
-                      <td className="billing-table__muted">
+                      <td className="billing-table__muted" data-label={t("billing.th_amount_usd")}>
                         ≈ {formatUsd(lamportsToUsd(t2.amount_lamports))}
                       </td>
-                      <td className="billing-table__ok">{t("billing.status_completed")}</td>
+                      <td className="billing-table__ok" data-label={t("billing.th_status")}>
+                        {t("billing.status_completed")}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

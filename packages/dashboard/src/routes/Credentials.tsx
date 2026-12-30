@@ -157,12 +157,14 @@ function ApiKeysSection() {
               <tbody>
                 {keys.map((k) => (
                   <tr key={k.id}>
-                    <td>{k.name}</td>
-                    <td className="cred-table__mono cred-table__muted">{k.prefix}…</td>
-                    <td className="cred-table__muted">
+                    <td data-label={t("credentials.th_name")}>{k.name}</td>
+                    <td className="cred-table__mono cred-table__muted" data-label={t("credentials.th_prefix")}>
+                      {k.prefix}…
+                    </td>
+                    <td className="cred-table__muted" data-label={t("credentials.th_created")}>
                       {format(new Date(k.created_at * 1000), "MMM d, yyyy")}
                     </td>
-                    <td className="cred-table__muted">
+                    <td className="cred-table__muted" data-label={t("credentials.th_last_used")}>
                       {k.last_used_at
                         ? format(new Date(k.last_used_at * 1000), "MMM d, HH:mm")
                         : t("credentials.never")}
@@ -236,14 +238,14 @@ function OAuthSection() {
               <tbody>
                 {conns.map((c) => (
                   <tr key={c.id}>
-                    <td>{c.client_name}</td>
-                    <td>
+                    <td data-label={t("credentials.th_app")}>{c.client_name}</td>
+                    <td data-label={t("credentials.th_scope")}>
                       <span className="cred-badge">{c.scope}</span>
                     </td>
-                    <td className="cred-table__muted">
+                    <td className="cred-table__muted" data-label={t("credentials.th_connected")}>
                       {format(new Date(c.created_at * 1000), "MMM d, yyyy")}
                     </td>
-                    <td className="cred-table__muted">
+                    <td className="cred-table__muted" data-label={t("credentials.th_last_used")}>
                       {c.last_used_at
                         ? format(new Date(c.last_used_at * 1000), "MMM d, HH:mm")
                         : t("credentials.never")}

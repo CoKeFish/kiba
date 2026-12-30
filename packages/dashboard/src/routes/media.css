@@ -30,6 +30,14 @@
 
 .media-types {
   flex-wrap: wrap;
+  max-width: 100%;
+}
+
+/* En pantallas estrechas los filtros pasan a varias filas: la píldora deja de ser una sola línea. */
+@media (max-width: 640px) {
+  .media-types {
+    border-radius: 20px;
+  }
 }
 
 .media-count {
