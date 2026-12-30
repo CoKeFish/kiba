@@ -15,20 +15,13 @@ O gateway aceita três credenciais nos mesmos endpoints:
 
 ## API keys {/* #api-keys */}
 
-Crie-as no dashboard (**Credentials**) ou pela API:
-
-```bash
-curl -X POST https://api.kiba.tools/v1/api-keys \
-  -H "Authorization: Bearer $KIBA_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"name":"my-script"}'
-```
+Crie-as no dashboard (**Credentials**), com a sua sessão iniciada. Uma API key nova é uma conexão nova à sua conta, por isso só a pessoa dona da conta pode criá-la: `POST /v1/api-keys` exige a sessão do dashboard e responde `403` (`session_required`) se chegar com uma API key ou com o token de um assistente.
 
 :::warning[Exibida uma única vez]
 A chave em texto puro é devolvida **uma única vez**; o gateway guarda só um hash (SHA-256). Guarde-a ao criá-la.
 :::
 
-Revogue com `DELETE /v1/api-keys/:id`. Elas não expiram.
+Revogue com `DELETE /v1/api-keys/:id`. Com a sua sessão do dashboard você revoga qualquer uma das suas; uma API key só pode revogar a si mesma, não as outras. Elas não expiram.
 
 ## OAuth 2.0 (conectores) {/* #oauth-20-conectores */}
 
@@ -61,6 +54,6 @@ sequenceDiagram
 
 - Uma requisição a `/mcp` sem bearer devolve `401` com um header `WWW-Authenticate` que aponta para os metadados do recurso: é assim que um cliente inicia o fluxo.
 - Os tokens ficam vinculados ao recurso `/mcp` (RFC 8707) e duram **30 dias**.
-- Os apps autorizados são listados em `GET /v1/oauth/connections` e desconectados com `DELETE /v1/oauth/connections/:id`.
+- Os apps autorizados são listados em `GET /v1/oauth/connections` e desconectados com `DELETE /v1/oauth/connections/:id`. Com a sua sessão do dashboard você desconecta qualquer um; um app conectado só pode desconectar a si mesmo.
 
 `POST /mcp` é o servidor MCP remoto (Streamable HTTP) por trás desse fluxo; ele expõe as quatro [ferramentas](/conecta-tu-asistente/herramientas-mcp).

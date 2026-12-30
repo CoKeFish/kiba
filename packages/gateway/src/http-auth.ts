@@ -8,6 +8,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { getUser, getUserByToken, verifyJwt } from './auth';
 import { getUserByApiKey } from './api-keys';
+import { apiKeyConnection, tokenConnection, type ConnectionId } from './connections';
 
 interface SessionUser {
   id: number;
@@ -20,6 +21,11 @@ declare global {
       user?: SessionUser;
       /** Cualquiera de las tres formas de entrar (cookie, token de asistente o API key). */
       bearerUser?: { id: number; email: string };
+      /**
+       * La conexión por la que entra la petición (connections.ts): la API key o el asistente.
+       * null con la sesión del panel, que no es una conexión. Lo pone `requireAuth`.
+       */
+      connectionId?: ConnectionId;
     }
   }
 }
@@ -43,12 +49,14 @@ export function loadSession(req: Request, _res: Response, next: NextFunction) {
  *   - Session cookie (set on /login, used by the dashboard)
  *   - Bearer token (OAuth-issued or API key, used by MCP/SDK clients)
  *
- * Populates req.bearerUser so downstream handlers don't care which path was used.
+ * Populates req.bearerUser so downstream handlers don't care which path was used, and
+ * req.connectionId with the connection the request came through (null for the session).
  */
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   // 1. Session cookie (loadSession ran first via app.use)
   if (req.user) {
     req.bearerUser = { id: req.user.id, email: req.user.email };
+    req.connectionId = null;
     return next();
   }
   // 2. Bearer token
@@ -58,21 +66,35 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
       const token = auth.slice(7);
       // Try OAuth-issued tokens first
       let user = await getUserByToken(token);
+      let connectionId: ConnectionId = user ? await tokenConnection(token) : null;
       // Then try API keys (sk_live_*)
       if (!user) {
         const apiUser = await getUserByApiKey(token);
-        if (apiUser) user = await getUser(apiUser.id);
+        if (apiUser) {
+          user = await getUser(apiUser.id);
+          connectionId = apiKeyConnection(apiUser.keyId);
+        }
       }
-      if (user) {
+      // Con token o API key siempre hay conexión: sin ella no se entra (null es solo la sesión).
+      if (user && connectionId) {
         req.bearerUser = { id: user.id, email: user.email };
+        req.connectionId = connectionId;
         return next();
       }
     }
     res.status(401).json({ error: 'authentication required' });
   } catch (e) {
-    res.status(500).json({ error: (e as Error).message });
+    // El detalle queda en el registro, no en la respuesta.
+    console.error('[auth] no se pudo comprobar quién llama:', (e as Error).message);
+    res.status(500).json({ error: 'no se pudo comprobar la autenticación' });
   }
 }
+
+/** Lo que recibe una conexión (un asistente o una API key) cuando pide algo que es solo de la persona. */
+export const SESSION_REQUIRED = {
+  error: 'esto solo lo puede cambiar el dueño de la cuenta, desde el panel de Kiba; un asistente o una API key no pueden',
+  code: 'session_required',
+} as const;
 
 /**
  * Solo la persona dueña de la cuenta, desde el panel: exige la sesión del panel (la cookie que
@@ -81,11 +103,6 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
  * asistente se cambie su propio límite de gasto.
  */
 export function requireHuman(req: Request, res: Response, next: NextFunction) {
-  if (!req.user) {
-    return res.status(403).json({
-      error: 'esto solo lo puede cambiar el dueño de la cuenta, desde el panel de Kiba; un asistente o una API key no pueden',
-      code: 'session_required',
-    });
-  }
+  if (!req.user) return res.status(403).json(SESSION_REQUIRED);
   next();
 }

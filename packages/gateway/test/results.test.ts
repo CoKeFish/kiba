@@ -57,7 +57,7 @@ function fakeCall(ms: number, result: unknown, fail?: string): typeof callOnBeha
 test('callAndStore: llamada rápida devuelve el resultado y lo guarda', async () => {
   const userId = await createTestUser('fast@test.com');
   const out = await callAndStore(
-    { userId, service: 'meshy', payload: { prompt: 'gato' }, waitMs: 1000 },
+    { userId, connectionId: null, service: 'meshy', payload: { prompt: 'gato' }, waitMs: 1000 },
     fakeCall(10, { modelUrl: 'https://x/m.glb' }),
   );
   assert.equal(out.status, 'done');
@@ -84,7 +84,7 @@ test('callAndStore: el link on-chain que llega después de responder queda en el
       trace: { service: 's', endpoint: 'e', totalDurationMs: 1, steps: [] },
     };
   }) as unknown as typeof callOnBehalf;
-  const out = await callAndStore({ userId, service: 'world-clock', payload: {}, waitMs: 1000 }, call);
+  const out = await callAndStore({ userId, connectionId: null, service: 'world-clock', payload: {}, waitMs: 1000 }, call);
   assert.equal(out.status, 'done');
   assert.equal(out.status === 'done' && out.explorerUrl, undefined);
   await new Promise((r) => setTimeout(r, 300));
@@ -94,7 +94,7 @@ test('callAndStore: el link on-chain que llega después de responder queda en el
 test('callAndStore: llamada lenta devuelve pending y el resultado se guarda después', async () => {
   const userId = await createTestUser('slow@test.com');
   const out = await callAndStore(
-    { userId, service: 'lyria', payload: {}, waitMs: 50 },
+    { userId, connectionId: null, service: 'lyria', payload: {}, waitMs: 50 },
     fakeCall(300, { audioUrl: 'https://x/a.mp3' }),
   );
   assert.equal(out.status, 'pending');
@@ -108,7 +108,7 @@ test('callAndStore: llamada lenta devuelve pending y el resultado se guarda desp
 test('callAndStore: error del servicio se propaga y queda guardado', async () => {
   const userId = await createTestUser('err@test.com');
   await assert.rejects(
-    callAndStore({ userId, service: 'x', payload: {}, waitMs: 1000 }, fakeCall(5, null, 'boom')),
+    callAndStore({ userId, connectionId: null, service: 'x', payload: {}, waitMs: 1000 }, fakeCall(5, null, 'boom')),
     /boom/,
   );
   const [row] = await listResults(userId);
@@ -119,7 +119,7 @@ test('callAndStore: error del servicio se propaga y queda guardado', async () =>
 test('getResult/listResults: solo ve los resultados de su cuenta', async () => {
   const a = await createTestUser('a@test.com');
   const b = await createTestUser('b@test.com');
-  const out = await callAndStore({ userId: a, service: 'x', payload: {}, waitMs: 1000 }, fakeCall(1, 1));
+  const out = await callAndStore({ userId: a, connectionId: null, service: 'x', payload: {}, waitMs: 1000 }, fakeCall(1, 1));
   assert.equal(await getResult(b, out.resultId), null);
   assert.equal((await listResults(b)).length, 0);
   assert.equal((await listResults(a)).length, 1);
@@ -140,15 +140,15 @@ test('failOrphanedResults: marca como error lo que quedó pending de un proceso 
 test('relatedResults: crear → consultar con el mismo taskId quedan en el mismo pedido', async () => {
   const userId = await createTestUser('task@test.com');
   const created = await callAndStore(
-    { userId, service: 'meshy', payload: { prompt: 'gato' }, waitMs: 1000 },
+    { userId, connectionId: null, service: 'meshy', payload: { prompt: 'gato' }, waitMs: 1000 },
     fakeCall(1, { taskId: 't-1', status: 'IN_PROGRESS', progress: 10, done: false }),
   );
   const polled = await callAndStore(
-    { userId, service: 'meshy', payload: { taskId: 't-1' }, waitMs: 1000 },
+    { userId, connectionId: null, service: 'meshy', payload: { taskId: 't-1' }, waitMs: 1000 },
     fakeCall(1, { taskId: 't-1', status: 'SUCCEEDED', progress: 100, done: true }),
   );
   await callAndStore(
-    { userId, service: 'meshy', payload: { prompt: 'perro' }, waitMs: 1000 },
+    { userId, connectionId: null, service: 'meshy', payload: { prompt: 'perro' }, waitMs: 1000 },
     fakeCall(1, { taskId: 't-2', status: 'IN_PROGRESS', done: false }),
   );
   const row = await getResult(userId, created.resultId);

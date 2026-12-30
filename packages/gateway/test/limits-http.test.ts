@@ -4,6 +4,8 @@
 // _setup-env.ts establece DATABASE_URL/CHAIN/etc antes de que se carguen los módulos del gateway.
 // Debe ir PRIMERO (ESM evalúa imports en orden).
 import { TRUNCATE_SQL } from './_setup-env';
+// Si faltan menos de diez minutos para las 00:00 UTC, espera al cambio de día antes de empezar.
+import './_dia-utc';
 
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -38,7 +40,7 @@ before(async () => {
   app.post('/prueba/pagar', async (req, res) => {
     try {
       const { userId, usd } = req.body as { userId: number; usd: number };
-      await confirmSpend(await reserveSpend({ userId, lamports: USD(usd), service: 'prueba' }), 'credit');
+      await confirmSpend(await reserveSpend({ userId, connectionId: null, lamports: USD(usd), service: 'prueba' }), 'credit');
       res.json({ ok: true });
     } catch (err) {
       if (sendLimitError(err, res)) return;
@@ -115,7 +117,7 @@ test('sin identificarse no se puede leer ni cambiar el límite', async () => {
 
 test('leer el límite: lo pueden hacer la persona, su asistente y una API key', async () => {
   const u = await user('ana@x.com');
-  await confirmSpend(await reserveSpend({ userId: u.id, lamports: USD(0.3), service: 'reloj' }), 'credit');
+  await confirmSpend(await reserveSpend({ userId: u.id, connectionId: null, lamports: USD(0.3), service: 'reloj' }), 'credit');
   for (const who of [session(u), await assistant(u), await apiKey(u)]) {
     const r = await http('GET', '/v1/limits', who);
     assert.equal(r.status, 200);
@@ -128,6 +130,8 @@ test('leer el límite: lo pueden hacer la persona, su asistente y una API key', 
       max_usd: 1000,
       spent_usd: 0.3,
       spent_base_units: USD(0.3),
+      returned_usd: 0,
+      returned_base_units: 0,
       remaining_usd: 0.7,
       remaining_base_units: USD(0.7),
       resets_at: (utcDay(nowS()) + 1) * 86_400,
@@ -286,7 +290,7 @@ test('valores que se rechazan con 400 y no cambian nada', async () => {
 
 test('bajar el límite por debajo de lo ya gastado se acepta, y lo que queda es 0', async () => {
   const u = await user('ana@x.com');
-  await confirmSpend(await reserveSpend({ userId: u.id, lamports: USD(0.8), service: 'reloj' }), 'credit');
+  await confirmSpend(await reserveSpend({ userId: u.id, connectionId: null, lamports: USD(0.8), service: 'reloj' }), 'credit');
   const r = await http('PUT', '/v1/limits', session(u), { daily_limit_usd: 0.5 });
   assert.equal(r.status, 200);
   assert.equal(r.daily.spent_usd, 0.8);
@@ -300,7 +304,7 @@ test('una llamada que llega al límite recibe 429 con los números del límite',
   assert.equal((await http('POST', '/prueba/pagar', {}, { userId: u.id, usd: 0.7 })).status, 200);
   const r = await http('POST', '/prueba/pagar', {}, { userId: u.id, usd: 0.5 });
   assert.equal(r.status, 429);
-  assert.deepEqual(Object.keys(r.data).sort(), ['code', 'error', 'limitUsd', 'priceUsd', 'remainingUsd', 'resetsAt', 'retryAt', 'spentUsd']);
+  assert.deepEqual(Object.keys(r.data).sort(), ['code', 'error', 'limitUsd', 'limitedBy', 'priceUsd', 'remainingUsd', 'resetsAt', 'retryAt', 'spentUsd']);
   assert.equal(r.data.code, 'daily_limit_reached');
   assert.equal(r.data.limitUsd, 1);
   assert.equal(r.data.spentUsd, 0.7);

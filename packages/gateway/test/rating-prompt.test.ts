@@ -79,7 +79,7 @@ async function publish(service: string, ownerUser?: number): Promise<void> {
 
 /** Lo que hace Claude: llamar una herramienta del conector de Kiba. */
 async function tool(userId: number, name: string, args: Record<string, unknown>): Promise<{ data: Record<string, unknown>; isError: boolean; text: string }> {
-  const server = buildMcpServer(userId);
+  const server = buildMcpServer(userId, null);
   const client = new Client({ name: 'claude', version: '1' });
   const [a, b] = InMemoryTransport.createLinkedPair();
   await Promise.all([server.connect(a), client.connect(b)]);

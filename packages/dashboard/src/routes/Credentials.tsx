@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -27,6 +28,10 @@ export default function Credentials() {
       <header className="credentials-head">
         <h1 className="credentials-title">{t("credentials.title")}</h1>
         <p className="credentials-subtitle">{t("credentials.subtitle")}</p>
+        {/* Cuánto puede gastar cada clave y cada app conectada se pone en la vista «Límites». */}
+        <Link to="/app/limits" className="credentials-limits-link" data-kb-event="credenciales: ir a límites">
+          {t("credentials.limits_link")}
+        </Link>
       </header>
 
       <ApiKeysSection />
@@ -67,11 +72,16 @@ function ApiKeysSection() {
       setNewSecret(data.secret);
       setName("");
       qc.invalidateQueries({ queryKey: ["api-keys"] });
+      // Una API key nueva es una conexión nueva en Límites.
+      qc.invalidateQueries({ queryKey: ["limits"] });
     },
   });
   const revokeMut = useMutation({
     mutationFn: (id: string) => api.revokeApiKey(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["api-keys"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["api-keys"] });
+      qc.invalidateQueries({ queryKey: ["limits"] });
+    },
   });
 
   const onCreate = (e: FormEvent) => {
@@ -199,7 +209,10 @@ function OAuthSection() {
   });
   const revokeMut = useMutation({
     mutationFn: (id: string) => api.revokeOAuth(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["oauth-connections"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["oauth-connections"] });
+      qc.invalidateQueries({ queryKey: ["limits"] });
+    },
   });
 
   return (

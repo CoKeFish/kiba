@@ -16,6 +16,7 @@ import MediaCatalog from "@/routes/MediaCatalog";
 import Playground from "@/routes/Playground";
 import Usage from "@/routes/Usage";
 import Billing from "@/routes/Billing";
+import Limits from "@/routes/Limits";
 import Settings from "@/routes/Settings";
 import PublisherOverview from "@/routes/publisher/Overview";
 import PublisherAgents from "@/routes/publisher/Agents";
@@ -41,8 +42,14 @@ function Protected({ children }: { children: React.ReactNode }) {
 // landing (cuyos CTAs apuntan a /login y /signup) parecía "perder la sesión".
 function GuestOnly({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) return <div className="p-10 text-sm text-[var(--color-fg-muted)]">Loading…</div>;
-  if (user) return <Navigate to="/app" replace />;
+  if (user) {
+    // Quien llegó aquí porque se le cerró la sesión vuelve a la página en la que estaba (`from` lo
+    // pone `Protected`). Sin esto, esta guarda ganaba la carrera y mandaba siempre al inicio.
+    const from = (location.state as { from?: string } | null)?.from;
+    return <Navigate to={from?.startsWith("/app") ? from : "/app"} replace />;
+  }
   return <>{children}</>;
 }
 
@@ -74,6 +81,8 @@ export default function App() {
         <Route path="playground" element={<Playground />} />
         <Route path="credentials" element={<Credentials />} />
         <Route path="billing" element={<Billing />} />
+        {/* La vista de límites: límite de la cuenta, botón de detener y límite de cada conexión. */}
+        <Route path="limits" element={<Limits />} />
         {/* /app/platform (Platform Revenue) retirada del dashboard de usuario final:
             mostraba la tesorería/comisión de Kiba — info interna, no una herramienta
             del usuario. Platform.tsx queda sin cablear por si vuelve como vista admin. */}

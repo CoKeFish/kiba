@@ -55,7 +55,7 @@ function fakeCall(ms: number, result: unknown, seen: CallArgs[] = [], lamports =
 test('callAndStore entrega al servicio el id de la llamada (callId)', async () => {
   const userId = await createTestUser('callid@test.com');
   const seen: CallArgs[] = [];
-  const out = await callAndStore({ userId, service: 'web-brief', payload: { url: 'x' }, waitMs: 1000 }, fakeCall(5, { ok: 1 }, seen));
+  const out = await callAndStore({ userId, connectionId: null, service: 'web-brief', payload: { url: 'x' }, waitMs: 1000 }, fakeCall(5, { ok: 1 }, seen));
   assert.equal(out.status, 'done');
   assert.equal(seen.length, 1);
   assert.equal(seen[0].callId, out.resultId);
@@ -68,7 +68,7 @@ test('resolveParentCall: solo acepta una llamada existente y en curso', async ()
   assert.equal(await resolveParentCall('res_000000000000000000000000'), null);
 
   // Padre lento: la respuesta vuelve 'pending' y la fila sigue en curso.
-  const pending = await callAndStore({ userId, service: 'web-brief', payload: {}, waitMs: 20 }, fakeCall(300, { ok: 1 }));
+  const pending = await callAndStore({ userId, connectionId: null, service: 'web-brief', payload: {}, waitMs: 20 }, fakeCall(300, { ok: 1 }));
   assert.equal(pending.status, 'pending');
   assert.equal(await resolveParentCall(pending.resultId), pending.resultId);
 
@@ -82,17 +82,17 @@ test('la llamada hija queda ligada a la padre y el usuario la ve como subCall', 
   const user = await createTestUser('user@test.com');
   const publisher = await createTestUser('publisher@test.com');
 
-  const parent = await callAndStore({ userId: user, service: 'web-brief', payload: { url: 'x' }, waitMs: 20 }, fakeCall(400, { brief: '…' }));
+  const parent = await callAndStore({ userId: user, connectionId: null, service: 'web-brief', payload: { url: 'x' }, waitMs: 20 }, fakeCall(400, { brief: '…' }));
   assert.equal(parent.status, 'pending');
 
   // El servicio (cuenta del publicador) paga a dos proveedores mientras sirve la llamada.
   const parentId = await resolveParentCall(parent.resultId);
   const a = await callAndStore(
-    { userId: publisher, service: 'web-scraper', payload: { url: 'x' }, waitMs: 1000, parentId },
+    { userId: publisher, connectionId: null, service: 'web-scraper', payload: { url: 'x' }, waitMs: 1000, parentId },
     fakeCall(5, { markdown: '# hola' }, [], 100_000),
   );
   const b = await callAndStore(
-    { userId: publisher, service: 'translator-pro', payload: { text: 'hola' }, waitMs: 1000, parentId },
+    { userId: publisher, connectionId: null, service: 'translator-pro', payload: { text: 'hola' }, waitMs: 1000, parentId },
     fakeCall(5, { translated: 'hello' }, [], 20_000),
   );
   assert.equal(a.status, 'done');
@@ -134,7 +134,7 @@ test('la respuesta done del padre trae subCalls cuando el servicio pagó a otros
     const parentId = await resolveParentCall(a.callId);
     assert.equal(parentId, a.callId);
     await callAndStore(
-      { userId: publisher, service: 'world-clock', payload: { zone: 'Bogotá' }, waitMs: 1000, parentId },
+      { userId: publisher, connectionId: null, service: 'world-clock', payload: { zone: 'Bogotá' }, waitMs: 1000, parentId },
       fakeCall(5, { now: [] }, [], 5_000),
     );
     return {
@@ -147,7 +147,7 @@ test('la respuesta done del padre trae subCalls cuando el servicio pagó a otros
     };
   }) as unknown as typeof callOnBehalf;
 
-  const out = await callAndStore({ userId: user, service: 'web-brief', payload: { url: 'x' }, waitMs: 2000 }, serviceCall);
+  const out = await callAndStore({ userId: user, connectionId: null, service: 'web-brief', payload: { url: 'x' }, waitMs: 2000 }, serviceCall);
   assert.equal(out.status, 'done');
   if (out.status !== 'done') return;
   assert.equal(out.subCalls?.length, 1);

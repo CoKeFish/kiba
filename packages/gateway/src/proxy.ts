@@ -25,6 +25,7 @@ import { recordEarning } from './settlement';
 import { kibaPayPerCallEnabled, payForCall, type CallPayment } from './kiba-pay';
 import { confirmChannel, releaseChannel, reserveChannel } from './channel';
 import { retentionEnabled } from './retention';
+import type { ConnectionId } from './connections';
 import { chargeAmount, confirmSpend, releaseSpend, reserveSpend } from './limits';
 
 /**
@@ -213,6 +214,8 @@ export async function callServiceAsPlatform(manifest: ServiceManifest, service: 
 
 export async function callOnBehalf(args: {
   userId: number;
+  /** La conexión que hace la llamada (connections.ts); null si es la persona desde el panel. */
+  connectionId: ConnectionId;
   service: string;
   payload: unknown;
   /** Modo crédito: link de la tx del fund per-call cuando confirma (después de responder). */
@@ -266,6 +269,7 @@ export async function callOnBehalf(args: {
   // llamada queda cobrada y se suelta cuando no se cobró o se devolvió.
   const cap = await reserveSpend({
     userId: args.userId,
+    connectionId: args.connectionId ?? null,
     lamports,
     service: args.service,
     callId: args.callId,

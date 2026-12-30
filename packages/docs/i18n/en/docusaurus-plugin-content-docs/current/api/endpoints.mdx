@@ -103,10 +103,10 @@ Response:
 | Endpoint | Description |
 |---|---|
 | `GET /v1/api-keys` | Lists your API keys. |
-| `POST /v1/api-keys` | Creates one with `{ "name": "…" }`. |
-| `DELETE /v1/api-keys/:id` | Revokes an API key. |
+| `POST /v1/api-keys` | Creates one with `{ "name": "…" }`. Dashboard session only. |
+| `DELETE /v1/api-keys/:id` | Revokes an API key. With an API key, only itself. |
 | `GET /v1/oauth/connections` | Apps authorized via OAuth. |
-| `DELETE /v1/oauth/connections/:id` | Disconnects an app. |
+| `DELETE /v1/oauth/connections/:id` | Disconnects an app. With an app's token, only itself. |
 
 ## Publisher {/* #publisher */}
 

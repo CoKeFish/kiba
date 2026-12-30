@@ -9,6 +9,7 @@ import {
   Play,
   Key,
   CreditCard,
+  Gauge,
   Coins,
   Settings as SettingsIcon,
   LogOut,
@@ -45,6 +46,7 @@ const consumerNav = [
   { to: "/app/results", label: "nav.results", icon: Inbox },
   { to: "/app/credentials", label: "nav.credentials", icon: Key },
   { to: "/app/billing", label: "nav.billing", icon: CreditCard },
+  { to: "/app/limits", label: "nav.limits", icon: Gauge },
   { to: "/app/settings", label: "nav.settings", icon: SettingsIcon },
 ];
 

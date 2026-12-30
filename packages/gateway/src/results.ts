@@ -13,6 +13,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import { db } from './db';
+import type { ConnectionId } from './connections';
 import { callOnBehalf } from './proxy';
 import { attachSettlement, issueLicenseForCall, licenseDto, licenseForCall, referenceOf, type LicenseRow } from './licenses';
 import { fileDto, keepResultFiles, type ResultFileRow } from './files';
@@ -84,6 +85,8 @@ const inflight = new Map<string, Promise<void>>();
 export async function callAndStore(
   args: {
     userId: number;
+    /** La conexión que hace la llamada (connections.ts); null si es la persona desde el panel. */
+    connectionId: ConnectionId;
     service: string;
     payload: unknown;
     waitMs?: number;
@@ -156,6 +159,7 @@ export async function callAndStore(
     observeCall({ service: args.service, userId: args.userId, callId: id, ok, latencyMs: Date.now() - startedMs, error });
   const task = call({
     userId: args.userId,
+    connectionId: args.connectionId ?? null,
     service: args.service,
     payload: args.payload,
     onExplorerUrl,

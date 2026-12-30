@@ -158,7 +158,7 @@ test('llamar un servicio externo: la API recibe su precio y el usuario paga prec
   const buyer = await createUser('buyer@x.com', 1_000_000);
   await registerExternal(pub, weather());
   seen = [];
-  const out = await callExternal({ userId: buyer, service: 'ext:clima', payload: { city: 'Cali' } });
+  const out = await callExternal({ userId: buyer, connectionId: null, service: 'ext:clima', payload: { city: 'Cali' } });
   assert.equal(out.paid, true);
   assert.equal(out.cost.lamports, PRICE + 5_000);
   assert.equal(out.cost.feeLamports, 5_000);
@@ -196,10 +196,10 @@ test('los parámetros van donde se declararon, y los obligatorios se exigen ante
       { name: 'text', in: 'body', description: 'Texto a resumir', required: true, example: 'hola' },
     ],
   });
-  await assert.rejects(() => callExternal({ userId: buyer, service: 'ext:resumen', payload: { lang: 'en' } }), /falta el parámetro 'text'/);
+  await assert.rejects(() => callExternal({ userId: buyer, connectionId: null, service: 'ext:resumen', payload: { lang: 'en' } }), /falta el parámetro 'text'/);
   assert.equal(await getBalance(buyer), 1_000_000);
   seen = [];
-  await callExternal({ userId: buyer, service: 'resumen', payload: { lang: 'en', text: 'un texto largo', extra: 1 } });
+  await callExternal({ userId: buyer, connectionId: null, service: 'resumen', payload: { lang: 'en', text: 'un texto largo', extra: 1 } });
   const paid = seen.find((s) => s.paid)!;
   assert.equal(paid.url, '/summary?lang=en');
   assert.deepEqual(JSON.parse(paid.body), { text: 'un texto largo', extra: 1 });
@@ -209,11 +209,11 @@ test('sin saldo no se llama, y el límite por llamada cuenta la comisión', asyn
   const pub = await createUser('pub@x.com');
   const poor = await createUser('poor@x.com', PRICE); // alcanza el precio, no la comisión
   await registerExternal(pub, weather());
-  await assert.rejects(() => callExternal({ userId: poor, service: 'ext:clima', payload: { city: 'Cali' } }), /saldo insuficiente/);
+  await assert.rejects(() => callExternal({ userId: poor, connectionId: null, service: 'ext:clima', payload: { city: 'Cali' } }), /saldo insuficiente/);
   assert.equal(await getBalance(poor), PRICE);
   const rich = await createUser('rich@x.com', 1_000_000);
   await assert.rejects(
-    () => callExternal({ userId: rich, service: 'ext:clima', payload: { city: 'Cali' }, maxUsd: 0.01 }),
+    () => callExternal({ userId: rich, connectionId: null, service: 'ext:clima', payload: { city: 'Cali' }, maxUsd: 0.01 }),
     /el límite es 0.01 USD/,
   );
   assert.equal(await getBalance(rich), 1_000_000);
@@ -224,7 +224,7 @@ test('un servicio que cobra con MPP se lista pero todavía no se puede llamar', 
   const buyer = await createUser('buyer@x.com', 1_000_000);
   const svc = await registerExternal(pub, { ...weather(), slug: 'clima-mpp', url: `${base}/mpp`, params: [] });
   assert.deepEqual([svc.protocol, svc.payable, svc.pricePerCall], ['mpp', false, null]);
-  await assert.rejects(() => callExternal({ userId: buyer, service: 'ext:clima-mpp' }), /MPP/);
+  await assert.rejects(() => callExternal({ userId: buyer, connectionId: null, service: 'ext:clima-mpp' }), /MPP/);
   assert.equal(await getBalance(buyer), 1_000_000);
 });
 
@@ -240,5 +240,5 @@ test('buscar en el catálogo y quitar un servicio propio', async () => {
   await assert.rejects(() => removeExternal(other, 'clima'), /no es tuyo/);
   await removeExternal(pub, 'clima');
   assert.deepEqual((await listExternal()).map((s) => s.slug), ['divisas']);
-  await assert.rejects(() => callExternal({ userId: other, service: 'ext:clima' }), /no encontrado/);
+  await assert.rejects(() => callExternal({ userId: other, connectionId: null, service: 'ext:clima' }), /no encontrado/);
 });

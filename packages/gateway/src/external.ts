@@ -15,6 +15,7 @@
 import { db } from './db';
 import { lamportsToUsd } from './billing';
 import { assertAllowedUrl, callX402Url, probePaidUrl, type X402CallResult } from './x402';
+import type { ConnectionId } from './connections';
 
 /** Comisión de Kiba sobre el precio de un servicio externo, en puntos básicos (500 = 5 %). */
 export const EXTERNAL_FEE_BPS = (() => {
@@ -256,6 +257,8 @@ export function isExternalService(service: unknown): service is string {
  */
 export async function callExternal(args: {
   userId: number;
+  /** La conexión que hace la llamada (connections.ts); null si es la persona desde el panel. */
+  connectionId: ConnectionId;
   /** `ext:<slug>` o solo el slug. */
   service: string;
   payload?: unknown;
@@ -274,6 +277,7 @@ export async function callExternal(args: {
   const req = buildRequest(svc, (args.payload ?? {}) as Record<string, unknown>);
   const out = await callX402Url({
     userId: args.userId,
+    connectionId: args.connectionId ?? null,
     url: req.url,
     method: svc.method,
     body: req.body,
