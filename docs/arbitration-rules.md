@@ -194,7 +194,7 @@ published on the day it was filed.
 
 ## 13. What applies today and what is being built
 
-| Rule | Status as of 2026-12-24 |
+| Rule | Status as of 2027-01-04 |
 |---|---|
 | Claiming a call of your own that was charged and whose earnings are still held | Applies |
 | One claim per call; text of 10 to 2,000 characters | Applies |
@@ -202,11 +202,17 @@ published on the day it was filed.
 | Decision of rejection, full refund or partial refund, made by the Kiba team | Applies |
 | The refund arrives when the claim is decided and goes back the way it was paid | Applies |
 | Payments to external APIs cannot be claimed | Applies |
-| Licensed purchases cannot be claimed | Being built. Today they stop being claimable when their payment settles, shortly after the call |
-| Only the person, from the dashboard, files the claim (section 5) | Being built. Today the API also accepts it with an API key |
-| Reason by category (section 2) | Being built |
-| The publisher's answer, its deadline and Kiba's deadline (sections 4 and 7) | Being built |
-| Decision with what the user sent if the publisher does not answer | Being built |
-| Explanation in each decision (section 8) | Being built. Today it is optional |
-| The account that decides cannot be a party to the case (section 9) | Being built |
-| Public record and Stellar transaction for each decision (sections 10 and 11) | Being built |
+| Licensed purchases cannot be claimed | Applies |
+| Only the person, from the dashboard, files the claim (section 5) | Applies |
+| Reason by category (section 2) | Applies |
+| The publisher's answer, its deadline and Kiba's deadline (sections 4 and 7) | Applies |
+| If the publisher does not answer, that is recorded and the claim goes to Kiba's decision with what the user sent | Applies |
+| Explanation in each decision (section 8) | Applies. It is required |
+| The account that decides cannot be a party to the case (section 9) | Applies |
+| Stellar transaction for each decision, with the hash of its public data (section 10) | Applies |
+| Public record without signing in (section 11) | Applies |
+| The escrow's link in the record (section 10) | Applies in part. The record links the escrow contract and says whether the hold is still held, was released or was split, and on which day. The direct link to the transaction of that release or split is being built |
+
+Claims filed before 2027-01-04 are decided with the rules of that moment: they have no reason by
+category and no publisher stage. The ones that were already decided appear in the record without
+a transaction of their own, and the record says so.

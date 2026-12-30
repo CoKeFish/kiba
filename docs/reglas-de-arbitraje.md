@@ -196,7 +196,7 @@ publicada el día en que se presentó.
 
 ## 13. Qué aplica hoy y qué está en construcción
 
-| Regla | Estado al 2026-12-24 |
+| Regla | Estado al 2027-01-04 |
 |---|---|
 | Reclamar una llamada propia, cobrada y con la ganancia todavía retenida | Aplica |
 | Un solo reclamo por llamada; texto de 10 a 2.000 caracteres | Aplica |
@@ -204,11 +204,17 @@ publicada el día en que se presentó.
 | Decisión de rechazo, devolución total o devolución parcial, tomada por el equipo de Kiba | Aplica |
 | La devolución llega al decidir y vuelve por donde se pagó | Aplica |
 | Los pagos a API externas no se pueden reclamar | Aplica |
-| Las compras con licencia no se pueden reclamar | En construcción. Hoy dejan de ser reclamables cuando su pago se liquida, poco después de la llamada |
-| Solo la persona, desde el panel, presenta el reclamo (sección 5) | En construcción. Hoy la API también lo acepta con una API key |
-| Motivo por categoría (sección 2) | En construcción |
-| Respuesta del publicador, su plazo y el plazo de Kiba (secciones 4 y 7) | En construcción |
-| Decisión con lo que envió el usuario si el publicador no responde | En construcción |
-| Explicación en cada decisión (sección 8) | En construcción. Hoy es opcional |
-| La cuenta que decide no puede ser parte del caso (sección 9) | En construcción |
-| Registro público y transacción en Stellar de cada decisión (secciones 10 y 11) | En construcción |
+| Las compras con licencia no se pueden reclamar | Aplica |
+| Solo la persona, desde el panel, presenta el reclamo (sección 5) | Aplica |
+| Motivo por categoría (sección 2) | Aplica |
+| Respuesta del publicador, su plazo y el plazo de Kiba (secciones 4 y 7) | Aplica |
+| Si el publicador no responde, queda anotado y el reclamo pasa a decisión de Kiba con lo que envió el usuario | Aplica |
+| Explicación en cada decisión (sección 8) | Aplica. Es obligatoria |
+| La cuenta que decide no puede ser parte del caso (sección 9) | Aplica |
+| Transacción en Stellar de cada decisión, con la huella de sus datos públicos (sección 10) | Aplica |
+| Registro público sin iniciar sesión (sección 11) | Aplica |
+| Enlace del escrow en el registro (sección 10) | Aplica en parte. El registro enlaza el contrato del escrow y dice si la retención sigue retenida, se liberó o se repartió, y qué día. El enlace directo a la transacción de esa liberación o de ese reparto está en construcción |
+
+Los reclamos presentados antes del 2027-01-04 se deciden con las reglas de ese momento: no
+tienen motivo por categoría ni etapa del publicador. Los que ya estaban decididos aparecen en el
+registro sin transacción propia, y el registro lo dice.
