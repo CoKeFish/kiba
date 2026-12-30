@@ -232,7 +232,14 @@ test('la conexión la pone la autenticación, no quien llama: una sola fuente po
   assert.ok(/app\.all\('\/mcp', mcpBearer, \(req, res\) => \{\s*void handleMcpRequest\(req, res\);/.test(index));
   // Los identificadores solo se construyen en connections.ts, y quien aparta cupo comprueba su forma.
   assert.deepEqual(where(/[`'"](key|oauth):/), ['connections.ts']);
-  assert.deepEqual(where(/\b(apiKeyConnection|tokenConnection)\(/), ['connections.ts', 'http-auth.ts', 'mcp-oauth.ts']);
+  assert.deepEqual(where(/\b(apiKeyConnection|tokenConnection)\(/), ['connections.ts', 'credentials-http.ts', 'http-auth.ts', 'mcp-oauth.ts']);
+  // credentials-http.ts no le pone conexión a nadie: solo compara la de quien pide con la que se
+  // quiere revocar (una conexión solo puede revocarse a sí misma).
+  const uses = src('credentials-http.ts')
+    .split('\n')
+    .filter((line) => /\b(apiKeyConnection|tokenConnection)\(/.test(line));
+  assert.equal(uses.length, 2);
+  for (const line of uses) assert.ok(/!==/.test(line) && line.includes('req.connectionId') && /status\(403\)/.test(line), line.trim());
   const limits = src('limits.ts');
   const check = limits.indexOf('if (!isConnectionId(connectionId)) throw');
   assert.ok(check >= 0 && check < limits.indexOf('INSERT INTO spend_reservations'), 'la forma se comprueba antes de escribir');
