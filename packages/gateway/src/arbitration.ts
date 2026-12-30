@@ -22,9 +22,11 @@ import {
   claimInfoForTransactions,
   claimView,
   createClaim,
+  publisherOutcome,
   resolveClaim,
   type ClaimRow,
   type ClaimView,
+  type PublisherOutcome,
   type PublisherResponse,
 } from './retention';
 import { getTreasuryPayment, onTreasuryPaid, queueTreasuryPayment, sendTreasuryPayment, treasuryAddress } from './treasury-pay';
@@ -32,7 +34,7 @@ import { getTreasuryPayment, onTreasuryPaid, queueTreasuryPayment, sendTreasuryP
 // ─── Lo que fijan las reglas ────────────────────────────────────────────────
 
 /** Versión de las reglas publicadas. Un reclamo se decide con la del día en que se presentó. */
-export const RULES_VERSION = '0.1';
+export const RULES_VERSION = '0.2';
 
 /** Los cuatro motivos de la sección 2 de las reglas, en el mismo orden. */
 export const CLAIM_CATEGORIES = ['not_delivered', 'not_as_described', 'incomplete_or_damaged', 'instructs_assistant'] as const;
@@ -60,22 +62,41 @@ const num = (v: unknown) => (v == null ? null : Number(v));
 
 /**
  * Un texto escrito por una persona, entre `min` y `max` caracteres. Se cuentan caracteres y no
- * unidades de código: un emoji vale uno. Se quita lo que no se ve: los caracteres de control
- * (salvo el salto de línea y la tabulación; entre ellos está el que la base de datos no admite) y
- * las marcas que cambian el sentido de lectura o no ocupan espacio. Otras personas van a leer
- * este texto, y no puede traer nada escondido. Un texto que tiene que explicar algo lleva al
- * menos una letra o un número.
+ * unidades de código: un emoji vale uno. Otras personas van a leer este texto, y también los
+ * programas que trabajan para ellas, así que no puede traer nada escondido. Se quita lo que no se
+ * ve:
+ *   - los caracteres de control, salvo el salto de línea y la tabulación (entre ellos está el que
+ *     la base de datos no admite);
+ *   - todo lo que Unicode marca como «se ignora al mostrar»: las marcas que cambian el sentido de
+ *     lectura, los rellenos, los selectores de variación y los caracteres «tag», que pueden llevar
+ *     un texto entero que una persona no ve y un programa sí;
+ *   - el espacio en blanco del braille, que se usa para rellenar.
+ * Se conservan cuatro, que sí cambian lo que se ve: las dos uniones (persa, emojis compuestos) y
+ * los dos selectores que dicen si un símbolo se pinta como emoji. Nunca más de dos seguidos, que
+ * es lo más que pide un emoji; al principio del texto no unen nada. No cuentan para el mínimo.
+ * Un texto que tiene que explicar algo lleva al menos una letra o un número.
  */
+const KEPT_MARKS = '\\u200c\\u200d\\ufe0e\\ufe0f';
+const HIDDEN = new RegExp(`\\u2800|(?![${KEPT_MARKS}])\\p{Default_Ignorable_Code_Point}`, 'gu');
+const MARKS = new RegExp(`[${KEPT_MARKS}]`, 'gu');
+const MARKS_AT_START = new RegExp(`^[${KEPT_MARKS}\\s]+`, 'u');
+const MARKS_IN_A_ROW = new RegExp(`([${KEPT_MARKS}]{2})[${KEPT_MARKS}]+`, 'gu');
+
 function writtenText(value: unknown, what: string, min = CLAIM_TEXT_MIN): string {
   if (typeof value !== 'string') throw new ClaimError(400, 'invalid_text', `${what} (entre ${min} y ${CLAIM_TEXT_MAX} caracteres)`);
   const text = value
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, '')
-    .replace(/[\u00ad\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '')
+    .replace(HIDDEN, '')
+    .replace(MARKS_IN_A_ROW, '$1')
+    .replace(MARKS_AT_START, '')
     .trim();
   const length = [...text].length;
+  const seen = [...text.replace(MARKS, '')].length;
   const says = min <= 1 || /[\p{L}\p{N}]/u.test(text);
-  if (length < min || !says) throw new ClaimError(400, 'invalid_text', `${what} (al menos ${min} caracteres)`);
+  if (seen < min || !says) {
+    throw new ClaimError(400, 'invalid_text', `${what} (al menos ${min} caracteres, con alguna letra o algún número)`);
+  }
   if (length > CLAIM_TEXT_MAX) throw new ClaimError(400, 'invalid_text', `${what} (máximo ${CLAIM_TEXT_MAX} caracteres; van ${length})`);
   return text;
 }
@@ -166,17 +187,24 @@ export async function fileClaim(
       filing: async (tx, e) => {
         // De a un reclamo por cuenta a la vez: así el tope de abiertos no se pasa con dos pestañas.
         await tx.prepare('SELECT id FROM users WHERE id = ? FOR UPDATE').get(userId);
-        const open = (await tx.prepare(`SELECT COUNT(*)::int AS n FROM claims WHERE user_id = ? AND status = 'open'`).get(userId)) as { n: number };
+        // No cuentan los que Kiba ya debería haber decidido: nadie pierde por el retraso de Kiba, y
+        // el plazo para reclamar otras llamadas sigue corriendo.
+        const open = (await tx
+          .prepare(`SELECT COUNT(*)::int AS n FROM claims WHERE user_id = ? AND status = 'open' AND (kiba_due_at IS NULL OR kiba_due_at > ?)`)
+          .get(userId, at)) as { n: number };
         if (Number(open.n) >= MAX_OPEN_CLAIMS) {
           throw new ClaimError(409, 'too_many_open', `tienes ${MAX_OPEN_CLAIMS} reclamos abiertos: cuando se decida alguno puedes presentar otro`);
         }
-        // Responde quien ya publicaba el servicio cuando se hizo la llamada. Si el nombre cambió de
-        // manos después, quien lo tiene hoy no sirvió esa llamada: ni responde por ella ni la ve.
-        const owner = (await tx.prepare('SELECT user_id, created_at FROM user_agents WHERE service = ?').get(e.service)) as
-          | { user_id: number; created_at: number }
-          | undefined;
-        const made = (await tx.prepare('SELECT created_at FROM agent_earnings WHERE id = ?').get(e.id)) as { created_at: number };
-        const publisher = owner && Number(owner.created_at) <= Number(made.created_at) ? Number(owner.user_id) : null;
+        // Responde la cuenta que publica el servicio, si es la que sirvió esa llamada: ya lo tenía a
+        // su nombre cuando se hizo, o su wallet es la que la cobró (quien da de baja su servicio y
+        // lo vuelve a registrar sigue siendo quien lo sirvió). Si el nombre pasó después a otra
+        // cuenta, esa no sirvió la llamada: ni responde por ella ni la ve.
+        const owner = (await tx
+          .prepare('SELECT a.user_id, a.created_at, u.spend_address FROM user_agents a JOIN users u ON u.id = a.user_id WHERE a.service = ?')
+          .get(e.service)) as { user_id: number; created_at: number; spend_address: string | null } | undefined;
+        const made = (await tx.prepare('SELECT created_at, pay_to FROM agent_earnings WHERE id = ?').get(e.id)) as { created_at: number; pay_to: string };
+        const served = !!owner && (Number(owner.created_at) <= Number(made.created_at) || (!!owner.spend_address && owner.spend_address === made.pay_to));
+        const publisher = owner && served ? Number(owner.user_id) : null;
         if (publisher == null) {
           why = owner ? 'publisher_changed' : 'no_publisher_account';
           return {
@@ -348,7 +376,7 @@ export interface PublisherClaimView {
   stage: ClaimStage;
   createdAt: number;
   publisherDueAt: number | null;
-  publisherResponse: PublisherResponse | null;
+  publisherResponse: PublisherOutcome | null;
   publisherAmountBaseUnits: number | null;
   publisherNote: string | null;
   publisherRespondedAt: number | null;
@@ -387,7 +415,7 @@ export async function listClaimsForPublisher(publisherId: number, limit = 100, a
       stage,
       createdAt: Number(c.created_at),
       publisherDueAt: num(c.publisher_due_at),
-      publisherResponse: c.publisher_response ?? null,
+      publisherResponse: publisherOutcome(c),
       publisherAmountBaseUnits: num(c.publisher_amount),
       publisherNote: c.publisher_note ?? null,
       publisherRespondedAt: num(c.publisher_responded_at),

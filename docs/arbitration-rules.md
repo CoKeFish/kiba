@@ -1,6 +1,6 @@
 # Kiba claim arbitration rules
 
-**Draft v0.1 · 2026-12-24** · [Versión en español](reglas-de-arbitraje.md)
+**Draft v0.2 · 2026-12-30** · [Versión en español](reglas-de-arbitraje.md)
 
 > This document is a draft and may change before version 1.0. Section 13 says which parts Kiba
 > already applies today and which are still being built.
@@ -74,6 +74,7 @@ the date until which you can claim it once it is known.
 **For the publisher to answer.** 48 hours from the moment the claim appears in their dashboard.
 
 **For Kiba to decide.** 72 hours from the publisher's answer, or from the end of their deadline.
+If the publisher is not asked (section 7), 72 hours from the moment the claim is filed.
 
 While a claim is open, the hold that contains those earnings is not released, even if its days
 are over. A hold gathers the earnings of one service in one period, so the other earnings of
@@ -87,10 +88,12 @@ An assistant or an API key cannot file claims: filing a claim is the person's de
 
 You have to choose a reason from section 2 and say what happened, in at least 10 characters and
 at most 2,000. It has to be readable: it carries at least one letter or number, and characters
-that cannot be seen are removed before it is stored.
+that cannot be seen are removed before it is stored and do not count toward the minimum. The
+same goes for what the publisher and the person who decides write.
 
 An account can have up to 20 open claims at a time. When one of them is decided, it can file
-another.
+another. Claims on which Kiba is already past its deadline do not count toward that limit:
+Kiba's delay does not take away anyone's time to claim another call.
 
 You do not need to attach the call: Kiba already has it stored.
 
@@ -119,6 +122,8 @@ still not enough to know what happened:
 - If the publisher answered, the claim is rejected: whoever claims has to show the failure.
 - If the publisher did not answer, what the user said stands, unless what Kiba stored about the
   call contradicts it.
+- If the publisher was not asked (section 7), nobody failed to answer: the claim is rejected,
+  the same as when the publisher answered.
 
 ## 7. The publisher's answer
 
@@ -135,10 +140,12 @@ with no further steps.
 **If the publisher does not answer before the deadline, the claim is decided with what the user
 sent.** It is recorded that they did not answer.
 
-The account that answers is the one that already published the service when the call was made.
-If the service has no publisher account on Kiba, or changed hands after that call, there is
-nobody to ask: the claim goes straight to Kiba's decision, and the record says the publisher was
-not asked.
+The account that publishes the service answers, if it is the one that served that call: it
+already published the service when the call was made, or its wallet is the one that was paid for
+it. A publisher who removes their service and registers it again still answers for the calls
+they were paid for. If the service has no publisher account on Kiba, or moved to another account
+after that call, there is nobody to ask: the claim goes straight to Kiba's decision, and both the
+claim and the record say the publisher was not asked.
 
 If you claim a call to a service you publish yourself, there is no publisher stage either: the
 claim goes straight to Kiba, and an account that is not yours decides it.
@@ -207,6 +214,11 @@ and, if the account has a wallet, its address. It does not include a name or an 
 The rules carry a version number and a date. A claim is decided with the version that was
 published on the day it was filed.
 
+| Version | Date | What changed |
+|---|---|---|
+| 0.1 | 2026-12-24 | First draft. |
+| 0.2 | 2026-12-30 | Up to 20 open claims per account. The text has to be readable. Who answers when the service moved to another account, has no account, or is claimed by its own publisher, and how the claim is decided then. Rejection with no further steps requires two other claims from the same account. The account that was paid for the call is a party. The record says "not asked" and links the escrow contract. |
+
 ## 13. What applies today and what is being built
 
 | Rule | Status as of 2027-01-04 |
@@ -224,8 +236,8 @@ published on the day it was filed.
 | If the publisher does not answer, that is recorded and the claim goes to Kiba's decision with what the user sent | Applies |
 | Explanation in each decision (section 8) | Applies. It is required |
 | The account that decides cannot be a party to the case (section 9) | Applies |
-| Up to 20 open claims per account (section 5) | Applies |
-| The account that published the service when the call was made answers; a claim on your own service goes straight to Kiba (section 7) | Applies |
+| Up to 20 open claims per account, not counting those on which Kiba is past its deadline (section 5) | Applies |
+| The account that publishes the service answers if it already published it, or was paid for it, when the call was made; a claim on your own service goes straight to Kiba (section 7) | Applies |
 | Rejection with no further steps only for an account with at least two other claims, and stated in the record (section 8) | Applies |
 | Stellar transaction for each decision, with the hash of its public data (section 10) | Applies |
 | Public record without signing in (section 11) | Applies |

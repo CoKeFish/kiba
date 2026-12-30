@@ -45,6 +45,10 @@ export function amountBody(v: unknown): number | undefined {
   if (typeof v === 'string' && !/^\d{1,12}(\.\d{1,7})?$/.test(v.trim())) {
     throw new ClaimError(400, 'invalid_amount', 'monto inválido');
   }
+  // Como número, lo mismo: hasta siete decimales. Lo que tiene más no se redondea, se rechaza.
+  if (typeof v === 'number' && !(Number.isFinite(v) && v >= 0 && Math.abs(v * 1e7 - Math.round(v * 1e7)) < 1e-3)) {
+    throw new ClaimError(400, 'invalid_amount', 'monto inválido');
+  }
   try {
     return usdcBody(v);
   } catch {

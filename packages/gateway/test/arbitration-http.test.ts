@@ -704,7 +704,7 @@ test('296 · un monto o un porcentaje escritos de forma rara son un 400, no una 
   const who = session(s.admin);
   const url = `/v1/admin/claims/${s.claimId}/resolve`;
   const before = await creditsOf(s.buyer);
-  for (const amount of ['0x10', '1e2', '', '   ', '1,5', '-1', '1.12345678', true]) {
+  for (const amount of ['0x10', '1e2', '', '   ', '1,5', '-1', '1.12345678', true, 0.12345678, 1.5e-7, -1]) {
     const r = await http('POST', url, who, { decision: 'refund', amount, note: WHY });
     assert.deepEqual([r.status, r.data.code], [400, 'invalid_amount'], JSON.stringify(amount));
   }

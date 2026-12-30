@@ -444,6 +444,10 @@ export async function fundHolds(): Promise<number> {
       // El monto con que se abre el escrow se fija antes de abrirlo. Si un intento se corta después
       // de crear el tramo, el reintento abre con el mismo monto: el escrow ya lo tiene, y lo que se
       // haya devuelto entre tanto queda anotado abajo como pendiente de recuperar al liberar.
+      // El costo de fijarlo: si el primer intento falla sin haber creado nada y entre tanto se
+      // devuelve todo, el reintento igual abre un escrow por ese monto, que al liberarse vuelve
+      // entero a la tesorería. Desde aquí no se distingue ese caso del de un escrow ya creado, y
+      // abandonar uno creado sería perder lo que tiene adentro.
       const planned = Number(h.amount) > 0 ? Number(h.amount) : null;
       const amount = planned ?? (await netOf(h.id));
       if (planned == null && amount > 0) {
@@ -634,6 +638,22 @@ export class ClaimError extends Error {
 
 /** Qué hizo el publicador con un reclamo. NULL mientras corre su plazo (o en uno anterior al arbitraje). */
 export type PublisherResponse = 'accepted' | 'partial' | 'rejected' | 'none';
+/** Lo que se le dice a quien lee un reclamo sobre lo que hizo el publicador. */
+export type PublisherOutcome = PublisherResponse | 'not_asked';
+
+/**
+ * Lo que hizo el publicador, como lo lee cualquiera. Cuando no hubo etapa del publicador (el
+ * servicio no tenía una cuenta que respondiera, o lo reclama quien lo publica) no es que «no
+ * respondió»: no se le preguntó. Un reclamo anterior al arbitraje no tiene nada que decir aquí.
+ */
+export function publisherOutcome(
+  c: Pick<ClaimRow, 'category' | 'publisher_id' | 'publisher_due_at' | 'publisher_response'>,
+): PublisherOutcome | null {
+  if (c.category == null) return c.publisher_response ?? null;
+  if (c.publisher_id == null) return 'not_asked';
+  if (c.publisher_response == null && c.publisher_due_at == null) return 'not_asked';
+  return c.publisher_response ?? null;
+}
 
 export interface ClaimRow {
   id: number;
@@ -685,7 +705,7 @@ export interface ClaimView {
   rulesVersion?: string | null;
   /** Hasta cuándo puede responder el publicador (unix s). null si el servicio no tiene publicador. */
   publisherDueAt?: number | null;
-  publisherResponse?: PublisherResponse | null;
+  publisherResponse?: PublisherOutcome | null;
   publisherAmountBaseUnits?: number | null;
   publisherNote?: string | null;
   publisherRespondedAt?: number | null;
@@ -712,7 +732,7 @@ export const claimView = (c: ClaimRow & { email?: string }): ClaimView => ({
   category: c.category ?? null,
   rulesVersion: c.rules_version ?? null,
   publisherDueAt: n(c.publisher_due_at),
-  publisherResponse: c.publisher_response ?? null,
+  publisherResponse: publisherOutcome(c),
   publisherAmountBaseUnits: n(c.publisher_amount),
   publisherNote: c.publisher_note ?? null,
   publisherRespondedAt: n(c.publisher_responded_at),
