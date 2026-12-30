@@ -30,6 +30,9 @@
 //       lectura): tampoco cuentan ni se envían. Las que unen un emoji compuesto sí se quedan.
 //  13c. Diez signos de exclamación, diez emojis, una fila de puntos: el largo da, pero no dicen
 //       qué pasó. Con una sola letra o un número ya vale.
+//  13d. Los mismos textos de ejemplo que comprueba el gateway (su test/claim-text-vectors.json):
+//       el panel guarda, cuenta y acepta lo mismo. Y las reglas con que se limpia el texto están
+//       escritas igual en los dos lados: si una copia cambia y la otra no, falla.
 //  14. Un mínimo distinto de diez.
 //  14b. El contador se lee con el separador de miles de cada idioma, como en las reglas.
 //
@@ -58,6 +61,7 @@
 //  28. El mismo código dice cosas distintas al presentar, al responder y al decidir.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   CLAIM_CATEGORIES,
   CLAIM_ERROR_CODES,
@@ -165,8 +169,18 @@ test("con el plazo corriendo, o ya respondido, se le preguntó", () => {
   }
 });
 
-test("rechazado sin más trámite mientras corría el plazo: el reclamo guarda ese plazo", () => {
+test("rechazado sin más trámite mientras corría el plazo, servido por un gateway anterior: el reclamo guarda ese plazo y no dice nada", () => {
   assert.equal(publisherNotAsked({ category: "not_delivered", publisherResponse: null, publisherDueAt: NOW + 40 * HOUR }), false);
+});
+
+test("rechazado sin más trámite, como lo dice el gateway de hoy: no se le preguntó, aunque el reclamo guarde el plazo", () => {
+  for (const publisherDueAt of [NOW + 40 * HOUR, NOW - HOUR, null]) {
+    assert.equal(publisherNotAsked({ category: "not_delivered", publisherResponse: "not_asked", publisherDueAt }), true, String(publisherDueAt));
+  }
+  // Con el plazo puesto, cualquier otra respuesta sí es una etapa que hubo.
+  for (const publisherResponse of ["none", "accepted", "partial", "rejected"]) {
+    assert.equal(publisherNotAsked({ category: "not_delivered", publisherResponse, publisherDueAt: NOW + 40 * HOUR }), false, publisherResponse);
+  }
 });
 
 test("un reclamo anterior al arbitraje no tuvo etapa del publicador ni nada que decir de ella", () => {
@@ -606,4 +620,45 @@ test("un código de otro paso no vale en este", () => {
 test("los códigos que piden volver a cargar la lista son códigos que existen", () => {
   const all = new Set<string>([...CLAIM_ERROR_CODES.file, ...CLAIM_ERROR_CODES.respond, ...CLAIM_ERROR_CODES.decide]);
   for (const code of STALE_CLAIM_CODES) assert.ok(all.has(code), code);
+});
+
+// ─── Igual que el gateway ───────────────────────────────────────────────────
+
+const fileText = (relative: string) => readFileSync(new URL(relative, import.meta.url), "utf8");
+/** Textos de ejemplo que comprueban por igual el gateway y el panel. */
+const TEXT_VECTORS = JSON.parse(fileText("../../gateway/test/claim-text-vectors.json")) as Array<{
+  name: string;
+  text: string;
+  clean: string;
+  read: number;
+  valid: boolean;
+}>;
+
+test("los textos de ejemplo que también comprueba el gateway: el panel guarda, cuenta y acepta lo mismo", () => {
+  assert.equal(TEXT_VECTORS.length >= 25, true);
+  for (const v of TEXT_VECTORS) {
+    assert.equal(cleanClaimText(v.text), v.clean, v.name);
+    assert.equal(claimTextRead(v.text), v.read, v.name);
+    assert.equal(checkClaimText(v.text).ok, v.valid, v.name);
+    // Limpiar dos veces da lo mismo: el panel puede enviar el texto ya limpio.
+    assert.equal(cleanClaimText(cleanClaimText(v.text)), v.clean, v.name);
+  }
+});
+
+test("las reglas del texto están escritas igual en el panel y en el gateway", () => {
+  const rules = (source: string) => {
+    const flat = source.replace(/\r\n/g, "\n").replace(/"/g, "'");
+    const constants = ["KEPT_MARKS", "HIDDEN", "UNREAD", "MARKS_AT_START", "MARKS_IN_A_ROW", "CLAIM_TEXT_MIN", "CLAIM_TEXT_MAX"].map((name) => {
+      const found = new RegExp(`^(?:export )?const ${name} = ([^;]*);`, "m").exec(flat);
+      assert.ok(found, name);
+      return `${name} = ${found[1].replace(/\s+/g, " ").trim()}`;
+    });
+    // Los pasos de la limpieza y del conteo, en el orden en que están escritos.
+    const steps = [...flat.matchAll(/\.replace\((HIDDEN|MARKS_IN_A_ROW|MARKS_AT_START|UNREAD|\/\[\\u0000[^\n]*?\/g|\/\\s\+\/gu), '([^']*)'\)/g)].map((m) => `${m[1]} → '${m[2]}'`);
+    return { constants, steps };
+  };
+  const gateway = rules(fileText("../../gateway/src/arbitration.ts"));
+  const panel = rules(fileText("../src/lib/claim-stage.ts"));
+  assert.equal(panel.steps.length, 6);
+  assert.deepEqual(panel, gateway);
 });

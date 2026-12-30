@@ -46,10 +46,11 @@ export function claimStage(claim: StageFields, nowS: number): ClaimStage {
 
 /**
  * ¿Al publicador no se le preguntó? Pasa cuando no hubo etapa del publicador: ninguna cuenta
- * responde por esa llamada, o quien reclama es quien publica el servicio. No es lo mismo que «no
- * respondió», que es una falta suya. El gateway lo dice con `not_asked`; uno anterior deja el
- * plazo del publicador vacío, con `none` o sin respuesta. Un reclamo anterior al arbitraje (sin
- * motivo) no tuvo esa etapa y no hay nada que decir de ella.
+ * responde por esa llamada, o quien reclama es quien publica el servicio. También cuando Kiba
+ * rechazó el reclamo sin más trámite antes de que respondiera: ahí el reclamo guarda el plazo que
+ * corría. No es lo mismo que «no respondió», que es una falta suya. El gateway lo dice con
+ * `not_asked`; uno anterior deja el plazo del publicador vacío, con `none` o sin respuesta. Un
+ * reclamo anterior al arbitraje (sin motivo) no tuvo esa etapa y no hay nada que decir de ella.
  */
 export function publisherNotAsked(claim: { category?: string | null; publisherResponse?: string | null; publisherDueAt?: number | null }): boolean {
   if (claim.publisherResponse === "not_asked") return true;
