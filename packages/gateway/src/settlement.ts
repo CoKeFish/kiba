@@ -42,13 +42,22 @@ export async function recordEarning(args: {
   callId?: string;
   /** Wallet que pagó, cuando no es un usuario de Kiba (un agente externo por MPP). */
   payerAddress?: string;
+  /**
+   * Wallet dueña del servicio en el registro cuando se hizo la llamada. Con ella queda anotada la
+   * cuenta que la tenía vinculada en ese momento: a esa cuenta se le pregunta si la llamada se
+   * reclama, pase lo que pase después con el nombre del servicio o con la wallet de la cuenta.
+   */
+  ownerAddress?: string;
 }): Promise<number> {
   const now = Math.floor(Date.now() / 1000);
   const p = args.paidBy;
+  const o = args.ownerAddress;
+  const owner = typeof o === 'string' && o.length > 0 && o.length <= 128 ? o : null;
   const info = await db
     .prepare(
-      `INSERT INTO agent_earnings (service, pay_to, amount_lamports, created_at, user_id, tx_id, paid_with, channel_id, call_id, payer_address)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+      `INSERT INTO agent_earnings (service, pay_to, amount_lamports, created_at, user_id, tx_id, paid_with, channel_id, call_id, payer_address,
+                                   owner_address, publisher_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT id FROM users WHERE spend_address = ? ORDER BY id LIMIT 1)) RETURNING id`,
     )
     .run(
       args.service,
@@ -61,6 +70,8 @@ export async function recordEarning(args: {
       p?.channelId ?? null,
       args.callId ?? null,
       args.payerAddress ?? null,
+      owner,
+      owner,
     );
   return Number(info.lastInsertRowid);
 }

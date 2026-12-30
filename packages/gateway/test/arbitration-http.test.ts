@@ -68,6 +68,7 @@ after(async () => {
 });
 beforeEach(async () => {
   await db.exec(TRUNCATE_SQL);
+  registry.clear();
   process.env.ADMIN_EMAILS = 'decide@ejemplo.com, otra-que-decide@ejemplo.com, publicador-admin@ejemplo.com, comprador-admin@ejemplo.com';
 });
 
@@ -120,9 +121,15 @@ async function http(method: string, path: string, headers: Record<string, string
 
 // ─── Datos ──────────────────────────────────────────────────────────────────
 
-const publish = (owner: Account, service: string) =>
-  // Publicado hace tiempo: responde por las llamadas de estas pruebas quien ya lo publicaba al hacerse.
-  db.prepare('INSERT INTO user_agents (user_id, service, created_at) VALUES (?, ?, ?)').run(owner.id, service, nowS() - 400 * 86_400);
+/** El registro de servicios de estas pruebas: la wallet dueña de cada nombre. */
+const registry = new Map<string, string>();
+/** Un servicio publicado desde el panel: la cuenta vincula su wallet, el registro la anota como dueña y queda en su lista. */
+async function publish(owner: Account, service: string): Promise<void> {
+  const wallet = `GWALLET${owner.id}`;
+  await db.prepare('UPDATE users SET spend_address = ? WHERE id = ?').run(wallet, owner.id);
+  registry.set(service, wallet);
+  await db.prepare('INSERT INTO user_agents (user_id, service, created_at) VALUES (?, ?, ?)').run(owner.id, service, nowS() - 400 * 86_400);
+}
 let callSeq = 0;
 /** Una llamada pagada con créditos, con lo que Kiba guardó de ella y la ganancia del publicador. */
 async function paidCall(buyer: Account, service: string, usdc: number) {
@@ -134,7 +141,14 @@ async function paidCall(buyer: Account, service: string, usdc: number) {
     .prepare(`INSERT INTO transactions (user_id, type, amount_lamports, service, metadata, created_at) VALUES (?, 'call', ?, ?, '{}', ?) RETURNING id`)
     .run(buyer.id, -USDC(usdc), service, nowS());
   const transactionId = Number(tx.lastInsertRowid);
-  const earningId = await recordEarning({ service, payTo: 'GPUB', lamports: USDC(usdc), paidBy: { userId: buyer.id, transactionId, paidWith: 'credit' }, callId });
+  const earningId = await recordEarning({
+    service,
+    payTo: 'GPUB',
+    ownerAddress: registry.get(service),
+    lamports: USDC(usdc),
+    paidBy: { userId: buyer.id, transactionId, paidWith: 'credit' },
+    callId,
+  });
   return { transactionId, earningId, callId };
 }
 const TEXT = 'El servicio devolvió un texto vacío.';
@@ -704,10 +718,26 @@ test('296 · un monto o un porcentaje escritos de forma rara son un 400, no una 
   const who = session(s.admin);
   const url = `/v1/admin/claims/${s.claimId}/resolve`;
   const before = await creditsOf(s.buyer);
-  for (const amount of ['0x10', '1e2', '', '   ', '1,5', '-1', '1.12345678', true, 0.12345678, 1.5e-7, -1]) {
+  // Como número, más de siete decimales no se redondea: se rechaza, por poco que se pase.
+  const tooFine = [0.12345678, 1.5e-7, 0.50000000001, 2.99999999999, 1.00000001, 0.1 + 0.2];
+  for (const amount of ['0x10', '1e2', '', '   ', '1,5', '-1', '1.12345678', true, -1, ...tooFine]) {
     const r = await http('POST', url, who, { decision: 'refund', amount, note: WHY });
     assert.deepEqual([r.status, r.data.code], [400, 'invalid_amount'], JSON.stringify(amount));
   }
+  // Lo mismo cuando es el publicador quien propone una parte.
+  const call = await paidCall(s.buyer, 'traductor', 3);
+  const second = await file(session(s.buyer), call.transactionId);
+  assert.equal(second.status, 200, second.text);
+  const respond = `/v1/publisher/claims/${second.data.id}/respond`;
+  for (const amount of [...tooFine, '1.12345678']) {
+    const r = await http('POST', respond, session(s.publisher), { response: 'partial', amount, note: PUB_SAYS });
+    assert.deepEqual([r.status, r.data.code], [400, 'invalid_amount'], JSON.stringify(amount));
+  }
+  assert.equal((await claimRow(Number(second.data.id))).publisher_response, null, 'y el publicador no quedó respondiendo nada');
+  // Un número con siete decimales o menos sí es un monto, y entra exacto.
+  const part = await http('POST', respond, session(s.publisher), { response: 'partial', amount: 1.2345678, note: PUB_SAYS });
+  assert.equal(part.status, 200, part.text);
+  assert.equal(Number((await claimRow(Number(second.data.id))).publisher_amount), 12_345_678);
   for (const percent of ['0x32', '1e2', '', '50%', 0]) {
     const r = await http('POST', url, who, { decision: 'refund', percent, note: WHY });
     assert.deepEqual([r.status, r.data.code], [400, 'invalid_percent'], JSON.stringify(percent));

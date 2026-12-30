@@ -70,15 +70,24 @@ const num = (v: unknown) => (v == null ? null : Number(v));
  *   - todo lo que Unicode marca como «se ignora al mostrar»: las marcas que cambian el sentido de
  *     lectura, los rellenos, los selectores de variación y los caracteres «tag», que pueden llevar
  *     un texto entero que una persona no ve y un programa sí;
- *   - el espacio en blanco del braille, que se usa para rellenar.
+ *   - el espacio en blanco del braille, que se usa para rellenar;
+ *   - las marcas de anotación entre líneas, el carácter que ocupa el lugar de un objeto, los
+ *     códigos que Unicode reserva para no usarse nunca y las mitades sueltas de un carácter: no
+ *     dicen nada y tampoco se ven.
  * Se conservan cuatro, que sí cambian lo que se ve: las dos uniones (persa, emojis compuestos) y
  * los dos selectores que dicen si un símbolo se pinta como emoji. Nunca más de dos seguidos, que
- * es lo más que pide un emoji; al principio del texto no unen nada. No cuentan para el mínimo.
+ * es lo más que pide un emoji; al principio del texto no unen nada.
+ * Para el mínimo cuenta lo que se lee: no cuentan esos cuatro, ni los códigos de uso privado o sin
+ * asignar (se ven como un recuadro), y varios espacios o saltos de línea seguidos cuentan como uno.
  * Un texto que tiene que explicar algo lleva al menos una letra o un número.
  */
 const KEPT_MARKS = '\\u200c\\u200d\\ufe0e\\ufe0f';
-const HIDDEN = new RegExp(`\\u2800|(?![${KEPT_MARKS}])\\p{Default_Ignorable_Code_Point}`, 'gu');
-const MARKS = new RegExp(`[${KEPT_MARKS}]`, 'gu');
+const HIDDEN = new RegExp(
+  `[\\u2800\\ufff9-\\ufffc]|\\p{Cs}|\\p{Noncharacter_Code_Point}|(?![${KEPT_MARKS}])\\p{Default_Ignorable_Code_Point}`,
+  'gu',
+);
+/** Lo que queda en el texto pero no se lee: no cuenta para el mínimo. */
+const UNREAD = new RegExp(`[${KEPT_MARKS}\\p{Co}\\p{Cn}]`, 'gu');
 const MARKS_AT_START = new RegExp(`^[${KEPT_MARKS}\\s]+`, 'u');
 const MARKS_IN_A_ROW = new RegExp(`([${KEPT_MARKS}]{2})[${KEPT_MARKS}]+`, 'gu');
 
@@ -92,7 +101,7 @@ function writtenText(value: unknown, what: string, min = CLAIM_TEXT_MIN): string
     .replace(MARKS_AT_START, '')
     .trim();
   const length = [...text].length;
-  const seen = [...text.replace(MARKS, '')].length;
+  const seen = [...text.replace(UNREAD, '').replace(/\s+/gu, ' ').trim()].length;
   const says = min <= 1 || /[\p{L}\p{N}]/u.test(text);
   if (seen < min || !says) {
     throw new ClaimError(400, 'invalid_text', `${what} (al menos ${min} caracteres, con alguna letra o algún número)`);
@@ -164,8 +173,8 @@ function transactionIdOf(v: unknown): number {
 
 /**
  * La persona reclama una llamada de su historial: un motivo de los cuatro y qué pasó. El reclamo
- * queda esperando al publicador que tenía el servicio ese día, con 48 horas para responder. Un
- * servicio sin cuenta de publicador no puede responder: nace como «no respondió» y pasa a Kiba.
+ * queda esperando a la cuenta que publicaba el servicio cuando se hizo la llamada, con 48 horas
+ * para responder. Si no hay una cuenta a la que preguntarle, pasa directo a Kiba.
  */
 export async function fileClaim(
   userId: number,
@@ -178,7 +187,7 @@ export async function fileClaim(
   const text = writtenText(input.reason, 'cuenta qué pasó');
   await assertClaimableKind(userId, transactionId);
   /** Por qué no hay etapa del publicador, cuando no la hay. */
-  let why: 'no_publisher_account' | 'publisher_changed' | 'self_claim' | null = null;
+  let why: 'no_publisher_account' | 'self_claim' | null = null;
   return createClaim(
     userId,
     transactionId,
@@ -195,25 +204,36 @@ export async function fileClaim(
         if (Number(open.n) >= MAX_OPEN_CLAIMS) {
           throw new ClaimError(409, 'too_many_open', `tienes ${MAX_OPEN_CLAIMS} reclamos abiertos: cuando se decida alguno puedes presentar otro`);
         }
-        // Responde la cuenta que publica el servicio, si es la que sirvió esa llamada: ya lo tenía a
-        // su nombre cuando se hizo, o su wallet es la que la cobró (quien da de baja su servicio y
-        // lo vuelve a registrar sigue siendo quien lo sirvió). Si el nombre pasó después a otra
-        // cuenta, esa no sirvió la llamada: ni responde por ella ni la ve.
-        const owner = (await tx
-          .prepare('SELECT a.user_id, a.created_at, u.spend_address FROM user_agents a JOIN users u ON u.id = a.user_id WHERE a.service = ?')
-          .get(e.service)) as { user_id: number; created_at: number; spend_address: string | null } | undefined;
-        const made = (await tx.prepare('SELECT created_at, pay_to FROM agent_earnings WHERE id = ?').get(e.id)) as { created_at: number; pay_to: string };
-        const served = !!owner && (Number(owner.created_at) <= Number(made.created_at) || (!!owner.spend_address && owner.spend_address === made.pay_to));
-        const publisher = owner && served ? Number(owner.user_id) : null;
+        // Responde la cuenta que publicaba el servicio cuando se hizo la llamada. Quedó anotada en
+        // el cobro en ese momento: la que tenía vinculada la wallet dueña del servicio en el
+        // registro. Lo que pase después con el nombre del servicio o con la wallet de esa cuenta no
+        // cambia a quién se le pregunta. Si entonces la wallet dueña no era de ninguna cuenta,
+        // responde la que hoy la tenga vinculada, y si no, la que tenga la wallet que cobró la
+        // llamada: vincular una wallet pide firmar con ella, así que es de quien dice serlo.
+        // La lista de servicios de cada cuenta (`user_agents`) no sirve para esto: no se entera de
+        // lo que se registra o se da de baja por fuera del panel, y mostraría el reclamo y la
+        // llamada a una cuenta que no la sirvió.
+        const asked = (await tx
+          .prepare(
+            `SELECT COALESCE(
+               (SELECT u.id FROM users u WHERE u.id = e.publisher_id),
+               (SELECT u.id FROM users u WHERE u.spend_address = e.owner_address),
+               (SELECT u.id FROM users u WHERE u.spend_address = e.pay_to)
+             ) AS publisher
+             FROM agent_earnings e WHERE e.id = ?`,
+          )
+          .get(e.id)) as { publisher: number | string | null };
+        const publisher = asked.publisher == null ? null : Number(asked.publisher);
         if (publisher == null) {
-          why = owner ? 'publisher_changed' : 'no_publisher_account';
+          why = 'no_publisher_account';
           return {
             category,
             rulesVersion: RULES_VERSION,
             publisherId: null,
             publisherDueAt: null,
             publisherResponse: 'none',
-            publisherRespondedAt: at,
+            // Nadie respondió nada: no hay fecha de respuesta.
+            publisherRespondedAt: null,
             kibaDueAt: at + KIBA_DECISION_HOURS * HOUR_S,
           };
         }
@@ -456,7 +476,8 @@ export async function listClaimsForAdmin(adminId: number | null = null, limit = 
     .prepare(
       `SELECT c.*, u.email, p.email AS publisher_email, tp.status AS anchor_status,
               (SELECT ua.user_id FROM user_agents ua WHERE ua.service = c.service) AS owner_now,
-              EXISTS (SELECT 1 FROM agent_earnings e JOIN users w ON w.spend_address = e.pay_to WHERE e.id = c.earning_id AND w.id = ?) AS paid_me
+              EXISTS (SELECT 1 FROM agent_earnings e JOIN users w ON (w.spend_address = e.pay_to OR w.spend_address = e.owner_address)
+                      WHERE e.id = c.earning_id AND w.id = ?) AS paid_me
        FROM claims c JOIN users u ON u.id = c.user_id LEFT JOIN users p ON p.id = c.publisher_id ${ANCHOR_JOIN}
        ORDER BY (c.status = 'open') DESC, CASE WHEN c.status = 'open' THEN c.id END ASC, c.id DESC LIMIT ?`,
     )
@@ -647,11 +668,16 @@ export async function decideClaim(adminId: number, claimId: number, input: Decis
     { decision, amount: decision === 'refund' ? input.amount : undefined, note },
     {
       taken: async (tx, c) => {
-        // Parte del caso: quien reclama, quien responde por el servicio, quien lo publica hoy y quien cobró esa llamada.
+        // Parte del caso: quien reclama, quien responde por el servicio, quien lo tiene hoy en su
+        // lista, quien tiene la wallet que era dueña del servicio cuando se hizo la llamada y quien
+        // la cobró.
         const owner = (await tx.prepare('SELECT user_id FROM user_agents WHERE service = ?').get(c.service)) as { user_id: number } | undefined;
         const parties = [c.user_id, c.publisher_id, owner?.user_id].filter((v) => v != null).map(Number);
         const paid = await tx
-          .prepare('SELECT 1 FROM agent_earnings e JOIN users w ON w.spend_address = e.pay_to WHERE e.id = ? AND w.id = ?')
+          .prepare(
+            `SELECT 1 FROM agent_earnings e JOIN users w ON (w.spend_address = e.pay_to OR w.spend_address = e.owner_address)
+             WHERE e.id = ? AND w.id = ?`,
+          )
           .get(c.earning_id, adminId);
         if (parties.includes(Number(adminId)) || paid) throw new ClaimError(403, 'party_cannot_decide', 'no puedes decidir un reclamo del que eres parte');
         /** ¿Se decide sin esperar la respuesta del publicador? */

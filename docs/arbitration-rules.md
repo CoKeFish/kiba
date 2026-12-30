@@ -88,8 +88,9 @@ An assistant or an API key cannot file claims: filing a claim is the person's de
 
 You have to choose a reason from section 2 and say what happened, in at least 10 characters and
 at most 2,000. It has to be readable: it carries at least one letter or number, and characters
-that cannot be seen are removed before it is stored and do not count toward the minimum. The
-same goes for what the publisher and the person who decides write.
+that cannot be seen are removed before it is stored. What counts toward the minimum is what can
+be read: several spaces or line breaks in a row count as one, and what shows as an empty box
+does not count. The same goes for what the publisher and the person who decides write.
 
 An account can have up to 20 open claims at a time. When one of them is decided, it can file
 another. Claims on which Kiba is already past its deadline do not count toward that limit:
@@ -140,12 +141,20 @@ with no further steps.
 **If the publisher does not answer before the deadline, the claim is decided with what the user
 sent.** It is recorded that they did not answer.
 
-The account that publishes the service answers, if it is the one that served that call: it
-already published the service when the call was made, or its wallet is the one that was paid for
-it. A publisher who removes their service and registers it again still answers for the calls
-they were paid for. If the service has no publisher account on Kiba, or moved to another account
-after that call, there is nobody to ask: the claim goes straight to Kiba's decision, and both the
-claim and the record say the publisher was not asked.
+The account that published the service when the call was made answers. Kiba records it with
+each paid call: it is the account that, at that moment, had linked the wallet that owned the
+service in the registry. What happens afterwards does not change who is asked: removing the
+service, registering it again from another account, or changing wallets. Whoever registers that
+same name later does not answer for the earlier calls and does not see them.
+
+If at that moment the wallet that owned the service did not belong to any Kiba account, the
+account that has it linked when the claim is filed answers, and if there is none, the account
+that has linked the wallet that was paid for that call. Linking a wallet requires signing with
+it. If there is none either, there is nobody to ask: the claim goes straight to Kiba's decision,
+and both the claim and the record say the publisher was not asked.
+
+For calls made before this version of the rules Kiba does not have that data recorded: the
+account that has linked the wallet that was paid for the call answers.
 
 If you claim a call to a service you publish yourself, there is no publisher stage either: the
 claim goes straight to Kiba, and an account that is not yours decides it.
@@ -161,14 +170,17 @@ claim goes straight to Kiba, and an account that is not yours decides it.
 Each decision carries a short explanation, which the user and the publisher both see.
 
 Kiba may reject, with no further steps, repeated and unfounded claims from the same account.
-"Repeated" means that account has at least two other claims. That rejection does not wait for
-the publisher's answer, and the public record says it was made with no further steps.
+"Repeated" means that account has at least two other claims, on any service and whether open
+or already decided. That rejection does not wait for the publisher's answer: both the claim and
+the record say the publisher was not asked, and the public record says it was made with no
+further steps.
 
 ## 9. Who decides
 
 The Kiba team. The account that decides a claim cannot be the account that claims, or the
-account of the publisher of that service (the one that answers the claim and the one that
-publishes it today), or the account that was paid for that call.
+account of the publisher of that service (the one that answers the claim, the one that has it
+in its list today and the one that has the wallet that owned the service when the call was
+made), or the account that was paid for that call.
 
 In this version the decision is final: there is no appeal and there are no arbitrators from
 outside the team.
@@ -217,7 +229,7 @@ published on the day it was filed.
 | Version | Date | What changed |
 |---|---|---|
 | 0.1 | 2026-12-24 | First draft. |
-| 0.2 | 2026-12-30 | Up to 20 open claims per account. The text has to be readable. Who answers when the service moved to another account, has no account, or is claimed by its own publisher, and how the claim is decided then. Rejection with no further steps requires two other claims from the same account. The account that was paid for the call is a party. The record says "not asked" and links the escrow contract. |
+| 0.2 | 2026-12-30 | Up to 20 open claims per account. The text has to be readable. The account that published the service when the call was made answers, recorded with the payment; what happens when it had no account or the service is claimed by its own publisher, and how the claim is decided then. Rejection with no further steps requires two other claims from the same account. The account that was paid for the call is a party. The record says "not asked" and links the escrow contract. |
 
 ## 13. What applies today and what is being built
 
@@ -237,7 +249,7 @@ published on the day it was filed.
 | Explanation in each decision (section 8) | Applies. It is required |
 | The account that decides cannot be a party to the case (section 9) | Applies |
 | Up to 20 open claims per account, not counting those on which Kiba is past its deadline (section 5) | Applies |
-| The account that publishes the service answers if it already published it, or was paid for it, when the call was made; a claim on your own service goes straight to Kiba (section 7) | Applies |
+| The account that published the service when the call was made answers, recorded with the payment; if it had no account, the one that has the owner wallet or the one that was paid; a claim on your own service goes straight to Kiba (section 7) | Applies |
 | Rejection with no further steps only for an account with at least two other claims, and stated in the record (section 8) | Applies |
 | Stellar transaction for each decision, with the hash of its public data (section 10) | Applies |
 | Public record without signing in (section 11) | Applies |

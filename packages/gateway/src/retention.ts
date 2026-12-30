@@ -644,14 +644,16 @@ export type PublisherOutcome = PublisherResponse | 'not_asked';
 /**
  * Lo que hizo el publicador, como lo lee cualquiera. Cuando no hubo etapa del publicador (el
  * servicio no tenía una cuenta que respondiera, o lo reclama quien lo publica) no es que «no
- * respondió»: no se le preguntó. Un reclamo anterior al arbitraje no tiene nada que decir aquí.
+ * respondió»: no se le preguntó. Lo mismo si el reclamo se decidió antes de que respondiera (el
+ * rechazo sin más trámite): es lo que dice el registro público de ese reclamo. Un reclamo
+ * anterior al arbitraje no tiene nada que decir aquí.
  */
 export function publisherOutcome(
-  c: Pick<ClaimRow, 'category' | 'publisher_id' | 'publisher_due_at' | 'publisher_response'>,
+  c: Pick<ClaimRow, 'category' | 'publisher_id' | 'publisher_due_at' | 'publisher_response' | 'status'>,
 ): PublisherOutcome | null {
   if (c.category == null) return c.publisher_response ?? null;
   if (c.publisher_id == null) return 'not_asked';
-  if (c.publisher_response == null && c.publisher_due_at == null) return 'not_asked';
+  if (c.publisher_response == null && (c.publisher_due_at == null || c.status !== 'open')) return 'not_asked';
   return c.publisher_response ?? null;
 }
 

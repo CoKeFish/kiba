@@ -334,6 +334,7 @@ export async function callOnBehalf(args: {
     const earningId = await recordEarning({
       service: args.service,
       payTo: quote.payTo,
+      ownerAddress: manifest.ownerWallet,
       lamports,
       paidBy: { userId: args.userId, transactionId: debited.transactionId, paidWith: 'credit' },
       callId: args.callId,
@@ -432,6 +433,7 @@ export async function callOnBehalf(args: {
     await recordEarning({
       service: args.service,
       payTo: quote.payTo,
+      ownerAddress: manifest.ownerWallet,
       lamports,
       paidBy: { userId: args.userId, transactionId, paidWith: 'deposit', channelId: hold.channelId },
       callId: args.callId,

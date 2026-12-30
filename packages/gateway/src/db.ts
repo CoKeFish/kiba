@@ -707,6 +707,11 @@ async function runInit(): Promise<void> {
   await pool.query(`ALTER TABLE agent_earnings ADD COLUMN IF NOT EXISTS call_id TEXT`);
   // Wallet que pagó, cuando no es un usuario de Kiba (agentes externos por MPP).
   await pool.query(`ALTER TABLE agent_earnings ADD COLUMN IF NOT EXISTS payer_address TEXT`);
+  // Quién publicaba el servicio cuando se hizo la llamada: la wallet dueña en el registro y la
+  // cuenta que la tenía vinculada en ese momento. A esa cuenta se le pregunta si la llamada se
+  // reclama (arbitration.ts). NULL en las ganancias anteriores y en las que no pasan por el proxy.
+  await pool.query(`ALTER TABLE agent_earnings ADD COLUMN IF NOT EXISTS owner_address TEXT`);
+  await pool.query(`ALTER TABLE agent_earnings ADD COLUMN IF NOT EXISTS publisher_id BIGINT`);
   // Lote del contrato de uso que ya contó esta ganancia (usage_batches.id): nunca se cuenta dos veces.
   await pool.query(`ALTER TABLE agent_earnings ADD COLUMN IF NOT EXISTS usage_batch_id BIGINT`);
   // Observaciones: cada fila es algo que pasó con un servicio y dice algo de su calidad. Solo

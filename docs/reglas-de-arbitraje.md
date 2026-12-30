@@ -89,8 +89,9 @@ persona.
 
 Tienes que escoger un motivo de la sección 2 y contar qué pasó, con al menos 10 caracteres y
 máximo 2.000. Tiene que poderse leer: lleva al menos una letra o un número, y los caracteres que
-no se ven se quitan antes de guardarlo y no cuentan para el mínimo. Lo mismo vale para lo que
-escriben el publicador y quien decide.
+no se ven se quitan antes de guardarlo. Para el mínimo cuenta lo que se lee: varios espacios o
+saltos de línea seguidos cuentan como uno, y lo que se ve como un recuadro vacío no cuenta. Lo
+mismo vale para lo que escriben el publicador y quien decide.
 
 Una cuenta puede tener hasta 20 reclamos abiertos a la vez. Cuando se decide alguno, puede
 presentar otro. Los reclamos en los que Kiba ya se pasó de su plazo no cuentan para ese tope: el
@@ -140,12 +141,20 @@ sin más trámite.
 **Si el publicador no responde antes del plazo, el reclamo se decide con lo que envió el
 usuario.** Queda anotado que no respondió.
 
-Responde la cuenta que publica el servicio, si es la que sirvió esa llamada: ya lo publicaba
-cuando se hizo, o su wallet es la que la cobró. Quien da de baja su servicio y lo vuelve a
-registrar sigue respondiendo por las llamadas que cobró. Si el servicio no tiene una cuenta de
-publicador en Kiba, o pasó a otra cuenta después de esa llamada, no hay a quién preguntarle: el
-reclamo pasa directo a la decisión de Kiba, y tanto en el reclamo como en el registro queda que
-al publicador no se le preguntó.
+Responde la cuenta que publicaba el servicio cuando se hizo la llamada. Kiba lo deja anotado
+con cada llamada cobrada: es la cuenta que en ese momento tenía vinculada la wallet dueña del
+servicio en el registro. Lo que pase después no cambia a quién se le pregunta: ni dar de baja el
+servicio, ni volver a registrarlo desde otra cuenta, ni cambiar de wallet. Quien registra después
+ese mismo nombre no responde por las llamadas anteriores ni las ve.
+
+Si en ese momento la wallet dueña del servicio no era de ninguna cuenta de Kiba, responde la
+cuenta que la tenga vinculada cuando se presenta el reclamo, y si no hay, la que tenga vinculada
+la wallet que cobró esa llamada. Vincular una wallet pide firmar con ella. Si tampoco hay, no
+hay a quién preguntarle: el reclamo pasa directo a la decisión de Kiba, y tanto en el reclamo
+como en el registro queda que al publicador no se le preguntó.
+
+En las llamadas anteriores a esta versión de las reglas Kiba no tiene anotado ese dato:
+responde la cuenta que tenga vinculada la wallet que cobró la llamada.
 
 Si reclamas una llamada a un servicio que publicas tú, tampoco hay etapa del publicador: el
 reclamo pasa directo a Kiba y lo decide una cuenta que no es la tuya.
@@ -161,14 +170,17 @@ reclamo pasa directo a Kiba y lo decide una cuenta que no es la tuya.
 Cada decisión lleva una explicación corta, que ven el usuario y el publicador.
 
 Kiba puede rechazar sin más trámite los reclamos repetidos y sin fundamento de una misma
-cuenta. «Repetidos» quiere decir que esa cuenta tiene al menos otros dos reclamos. Ese rechazo no
-espera la respuesta del publicador, y el registro público dice que fue sin más trámite.
+cuenta. «Repetidos» quiere decir que esa cuenta tiene al menos otros dos reclamos, sobre
+cualquier servicio y estén abiertos o ya decididos. Ese rechazo no espera la respuesta del
+publicador: en el reclamo y en el registro queda que no se le preguntó, y el registro público
+dice que fue sin más trámite.
 
 ## 9. Quién decide
 
 El equipo de Kiba. La cuenta que decide un reclamo no puede ser la cuenta que reclama, ni la
-del publicador de ese servicio (quien responde el reclamo y quien lo publica hoy), ni la de
-quien cobró esa llamada.
+del publicador de ese servicio (quien responde el reclamo, quien lo tiene hoy en su lista y
+quien tiene la wallet que era dueña del servicio cuando se hizo la llamada), ni la de quien
+cobró esa llamada.
 
 En esta versión la decisión es final: no hay apelación ni árbitros de fuera del equipo.
 
@@ -216,7 +228,7 @@ publicada el día en que se presentó.
 | Versión | Fecha | Qué cambió |
 |---|---|---|
 | 0.1 | 2026-12-24 | Primer borrador. |
-| 0.2 | 2026-12-30 | Hasta 20 reclamos abiertos por cuenta. El texto tiene que poderse leer. Quién responde cuando el servicio pasó a otra cuenta, no tiene cuenta o lo reclama quien lo publica, y cómo se decide entonces. El rechazo sin más trámite pide otros dos reclamos de la misma cuenta. La cuenta que cobró la llamada es parte. El registro dice «no se le preguntó» y enlaza el contrato del escrow. |
+| 0.2 | 2026-12-30 | Hasta 20 reclamos abiertos por cuenta. El texto tiene que poderse leer. Responde la cuenta que publicaba el servicio cuando se hizo la llamada, anotada con el cobro; qué pasa cuando no tenía cuenta o lo reclama quien lo publica, y cómo se decide entonces. El rechazo sin más trámite pide otros dos reclamos de la misma cuenta. La cuenta que cobró la llamada es parte. El registro dice «no se le preguntó» y enlaza el contrato del escrow. |
 
 ## 13. Qué aplica hoy y qué está en construcción
 
@@ -236,7 +248,7 @@ publicada el día en que se presentó.
 | Explicación en cada decisión (sección 8) | Aplica. Es obligatoria |
 | La cuenta que decide no puede ser parte del caso (sección 9) | Aplica |
 | Hasta 20 reclamos abiertos por cuenta, sin contar aquellos en los que Kiba se pasó de su plazo (sección 5) | Aplica |
-| Responde la cuenta que publica el servicio si ya lo publicaba, o lo cobró, cuando se hizo la llamada; un reclamo sobre un servicio propio pasa directo a Kiba (sección 7) | Aplica |
+| Responde la cuenta que publicaba el servicio cuando se hizo la llamada, anotada con el cobro; si no tenía cuenta, la que tenga la wallet dueña o la que cobró; un reclamo sobre un servicio propio pasa directo a Kiba (sección 7) | Aplica |
 | Rechazo sin más trámite solo para una cuenta con al menos otros dos reclamos, y dicho en el registro (sección 8) | Aplica |
 | Transacción en Stellar de cada decisión, con la huella de sus datos públicos (sección 10) | Aplica |
 | Registro público sin iniciar sesión (sección 11) | Aplica |

@@ -153,6 +153,7 @@ beforeEach(async () => {
   await decisionAnchorsIdle();
   await db.exec(DROP_FAILING_REFUND);
   await db.exec(TRUNCATE_SQL);
+  registry.clear();
   escrows = new FakeEscrows();
   setHoldBackend(escrows);
   setSpendChain(fake);
@@ -171,14 +172,42 @@ async function createUser(email: string, credits = 0): Promise<number> {
     .run(email, credits, now());
   return Number(r.lastInsertRowid);
 }
-/** Un servicio publicado por `ownerId`. */
-/** Publicado hace tiempo, salvo que se diga: responde por una llamada quien ya publicaba el servicio al hacerse. */
-const publish = (ownerId: number, service: string, daysAgo = 400) =>
-  db.prepare('INSERT INTO user_agents (user_id, service, created_at) VALUES (?, ?, ?)').run(ownerId, service, now() - daysAgo * DAY);
+/** La wallet que cada cuenta vincula en estas pruebas, si no se le pone otra. */
+const walletOf = (userId: number) => `GWALLET${userId}`;
+/** El registro de servicios de estas pruebas: la wallet dueña de cada nombre, ahora. */
+const registry = new Map<string, string>();
+/**
+ * Un servicio publicado desde el panel por `ownerId`: la cuenta tiene su wallet vinculada, el
+ * registro la anota como dueña del nombre y el servicio queda en la lista de la cuenta.
+ */
+async function publish(ownerId: number, service: string, daysAgo = 400): Promise<void> {
+  await db.prepare('UPDATE users SET spend_address = COALESCE(spend_address, ?) WHERE id = ?').run(walletOf(ownerId), ownerId);
+  const u = (await db.prepare('SELECT spend_address FROM users WHERE id = ?').get(ownerId)) as { spend_address: string };
+  registry.set(service, u.spend_address);
+  await db
+    .prepare(
+      `INSERT INTO user_agents (user_id, service, created_at) VALUES (?, ?, ?)
+       ON CONFLICT (service) DO UPDATE SET user_id = EXCLUDED.user_id, created_at = EXCLUDED.created_at`,
+    )
+    .run(ownerId, service, now() - daysAgo * DAY);
+}
+/** Un servicio registrado por fuera del panel con una wallet: el registro cambia y ninguna lista se entera. */
+const registerOutside = (service: string, wallet: string) => registry.set(service, wallet);
+/** Quién quedó anotado en un cobro: la wallet dueña del servicio y la cuenta que la tenía vinculada. */
+const stampOf = async (earningId: number) => {
+  const e = (await db.prepare('SELECT owner_address, publisher_id FROM agent_earnings WHERE id = ?').get(earningId)) as Record<string, any>;
+  return [e.owner_address, e.publisher_id == null ? null : Number(e.publisher_id)];
+};
 
 let callSeq = 0;
 /** Una llamada pagada con créditos: su fila en el historial, lo que Kiba guardó de ella y la ganancia del publicador. */
-async function paidCall(userId: number, service: string, usdc: number, opts: { daysAgo?: number; payTo?: string; units?: number } = {}) {
+async function paidCall(
+  userId: number,
+  service: string,
+  usdc: number,
+  // `owner`: la wallet dueña que anota el cobro. Sin decirlo, la del registro; `null` es una ganancia de antes, sin anotar.
+  opts: { daysAgo?: number; payTo?: string; units?: number; owner?: string | null } = {},
+) {
   const at = now() - (opts.daysAgo ?? 0) * DAY;
   const lamports = opts.units ?? USDC(usdc);
   const callId = `call_prueba_${++callSeq}`;
@@ -195,6 +224,7 @@ async function paidCall(userId: number, service: string, usdc: number, opts: { d
   const earningId = await recordEarning({
     service,
     payTo: opts.payTo ?? 'GPUB',
+    ownerAddress: opts.owner === undefined ? registry.get(service) : (opts.owner ?? undefined),
     lamports,
     paidBy: { userId, transactionId, paidWith: 'credit' },
     callId,
@@ -215,7 +245,13 @@ async function depositCall(userId: number, service: string, usdc: number) {
     .prepare(`INSERT INTO transactions (user_id, type, amount_lamports, service, metadata, created_at) VALUES (?, 'call', ?, ?, ?, ?) RETURNING id`)
     .run(userId, -USDC(usdc), service, JSON.stringify({ mode: 'deposit' }), now());
   const transactionId = Number(tx.lastInsertRowid);
-  await recordEarning({ service, payTo: 'GPUB', lamports: USDC(usdc), paidBy: { userId, transactionId, paidWith: 'deposit', channelId } });
+  await recordEarning({
+    service,
+    payTo: 'GPUB',
+    ownerAddress: registry.get(service),
+    lamports: USDC(usdc),
+    paidBy: { userId, transactionId, paidWith: 'deposit', channelId },
+  });
   return { transactionId, channelId };
 }
 
@@ -814,7 +850,8 @@ test('212 · mientras corre el plazo del publicador no se decide; solo cabe el r
   await fileClaim(s.buyer, { transactionId: two.transactionId, category: 'not_delivered', reason: TEXT }, s.at);
 
   const d = await decideClaim(s.admin, s.claim.id, summary, during);
-  assert.deepEqual([d.status, d.summaryRejection, d.decidedBy, d.publisherResponse], ['rejected', true, 'kiba', null]);
+  // Se decidió sin esperar su respuesta: el reclamo dice lo mismo que el registro público, «no se le preguntó».
+  assert.deepEqual([d.status, d.summaryRejection, d.decidedBy, d.publisherResponse], ['rejected', true, 'kiba', 'not_asked']);
   await decisionAnchorsIdle();
   assert.deepEqual(await eventsOf(s.claim.id), ['filed', 'decided_reject', 'anchored']);
   // El publicador ya no tiene nada que responder.
@@ -1443,7 +1480,7 @@ test('la cola de administración: primero los abiertos del más antiguo al más 
 
 // ─── Lo que salió de las revisiones independientes ──────────────────────────
 
-test('288 · el servicio cambió de manos entre la llamada y el reclamo: quien lo tiene hoy ni responde ni ve esa llamada', async () => {
+test('288 · el servicio cambió de manos entre la llamada y el reclamo: responde quien lo publicaba cuando se hizo la llamada, y quien lo tiene hoy ni responde ni la ve', async () => {
   const buyer = await createUser(BUYER);
   const first = await createUser(PUBLISHER);
   const second = await createUser('otro-publicador@ejemplo.com');
@@ -1456,25 +1493,29 @@ test('288 · el servicio cambió de manos entre la llamada y el reclamo: quien l
   const at = now();
   const c = await fileClaim(buyer, { transactionId: call.transactionId, category: 'not_delivered', reason: TEXT }, at);
   const row = await claimRow(c.id);
-  assert.deepEqual([row.publisher_id, row.publisher_due_at, row.publisher_response, Number(row.kiba_due_at)], [null, null, 'none', at + KIBA_H]);
-  assert.deepEqual([c.publisherResponse, await whyNoPublisher(c.id)], ['not_asked', 'publisher_changed']);
-  assert.deepEqual(await eventsOf(c.id), ['filed', 'publisher_none']);
-  // No está en la bandeja de ninguno de los dos, y quien lo tiene hoy no puede aceptar una devolución que saldría de la ganancia de otro.
+  assert.deepEqual([Number(row.publisher_id), Number(row.publisher_due_at), row.publisher_response, row.kiba_due_at], [first, at + PUB_H, null, null]);
+  assert.deepEqual(await eventsOf(c.id), ['filed']);
+  // Está en la bandeja de quien lo publicaba ese día, y no en la de quien lo tiene hoy.
+  assert.equal((await listClaimsForPublisher(first, 100, at)).length, 1);
   assert.equal((await listClaimsForPublisher(second, 100, at)).length, 0);
-  assert.equal((await listClaimsForPublisher(first, 100, at)).length, 0);
+  // Quien lo tiene hoy no puede aceptar una devolución que saldría de la ganancia de otro.
   for (const response of ['accept', 'reject', 'partial'] as const) {
     await assert.rejects(respondToClaim(second, c.id, { response, amount: USDC(1), note: PUB_SAYS }, at + 60), fails(404, 'not_found'));
   }
   assert.deepEqual([(await claimRow(c.id)).status, await credits(buyer)], ['open', 0]);
-  // Quien lo publica hoy tampoco lo decide; otra cuenta sí, y sin esperar 48 horas.
-  await assert.rejects(decideClaim(second, c.id, { decision: 'reject', note: WHY }, at + 60), fails(403, 'party_cannot_decide'));
-  assert.equal((await decideClaim(admin, c.id, { decision: 'refund', note: WHY }, at + 60)).status, 'refunded');
-  // En el registro no dice «no respondió»: a nadie se le preguntó.
-  assert.equal((await publicDecisions()).decisions[0].publisher, 'not_asked');
+  // Ninguno de los dos lo decide: los dos son parte.
+  for (const party of [first, second]) {
+    await assert.rejects(decideClaim(party, c.id, { decision: 'reject', note: WHY, summary: true }, at + 60), fails(403, 'party_cannot_decide'));
+  }
+  // Responde quien lo publicaba entonces, y otra cuenta lo decide.
+  assert.equal((await respondToClaim(first, c.id, { response: 'reject', note: PUB_SAYS }, at + HOUR)).publisherResponse, 'rejected');
+  assert.equal((await decideClaim(admin, c.id, { decision: 'refund', note: WHY }, at + 2 * HOUR)).status, 'refunded');
+  assert.equal((await publicDecisions()).decisions[0].publisher, 'rejected');
   // Las llamadas hechas después del cambio sí son de quien lo publica hoy.
   const later = await paidCall(buyer, 'traductor', 1);
   const c2 = await fileClaim(buyer, { transactionId: later.transactionId, category: 'not_delivered', reason: TEXT }, at);
   assert.deepEqual([Number((await claimRow(c2.id)).publisher_id), c2.publisherDueAt], [second, at + PUB_H]);
+  assert.deepEqual((await listClaimsForPublisher(first, 100, at)).map((x) => x.id), [c.id]);
 });
 
 test('289 · un servicio sin cuenta que responda: pasa directo a Kiba y el registro dice que no se le preguntó a nadie', async () => {
@@ -1564,19 +1605,26 @@ test('292 · un rechazo sin más trámite queda dicho en el registro público y 
     await fileClaim(other, { transactionId: theirs.transactionId, category: 'not_delivered', reason: TEXT }, s.at);
   }
   const summary = { decision: 'reject', note: 'Tercer reclamo sin fundamento de esta cuenta.', summary: true } as const;
-  for (let i = 0; i < SUMMARY_MIN_OTHER_CLAIMS; i++) {
-    await assert.rejects(decideClaim(s.admin, s.claim.id, summary, s.at + HOUR), fails(409, 'summary_not_allowed'), `con ${i} propios más`);
-    const extra = await paidCall(s.buyer, 'traductor', 1);
-    await fileClaim(s.buyer, { transactionId: extra.transactionId, category: 'not_delivered', reason: TEXT }, s.at);
-  }
+  await assert.rejects(decideClaim(s.admin, s.claim.id, summary, s.at + HOUR), fails(409, 'summary_not_allowed'), 'sin otros propios');
+  // Cuentan todos los demás reclamos de esa cuenta: sobre cualquier servicio, y abiertos o ya decididos.
+  const elsewhere = await paidCall(s.buyer, 'otro-servicio', 1);
+  const done = await fileClaim(s.buyer, { transactionId: elsewhere.transactionId, category: 'not_delivered', reason: TEXT }, s.at);
+  await decideClaim(s.admin, done.id, { decision: 'reject', note: WHY }, s.at + 60);
+  await assert.rejects(decideClaim(s.admin, s.claim.id, summary, s.at + HOUR), fails(409, 'summary_not_allowed'), 'con uno propio más');
+  const extra = await paidCall(s.buyer, 'traductor', 1);
+  await fileClaim(s.buyer, { transactionId: extra.transactionId, category: 'not_delivered', reason: TEXT }, s.at);
   const d = await decideClaim(s.admin, s.claim.id, summary, s.at + HOUR);
   assert.equal(d.summaryRejection, true);
+  // Se decidió sin esperar al publicador: el reclamo dice lo mismo que el registro, «no se le preguntó».
+  assert.equal(d.publisherResponse, 'not_asked');
+  assert.equal((await listClaimsOfUser(s.buyer, 50, s.at + HOUR)).find((x) => x.id === s.claim.id)!.publisherResponse, 'not_asked');
+  assert.equal((await listClaimsForPublisher(s.publisher, 100, s.at + HOUR)).find((x) => x.id === s.claim.id)!.publisherResponse, 'not_asked');
   await decisionAnchorsIdle();
-  const [pub] = (await publicDecisions()).decisions;
+  const pub = (await publicDecisions()).decisions.find((x) => x.number === s.claim.id)!;
   assert.deepEqual([pub.publisher, pub.decision, pub.summary], ['not_asked', 'rejected', true]);
   assert.equal(JSON.parse(pub.record!).summary, true);
   assert.equal(recordHashOf(pub.record!), pub.recordHash);
-  assert.equal([...landed.values()][0].memo, pub.recordHash);
+  assert.ok([...landed.values()].some((x) => x.memo === pub.recordHash));
 });
 
 test('293 · la explicación de una decisión se guarda entera aunque lleve emojis: 2.000 caracteres son 2.000', async () => {
@@ -1764,41 +1812,34 @@ test('301 · el fondeo de la retención se corta después de crear el escrow y e
 
 // ─── Añadido tras la segunda revisión (302 a 306) ───────────────────────────
 
-test('302 · el publicador da de baja su servicio y lo vuelve a registrar: sigue respondiendo por las llamadas que cobró', async () => {
+test('302 · el publicador da de baja su servicio y lo vuelve a registrar, él mismo o desde otra cuenta: por las llamadas de antes responde la cuenta que lo publicaba entonces', async () => {
   const buyer = await createUser(BUYER);
   const publisher = await createUser(PUBLISHER);
-  const newcomer = await createUser('otro-publicador@ejemplo.com');
-  await db.prepare('UPDATE users SET spend_address = ? WHERE id = ?').run('GPUB', publisher);
-  await db.prepare('UPDATE users SET spend_address = ? WHERE id = ?').run('GOTRA', newcomer);
+  const alias = await createUser('otra-cuenta-del-mismo@ejemplo.com');
   await publish(publisher, 'traductor');
-  const call = await paidCall(buyer, 'traductor', 3, { daysAgo: 2 });
-  const second = await paidCall(buyer, 'traductor', 2, { daysAgo: 2 });
-  // Baja y alta de nuevo, ayer, por la misma cuenta: la fila del servicio nace otra vez, con fecha de ayer.
+  const one = await paidCall(buyer, 'traductor', 3, { daysAgo: 2 });
+  const two = await paidCall(buyer, 'traductor', 2, { daysAgo: 2 });
+  const three = await paidCall(buyer, 'traductor', 1, { daysAgo: 2 });
+  const at = now();
+  const claim = (transactionId: number) => fileClaim(buyer, { transactionId, category: 'not_delivered', reason: TEXT }, at);
+  // Baja y alta de nuevo, ayer, por la misma cuenta: la fila de su lista nace otra vez, con fecha de ayer.
   await db.prepare('DELETE FROM user_agents WHERE service = ?').run('traductor');
   await publish(publisher, 'traductor', 1);
-  const at = now();
-  const c = await fileClaim(buyer, { transactionId: call.transactionId, category: 'not_delivered', reason: TEXT }, at);
-  assert.deepEqual([Number((await claimRow(c.id)).publisher_id), c.publisherDueAt, c.publisherResponse], [publisher, at + PUB_H, null]);
-  assert.deepEqual(await eventsOf(c.id), ['filed']);
-  assert.equal((await listClaimsForPublisher(publisher, 100, at)).length, 1);
-  assert.equal((await respondToClaim(publisher, c.id, { response: 'reject', note: PUB_SAYS }, at + HOUR)).publisherResponse, 'rejected');
-  // Si el nombre pasa a otra cuenta, con otra wallet, esa no cobró aquella llamada: no se le pregunta.
+  const c1 = await claim(one.transactionId);
+  assert.deepEqual([Number((await claimRow(c1.id)).publisher_id), c1.publisherDueAt, c1.publisherResponse], [publisher, at + PUB_H, null]);
+  assert.deepEqual(await eventsOf(c1.id), ['filed']);
+  // Baja, y alta desde otra cuenta con otra wallet: no sirve para que no le pregunten por lo que ya cobró.
   await db.prepare('DELETE FROM user_agents WHERE service = ?').run('traductor');
-  await publish(newcomer, 'traductor', 1);
-  const c2 = await fileClaim(buyer, { transactionId: second.transactionId, category: 'not_delivered', reason: TEXT }, at);
-  assert.deepEqual([(await claimRow(c2.id)).publisher_id, c2.publisherResponse, await whyNoPublisher(c2.id)], [null, 'not_asked', 'publisher_changed']);
-  assert.equal((await listClaimsForPublisher(newcomer, 100, at)).length, 0);
-  // Publicado en el mismo segundo que la llamada, cuenta a favor de quien lo publica; un segundo después, ya no.
-  const exact = await createUser('publica-justo@ejemplo.com');
-  const t0 = now() - 5 * DAY;
-  await db.prepare('INSERT INTO user_agents (user_id, service, created_at) VALUES (?, ?, ?)').run(exact, 'resumidor', t0);
-  const same = await paidCall(buyer, 'resumidor', 1, { payTo: 'GRES' });
-  const before = await paidCall(buyer, 'resumidor', 1, { payTo: 'GRES' });
-  await db.prepare('UPDATE agent_earnings SET created_at = ? WHERE id = ?').run(t0, same.earningId);
-  await db.prepare('UPDATE agent_earnings SET created_at = ? WHERE id = ?').run(t0 - 1, before.earningId);
-  const c3 = await fileClaim(buyer, { transactionId: same.transactionId, category: 'not_delivered', reason: TEXT }, at);
-  const c4 = await fileClaim(buyer, { transactionId: before.transactionId, category: 'not_delivered', reason: TEXT }, at);
-  assert.deepEqual([Number((await claimRow(c3.id)).publisher_id), (await claimRow(c4.id)).publisher_id], [exact, null]);
+  await publish(alias, 'traductor', 1);
+  const c2 = await claim(two.transactionId);
+  assert.deepEqual([Number((await claimRow(c2.id)).publisher_id), c2.publisherDueAt], [publisher, at + PUB_H]);
+  assert.equal((await listClaimsForPublisher(alias, 100, at)).length, 0);
+  // Cambia la wallet que tiene vinculada: tampoco. En el cobro quedó la cuenta, no solo la wallet.
+  await db.prepare('UPDATE users SET spend_address = ? WHERE id = ?').run('GNUEVA', publisher);
+  const c3 = await claim(three.transactionId);
+  assert.deepEqual([Number((await claimRow(c3.id)).publisher_id), c3.publisherDueAt], [publisher, at + PUB_H]);
+  assert.equal((await listClaimsForPublisher(publisher, 100, at)).length, 3);
+  assert.equal((await respondToClaim(publisher, c3.id, { response: 'reject', note: PUB_SAYS }, at + HOUR)).publisherResponse, 'rejected');
 });
 
 test('303 · un texto con algo escondido: lo que no se ve se quita antes de guardarlo, y lo que queda es lo que cuenta', async () => {
@@ -1826,6 +1867,28 @@ test('303 · un texto con algo escondido: lo que no se ve se quita antes de guar
     'a\u200db\u200dc\u200dd\u200de\u200df',
   ];
   for (const reason of padded) await assert.rejects(again(reason), fails(400, 'invalid_text'), JSON.stringify(reason));
+  // Tampoco rellenar con lo que se ve en blanco o como un recuadro: espacios (anchos o no), saltos de
+  // línea, marcas de anotación, el hueco de un objeto, códigos de uso privado, sin asignar o prohibidos,
+  // la mitad suelta de un carácter, y otros que Unicode dice que no se muestran.
+  const blank = [
+    'a' + '\u3000'.repeat(8) + 'b',
+    'a' + '\n'.repeat(8) + 'b',
+    'a        b',
+    'a \n\t \u3000 \n b c',
+    'a' + '\ufff9'.repeat(9),
+    'a' + '\ufffa\ufffb'.repeat(5),
+    'a' + '\ufffc'.repeat(9),
+    'a' + '\ue000'.repeat(9),
+    'a' + '\u0378'.repeat(9),
+    'a' + '\ufdd0'.repeat(9),
+    'a' + '\ud800'.repeat(9),
+    'a' + '\u17b4\u{1d173}\uffa0\u180e\u061c\u2060\u206a'.repeat(3),
+  ];
+  for (const reason of blank) await assert.rejects(again(reason), fails(400, 'invalid_text'), JSON.stringify(reason));
+  // Un texto corto de verdad sí llega al mínimo, con sus espacios y sus saltos de línea, y se guarda tal cual.
+  for (const short of ['No sirvió.', 'No llegó.\n\nNada más.', 'सेवा ने कुछ नहीं दिया']) assert.equal((await again(short)).reason, short);
+  // Lo que se ve como un recuadro no cuenta, pero no se quita de un texto que sí dice algo.
+  assert.equal((await again('Llegó esto: \ue000\ue001 y nada más')).reason, 'Llegó esto: \ue000\ue001 y nada más');
   // Lo que sí cambia lo que se ve se conserva: la unión del persa y los emojis compuestos.
   const persian = 'می\u200cخواهم پولم برگردد لطفا';
   const family = 'No llegó nada 👩\u200d❤\ufe0f\u200d👨 gracias';
@@ -1835,14 +1898,18 @@ test('303 · un texto con algo escondido: lo que no se ve se quita antes de guar
   assert.equal((await again('\u200d\u200c Reclamo que empieza con uniones')).reason, 'Reclamo que empieza con uniones');
   // Una tira de uniones no puede llevar un mensaje: quedan dos como mucho.
   assert.equal((await again('Reclamo normal' + '\u200c\u200d\u200c\u200c\u200d\u200d\u200c' + ' y sigue')).reason, 'Reclamo normal\u200c\u200d y sigue');
+  // Separarlas con algo que se quita no sirve: primero se quita, y lo que queda seguido se recorta.
+  assert.equal((await again('Reclamo normal' + '\u200d\u200b'.repeat(40) + ' y sigue')).reason, 'Reclamo normal\u200d\u200d y sigue');
+  assert.equal((await again('Reclamo normal' + '\u200d\ufff9\u200c\ufff9'.repeat(40) + ' y sigue')).reason, 'Reclamo normal\u200d\u200c y sigue');
 });
 
 test('304 · el tope de 20 no cuenta los reclamos que Kiba ya debía haber decidido: nadie pierde su plazo por el retraso de Kiba', async () => {
   const buyer = await createUser(BUYER);
-  await publish(await createUser(PUBLISHER), 'traductor');
+  const publisher = await createUser(PUBLISHER);
+  await publish(publisher, 'traductor');
   const at = now();
-  const fileOne = async (when: number) =>
-    fileClaim(buyer, { transactionId: (await paidCall(buyer, 'traductor', 1)).transactionId, category: 'not_delivered', reason: TEXT }, when);
+  const fileOne = async (when: number, service = 'traductor') =>
+    fileClaim(buyer, { transactionId: (await paidCall(buyer, service, 1)).transactionId, category: 'not_delivered', reason: TEXT }, when);
   for (let i = 0; i < MAX_OPEN_CLAIMS; i++) await fileOne(at);
   await assert.rejects(fileOne(at + HOUR), fails(409, 'too_many_open'));
   // El publicador no responde ninguno: pasan a Kiba, que tiene 72 horas. Mientras corren, siguen contando.
@@ -1851,6 +1918,22 @@ test('304 · el tope de 20 no cuenta los reclamos que Kiba ya debía haber decid
   // Kiba se pasó de su plazo con los 20: siguen abiertos, pero ya no le cierran el paso a la cuenta.
   assert.equal((await fileOne(at + PUB_H + KIBA_H + 60)).status, 'open');
   assert.equal(await count(`SELECT COUNT(*)::int AS n FROM claims WHERE status = 'open'`), MAX_OPEN_CLAIMS + 1);
+  // Los vencidos no quitan el tope: los que están en plazo siguen contando hasta 20.
+  const t = at + PUB_H + KIBA_H + 60;
+  for (let i = 0; i < MAX_OPEN_CLAIMS - 1; i++) await fileOne(t);
+  await assert.rejects(fileOne(t + 60), fails(409, 'too_many_open'));
+  // El plazo que cuenta es el de Kiba en cada reclamo, no un tiempo fijo desde que se presentó: si el
+  // publicador responde pronto, las 72 horas de Kiba empiezan ahí y vencen antes.
+  const waiting = (await db.prepare(`SELECT id FROM claims WHERE status = 'open' AND kiba_due_at IS NULL ORDER BY id`).all()) as Array<{ id: number }>;
+  assert.equal(waiting.length, MAX_OPEN_CLAIMS);
+  for (const c of waiting) await respondToClaim(publisher, Number(c.id), { response: 'reject', note: PUB_SAYS }, t + HOUR);
+  await assert.rejects(fileOne(t + HOUR + KIBA_H - 60), fails(409, 'too_many_open'));
+  assert.equal((await fileOne(t + HOUR + KIBA_H + 60)).status, 'open');
+  // Y en un reclamo al que no se le preguntó a nadie, las 72 horas corren desde que se presentó.
+  const t2 = t + HOUR + KIBA_H + 120;
+  for (let i = 0; i < MAX_OPEN_CLAIMS - 1; i++) await fileOne(t2, 'sin-cuenta');
+  await assert.rejects(fileOne(t2 + KIBA_H - 60, 'sin-cuenta'), fails(409, 'too_many_open'));
+  assert.equal((await fileOne(t2 + KIBA_H + 60, 'sin-cuenta')).status, 'open');
 });
 
 test('305 · el trabajo periódico, como lo llama el gateway: en una pasada vence el plazo del publicador y recupera una transacción cuyo aviso se perdió', async () => {
@@ -1869,6 +1952,7 @@ test('305 · el trabajo periódico, como lo llama el gateway: en una pasada venc
   const first = await claimRow(s.claim.id);
   assert.deepEqual([first.publisher_response, Number(first.kiba_due_at)], ['none', s.at + PUB_H + KIBA_H]);
   assert.equal((await claimRow(c2.id)).decision_tx, tx);
+  assert.equal((await eventsOf(c2.id)).filter((k) => k === 'anchored').length, 1, 'y queda anotada otra vez en la historia del reclamo, una sola vez');
 });
 
 test('306 · el fondeo se corta después de crear el escrow y entre tanto se devuelve todo: el escrow queda por lo que se abrió y vuelve entero a Kiba', async () => {
@@ -1900,3 +1984,129 @@ test('306 · el fondeo se corta después de crear el escrow y entre tanto se dev
   assert.equal(await releaseDue(), 1);
   assert.deepEqual([escrows.paidToReceiver.get('GPUB') ?? 0, escrows.backToTreasury], [0, USDC(3)], 'el publicador no cobra lo devuelto y Kiba lo recupera entero');
 });
+
+test('307 · el servicio se dio de baja y otra wallet lo registró por fuera del panel: la cuenta que lo sigue teniendo en su lista ni responde ni ve las llamadas que no sirvió', async () => {
+  const buyer = await createUser(BUYER);
+  const stale = await createUser(PUBLISHER);
+  const real = await createUser('quien-lo-sirve@ejemplo.com');
+  const admin = await createUser(DECIDER);
+  await publish(stale, 'traductor');
+  // Por fuera del panel: baja, y alta con la wallet de otra cuenta. La lista de la primera no se entera.
+  await db.prepare('UPDATE users SET spend_address = ? WHERE id = ?').run('GREAL', real);
+  registerOutside('traductor', 'GREAL');
+  const call = await paidCall(buyer, 'traductor', 3, { payTo: 'GREAL' });
+  const at = now();
+  const claim = (transactionId: number) => fileClaim(buyer, { transactionId, category: 'not_delivered', reason: TEXT }, at);
+  const c = await claim(call.transactionId);
+  assert.deepEqual([Number((await claimRow(c.id)).publisher_id), c.publisherDueAt], [real, at + PUB_H]);
+  assert.equal((await listClaimsForPublisher(real, 100, at)).length, 1);
+  assert.equal((await listClaimsForPublisher(stale, 100, at)).length, 0);
+  for (const response of ['accept', 'reject', 'partial'] as const) {
+    await assert.rejects(respondToClaim(stale, c.id, { response, amount: USDC(1), note: PUB_SAYS }, at + 60), fails(404, 'not_found'));
+  }
+  assert.deepEqual([(await claimRow(c.id)).status, await credits(buyer)], ['open', 0]);
+  // Si quien lo registró por fuera no tiene cuenta en Kiba, no se le pregunta a nadie; a la de la lista tampoco.
+  registerOutside('traductor', 'GSINCUENTA');
+  const other = await paidCall(buyer, 'traductor', 2, { payTo: 'GSINCUENTA' });
+  const c2 = await claim(other.transactionId);
+  assert.deepEqual(
+    [(await claimRow(c2.id)).publisher_id, c2.publisherResponse, c2.publisherRespondedAt ?? null, c2.kibaDueAt, await whyNoPublisher(c2.id)],
+    [null, 'not_asked', null, at + KIBA_H, 'no_publisher_account'],
+  );
+  assert.equal((await listClaimsForPublisher(stale, 100, at)).length, 0);
+  await assert.rejects(respondToClaim(stale, c2.id, { response: 'accept' }, at + 60), fails(404, 'not_found'));
+  // La de la lista tampoco lo decide (figura como quien lo publica hoy); otra cuenta sí.
+  await assert.rejects(decideClaim(stale, c2.id, { decision: 'reject', note: WHY }, at + 60), fails(403, 'party_cannot_decide'));
+  assert.equal((await decideClaim(admin, c2.id, { decision: 'reject', note: WHY }, at + 60)).status, 'rejected');
+});
+
+test('308 · en el cobro no quedó una cuenta: responde la que hoy tiene vinculada la wallet dueña del servicio, y si no, la que tiene la wallet que cobró', async () => {
+  const buyer = await createUser(BUYER);
+  const owner = await createUser(PUBLISHER);
+  const payee = await createUser('quien-cobra@ejemplo.com');
+  const admin = await createUser(DECIDER);
+  // Registrado por fuera del panel con una wallet que entonces no era de ninguna cuenta.
+  registerOutside('resumidor', 'GDUENA');
+  const a = await paidCall(buyer, 'resumidor', 1, { payTo: 'GCOBRA' });
+  const b = await paidCall(buyer, 'resumidor', 1, { payTo: 'GCOBRA' });
+  const d = await paidCall(buyer, 'resumidor', 1, { payTo: 'GCOBRA' });
+  assert.deepEqual(await stampOf(a.earningId), ['GDUENA', null]);
+  const at = now();
+  const claim = (transactionId: number) => fileClaim(buyer, { transactionId, category: 'not_delivered', reason: TEXT }, at);
+  const asked = async (id: number) => {
+    const p = (await claimRow(id)).publisher_id;
+    return p == null ? null : Number(p);
+  };
+  // Nadie tiene ninguna de las dos wallets: no hay a quién preguntarle.
+  const c0 = await claim(a.transactionId);
+  assert.deepEqual([await asked(c0.id), await whyNoPublisher(c0.id)], [null, 'no_publisher_account']);
+  // Una cuenta vincula la wallet que cobró: responde ella.
+  await db.prepare('UPDATE users SET spend_address = ? WHERE id = ?').run('GCOBRA', payee);
+  const c1 = await claim(b.transactionId);
+  assert.deepEqual([await asked(c1.id), c1.publisherDueAt], [payee, at + PUB_H]);
+  // Otra vincula la wallet dueña: responde la dueña, antes que la que cobró.
+  await db.prepare('UPDATE users SET spend_address = ? WHERE id = ?').run('GDUENA', owner);
+  const c2 = await claim(d.transactionId);
+  assert.deepEqual([await asked(c2.id), c2.publisherDueAt], [owner, at + PUB_H]);
+  // Los reclamos ya presentados no cambian de manos.
+  assert.deepEqual([await asked(c0.id), await asked(c1.id)], [null, payee]);
+  assert.equal((await listClaimsForPublisher(owner, 100, at)).length, 1);
+  // Las dos son parte de los tres: ninguna los decide, ni se les dice quién reclama.
+  for (const party of [owner, payee]) {
+    for (const c of [c0, c1, c2]) {
+      await assert.rejects(decideClaim(party, c.id, { decision: 'reject', note: WHY, summary: true }, at + 60), fails(403, 'party_cannot_decide'));
+    }
+    const mine = await listClaimsForAdmin(party, 100, at);
+    assert.deepEqual(mine.map((x) => [x.youAreParty, x.userEmail]), [[true, undefined], [true, undefined], [true, undefined]]);
+  }
+  assert.equal((await decideClaim(admin, c0.id, { decision: 'reject', note: WHY }, at + 60)).status, 'rejected');
+});
+
+test('309 · una llamada de antes de que se anotara quién publicaba: tener el servicio en la lista no basta para que le pregunten', async () => {
+  const buyer = await createUser(BUYER);
+  const listed = await createUser(PUBLISHER);
+  await publish(listed, 'traductor');
+  const at = now();
+  const claim = (transactionId: number) => fileClaim(buyer, { transactionId, category: 'not_delivered', reason: TEXT }, at);
+  // Como las ganancias anteriores: sin wallet dueña ni cuenta anotadas, y cobrada por otra wallet.
+  const old = await paidCall(buyer, 'traductor', 2, { owner: null });
+  assert.deepEqual(await stampOf(old.earningId), [null, null]);
+  const c = await claim(old.transactionId);
+  assert.deepEqual([(await claimRow(c.id)).publisher_id, c.publisherResponse, await whyNoPublisher(c.id)], [null, 'not_asked', 'no_publisher_account']);
+  assert.equal((await listClaimsForPublisher(listed, 100, at)).length, 0);
+  // Si su wallet es la que cobró esa llamada, sí.
+  const paid = await paidCall(buyer, 'traductor', 2, { owner: null, payTo: walletOf(listed) });
+  assert.equal(Number((await claimRow((await claim(paid.transactionId)).id)).publisher_id), listed);
+  // La cuenta anotada ya no existe y la wallet dueña no es de nadie: queda la que cobró.
+  const gone = await paidCall(buyer, 'traductor', 1, { payTo: walletOf(listed) });
+  await db.prepare('UPDATE agent_earnings SET publisher_id = ?, owner_address = ? WHERE id = ?').run(987654321, 'GNADIE', gone.earningId);
+  assert.equal(Number((await claimRow((await claim(gone.transactionId)).id)).publisher_id), listed);
+  // Y si tampoco cobró nadie con cuenta, a nadie.
+  const none = await paidCall(buyer, 'traductor', 1, { payTo: 'GNADIE2' });
+  await db.prepare('UPDATE agent_earnings SET publisher_id = ?, owner_address = ? WHERE id = ?').run(987654321, 'GNADIE', none.earningId);
+  assert.equal((await claimRow((await claim(none.transactionId)).id)).publisher_id, null);
+});
+
+test('310 · cada cobro anota la wallet dueña del servicio y la cuenta que la tenía vinculada en ese momento', async () => {
+  const buyer = await createUser(BUYER);
+  const publisher = await createUser(PUBLISHER);
+  await publish(publisher, 'traductor');
+  const a = await paidCall(buyer, 'traductor', 1);
+  assert.deepEqual(await stampOf(a.earningId), [walletOf(publisher), publisher]);
+  // Con el depósito de la wallet, igual.
+  const dep = await depositCall(buyer, 'traductor', 1);
+  const depEarning = (await db.prepare('SELECT id FROM agent_earnings WHERE tx_id = ?').get(dep.transactionId)) as { id: number };
+  assert.deepEqual(await stampOf(Number(depEarning.id)), [walletOf(publisher), publisher]);
+  // Una wallet dueña que no es de ninguna cuenta: queda la wallet, sin cuenta.
+  registerOutside('traductor', 'GSINCUENTA');
+  assert.deepEqual(await stampOf((await paidCall(buyer, 'traductor', 1)).earningId), ['GSINCUENTA', null]);
+  // Sin el dato (una ganancia que no pasa por el proxy), o con algo que no es una wallet: nada.
+  for (const ownerAddress of [undefined, '', 'G'.repeat(129)]) {
+    const id = await recordEarning({ service: 'traductor', payTo: 'GPUB', lamports: 1, ownerAddress });
+    assert.deepEqual(await stampOf(id), [null, null], JSON.stringify(ownerAddress));
+  }
+  // Lo anotado es de ese momento: si la cuenta vincula después otra wallet, el cobro no cambia.
+  await db.prepare('UPDATE users SET spend_address = ? WHERE id = ?').run('GOTRA', publisher);
+  assert.deepEqual(await stampOf(a.earningId), [walletOf(publisher), publisher]);
+});
+

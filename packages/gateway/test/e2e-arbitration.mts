@@ -234,6 +234,10 @@ const ownerB = await account('publicador-b@ejemplo.com');
 const admin = await account('decide@ejemplo.com');
 await db.prepare('INSERT INTO user_agents (user_id, service, created_at) VALUES (?, ?, ?)').run(ownerA.id, 'traductor-e2e', now() - 400 * 86_400);
 await db.prepare('INSERT INTO user_agents (user_id, service, created_at) VALUES (?, ?, ?)').run(ownerB.id, 'resumidor-e2e', now() - 400 * 86_400);
+// Cada publicador publicó su servicio desde el panel: tiene vinculada su wallet, que es la que el
+// registro anota como dueña del servicio y la que cobra sus llamadas.
+await db.prepare('UPDATE users SET spend_address = ? WHERE id = ?').run(pubA.publicKey(), ownerA.id);
+await db.prepare('UPDATE users SET spend_address = ? WHERE id = ?').run(pubB.publicKey(), ownerB.id);
 
 let seq = 0;
 /** Una llamada pagada con créditos anteayer: su período de retención ya cerró. */
@@ -247,7 +251,15 @@ async function paidCall(service: string, payTo: string, usd: number, request: st
     .prepare(`INSERT INTO transactions (user_id, type, amount_lamports, service, metadata, created_at) VALUES (?, 'call', ?, ?, '{}', ?) RETURNING id`)
     .run(buyer.id, -USDC(usd), service, at);
   const transactionId = Number(tx.lastInsertRowid);
-  const earningId = await recordEarning({ service, payTo, lamports: USDC(usd), paidBy: { userId: buyer.id, transactionId, paidWith: 'credit' }, callId });
+  // Como lo deja el proxy: con el cobro queda anotada la wallet dueña del servicio en ese momento.
+  const earningId = await recordEarning({
+    service,
+    payTo,
+    ownerAddress: payTo,
+    lamports: USDC(usd),
+    paidBy: { userId: buyer.id, transactionId, paidWith: 'credit' },
+    callId,
+  });
   await db.prepare('UPDATE agent_earnings SET created_at = ? WHERE id = ?').run(at, earningId);
   return { transactionId, callId };
 }
