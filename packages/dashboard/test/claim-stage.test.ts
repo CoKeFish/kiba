@@ -68,6 +68,7 @@ import {
   claimErrorKey,
   claimStage,
   claimTextLength,
+  claimTextRead,
   cleanClaimText,
   formatCount,
   formatUsdc,
@@ -221,9 +222,36 @@ test("el mínimo de diez caracteres", () => {
   assert.deepEqual(checked("  no llegó nada  "), { ok: true, text: "no llegó nada", length: 13 });
   assert.deepEqual(checked("            "), { ok: false, reason: "too_short", length: 0 });
   assert.deepEqual(checked(""), { ok: false, reason: "too_short", length: 0 });
-  // Los de adentro sí.
-  assert.equal(checked("a        b").ok, true);
+  // Los de adentro sí, pero varios seguidos cuentan como uno: no sirven para rellenar.
+  assert.deepEqual(checked("no  llegó."), { ok: false, reason: "too_short", length: 9 });
+  assert.deepEqual(checked("a        b"), { ok: false, reason: "too_short", length: 3 });
+  assert.deepEqual(checked("a\n\n\n\n\n\n\n\nb"), { ok: false, reason: "too_short", length: 3 });
+  assert.deepEqual(checked("a" + "\u3000".repeat(8) + "b"), { ok: false, reason: "too_short", length: 3 });
+  // Un texto corto de verdad se guarda con sus saltos de línea.
+  assert.deepEqual(checked("No llegó.\n\nNada más."), { ok: true, text: "No llegó.\n\nNada más.", length: 20 });
   assert.equal(CLAIM_TEXT_MIN, 10);
+});
+
+test("para el mínimo cuenta lo que se lee, igual que en el gateway", () => {
+  // Rellenos que no se ven: se quitan y no cuentan.
+  for (const pad of ["\u200d", "\u3164", "\u2800", "\ufff9", "\ufffc", "\ufdd0", "\ud800", "\u{e0041}", "\u17b4", "\u{1d173}"]) {
+    assert.deepEqual(checked("a" + pad.repeat(12)), { ok: false, reason: "too_short", length: 1 }, JSON.stringify(pad));
+  }
+  // Lo que se ve como un recuadro (uso privado, sin asignar) se queda en el texto, pero no cuenta.
+  assert.equal(claimTextRead("a" + "\ue000".repeat(9)), 1);
+  assert.equal(claimTextRead("a" + "\u0378".repeat(9)), 1);
+  assert.equal(cleanClaimText("Llegó esto: \ue000\ue001 y nada más"), "Llegó esto: \ue000\ue001 y nada más");
+  // Las uniones del persa y de los emojis compuestos se conservan, sin contar para el mínimo.
+  const persian = "می\u200cخواهم پولم برگردد لطفا";
+  assert.deepEqual([cleanClaimText(persian), claimTextRead(persian), claimTextLength(persian)], [persian, 24, 25]);
+  assert.equal(cleanClaimText("No llegó nada 👩\u200d❤\ufe0f\u200d👨 gracias"), "No llegó nada 👩\u200d❤\ufe0f\u200d👨 gracias");
+  assert.deepEqual(checked("a\u200db\u200dc\u200dd\u200de\u200df"), { ok: false, reason: "too_short", length: 6 });
+  // Nunca más de dos seguidas, ni al principio; separarlas con algo que se quita no sirve.
+  assert.equal(cleanClaimText("\u200d\u200c Reclamo que empieza con uniones"), "Reclamo que empieza con uniones");
+  assert.equal(cleanClaimText("Reclamo normal" + "\u200d\u200b".repeat(40) + " y sigue"), "Reclamo normal\u200d\u200d y sigue");
+  assert.equal(cleanClaimText("Reclamo normal" + "\u200d\ufff9\u200c\ufff9".repeat(40) + " y sigue"), "Reclamo normal\u200d\u200c y sigue");
+  // En otros alfabetos cada letra y cada signo cuenta.
+  assert.equal(checked("सेवा ने कुछ नहीं दिया").ok, true);
 });
 
 test("el máximo de dos mil caracteres", () => {

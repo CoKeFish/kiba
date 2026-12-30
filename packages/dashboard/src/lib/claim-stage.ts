@@ -77,36 +77,64 @@ export function timeLeft(dueAtS: number, nowS: number): TimeLeft {
 export type TextProblem = "too_short" | "too_long" | "no_words";
 export type CheckedText = { ok: true; text: string; length: number } | { ok: false; reason: TextProblem; length: number };
 
+// La misma limpieza que hace el gateway (`writtenText`, en packages/gateway/src/arbitration.ts):
+// si una cambia, cambia la otra. Se conservan cuatro marcas que sí cambian lo que se ve: las dos
+// uniones (persa, emojis compuestos) y los dos selectores que dicen si un símbolo se pinta como
+// emoji.
+const KEPT_MARKS = "\\u200c\\u200d\\ufe0e\\ufe0f";
+const HIDDEN = new RegExp(
+  `[\\u2800\\ufff9-\\ufffc]|\\p{Cs}|\\p{Noncharacter_Code_Point}|(?![${KEPT_MARKS}])\\p{Default_Ignorable_Code_Point}`,
+  "gu",
+);
+/** Lo que queda en el texto pero no se lee: no cuenta para el mínimo. */
+const UNREAD = new RegExp(`[${KEPT_MARKS}\\p{Co}\\p{Cn}]`, "gu");
+const MARKS_AT_START = new RegExp(`^[${KEPT_MARKS}\\s]+`, "u");
+const MARKS_IN_A_ROW = new RegExp(`([${KEPT_MARKS}]{2})[${KEPT_MARKS}]+`, "gu");
+
 /**
  * Lo escrito, como lo va a guardar el gateway: sin lo que no se ve y sin espacios en las puntas.
- * Lo que no se ve son los caracteres de control (el salto de línea y la tabulación se quedan) y
- * las marcas que cambian el sentido de lectura o no ocupan espacio: otras personas van a leer
- * este texto, y no puede traer nada escondido.
+ * Lo que no se ve son los caracteres de control (el salto de línea y la tabulación se quedan),
+ * todo lo que Unicode marca como «se ignora al mostrar» (las marcas que cambian el sentido de
+ * lectura, los rellenos, los caracteres «tag»), el espacio en blanco del braille y los códigos que
+ * no dicen nada. Otras personas van a leer este texto, y no puede traer nada escondido. De las
+ * cuatro marcas que se conservan quedan dos seguidas como mucho, y ninguna al principio.
  */
 export function cleanClaimText(raw: string): string {
   return (
     raw
       // eslint-disable-next-line no-control-regex
       .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, "")
-      .replace(/[\u00ad\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "")
+      .replace(HIDDEN, "")
+      .replace(MARKS_IN_A_ROW, "$1")
+      .replace(MARKS_AT_START, "")
       .trim()
   );
 }
 
-/** Cuántos caracteres cuenta el gateway: caracteres y no unidades de código (un emoji vale uno). */
+/** Cuántos caracteres guarda el gateway: caracteres y no unidades de código (un emoji vale uno). */
 export function claimTextLength(raw: string): number {
   return [...cleanClaimText(raw)].length;
 }
 
 /**
- * ¿Vale lo escrito? Entre `min` y `max` caracteres, contados como los cuenta el gateway. Un texto
- * que tiene que explicar algo lleva además al menos una letra o un número: diez signos de
- * exclamación, o diez emojis, no dicen qué pasó.
+ * Cuántos cuentan para el mínimo: lo que se lee. No cuentan las marcas que se conservan ni lo que
+ * se ve como un recuadro vacío, y varios espacios o saltos de línea seguidos cuentan como uno.
+ */
+export function claimTextRead(raw: string): number {
+  return [...cleanClaimText(raw).replace(UNREAD, "").replace(/\s+/gu, " ").trim()].length;
+}
+
+/**
+ * ¿Vale lo escrito? Al menos `min` caracteres que se lean y como mucho `max` en total, contados
+ * como los cuenta el gateway. Un texto que tiene que explicar algo lleva además al menos una letra
+ * o un número: diez signos de exclamación, o diez emojis, no dicen qué pasó. Cuando falta texto,
+ * `length` es lo que se lee, para decir cuánto falta.
  */
 export function checkClaimText(raw: string, min = CLAIM_TEXT_MIN, max = CLAIM_TEXT_MAX): CheckedText {
   const text = cleanClaimText(raw);
   const length = [...text].length;
-  if (length < min) return { ok: false, reason: "too_short", length };
+  const read = claimTextRead(raw);
+  if (read < min) return { ok: false, reason: "too_short", length: read };
   if (length > max) return { ok: false, reason: "too_long", length };
   if (min > 1 && !/[\p{L}\p{N}]/u.test(text)) return { ok: false, reason: "no_words", length };
   return { ok: true, text, length };
