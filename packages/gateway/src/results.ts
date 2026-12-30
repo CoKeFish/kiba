@@ -15,6 +15,7 @@ import { randomBytes } from 'node:crypto';
 import { db } from './db';
 import type { ConnectionId } from './connections';
 import { callOnBehalf } from './proxy';
+import { claimQuote } from './quotes';
 import { attachSettlement, issueLicenseForCall, licenseDto, licenseForCall, referenceOf, type LicenseRow } from './licenses';
 import { fileDto, keepResultFiles, type ResultFileRow } from './files';
 import { lamportsToUsd } from './billing';
@@ -92,6 +93,9 @@ export async function callAndStore(
     waitMs?: number;
     /** Llamada padre ya validada (resolveParentCall): esta llamada la hace un servicio mientras la sirve. */
     parentId?: string | null;
+    /** La cotización con la que se paga esta llamada (quotes.ts) y si la persona aceptó el precio. */
+    quoteId?: string;
+    confirmed?: boolean;
   },
   call: typeof callOnBehalf = callOnBehalf, // inyectable en tests
 ): Promise<
@@ -109,6 +113,20 @@ export async function callAndStore(
 > {
   const id = `res_${randomBytes(12).toString('hex')}`;
   const now = Math.floor(Date.now() / 1000);
+  // Una cotización vencida, usada, de otro pedido o sin confirmar se rechaza aquí, antes de anotar
+  // la llamada: no llegó a hacerse y no tiene por qué salir en el historial como un fallo.
+  const quoted = args.quoteId
+    ? await claimQuote({
+        userId: args.userId,
+        connectionId: args.connectionId ?? null,
+        service: args.service,
+        payload: args.payload,
+        quoteId: args.quoteId,
+        confirmed: args.confirmed,
+        callId: id,
+        parentId: args.parentId,
+      })
+    : undefined;
   await db
     .prepare(
       `INSERT INTO call_results (id, user_id, service, payload, status, task_key, parent_id, created_at)
@@ -166,6 +184,8 @@ export async function callAndStore(
     onBeforePay,
     callId: id,
     subCall: Boolean(args.parentId),
+    parentId: args.parentId ?? null,
+    ...(quoted ? { quoted } : {}),
   })
     .then(async (out) => {
       output = out;
@@ -304,9 +324,9 @@ export async function listResults(userId: number, limit = 20): Promise<CallResul
 // el usuario ve la cascada entera: lo que pagó él y lo que el servicio pagó a sus proveedores.
 
 /**
- * La llamada padre a la que se puede ligar una hija: existe y sigue en curso. El id lo conoce
- * solo el gateway y el servicio al que se lo entregó (`X-Kiba-Call-Id`); una llamada que ya
- * terminó no admite hijas nuevas. Cualquier otra cosa → sin padre (la llamada sigue normal).
+ * La llamada padre a la que se puede ligar una hija: existe y sigue en curso. El id lo
+ * conocen el gateway, el servicio al que se lo entregó (`X-Kiba-Call-Id`) y la cuenta que hizo la
+ * llamada; una que ya terminó no admite hijas nuevas. Cualquier otra cosa → sin padre (la llamada sigue normal).
  */
 export async function resolveParentCall(parentId: unknown): Promise<string | null> {
   if (typeof parentId !== 'string' || !/^res_[0-9a-f]{24}$/.test(parentId)) return null;

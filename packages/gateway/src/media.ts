@@ -4,7 +4,7 @@
  * Un asistente pregunta "una pista lo-fi para mi video" y el gateway consulta en paralelo el
  * endpoint público `GET /catalog/search` de cada servicio de catálogo (MediaCatalogProvider del
  * SDK), con timeout corto, y devuelve los ítems normalizados con precio y resumen de licencia.
- * Es gratis: no pasa por el pago. Comprar es `call_agent(service, { assetId })`.
+ * Es gratis: no pasa por el pago. Comprar es `quote_agent(service, { assetId })` y `call_agent` con su cotización.
  *
  * Qué servicios son catálogos se aprende sobre la marcha: el que responde 404 en /catalog/search
  * se recuerda como "no catálogo" durante un rato y no se vuelve a molestar. Primera versión: fan-out
@@ -155,7 +155,7 @@ export async function searchMedia(
     items: merged,
     hint:
       merged.length > 0
-        ? 'Show the user a few options with price and previewUrl. To buy one: call_agent(service, { assetId }); the response includes the download link and the license (file hash, terms, price), whose fingerprint travels in the Stellar payment.'
+        ? 'Show the user a few options with price and previewUrl. To buy one: quote_agent(service, { assetId }), then call_agent with its quoteId; the response includes the download link and the license (file hash, terms, price), whose fingerprint travels in the Stellar payment.'
         : 'No licensed media matched. Try other words, or a generator service (music-generator, 3d-generator) which also delivers a license.',
   };
 }

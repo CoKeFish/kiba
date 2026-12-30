@@ -27,6 +27,10 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret-do-not-use';
 // otros tests (DNS lento o inexistente); solo files.test.ts la enciende.
 process.env.RESULT_FILES = '0';
 
+// El límite de confirmación (quotes.ts) frenaría las llamadas caras de las otras baterías, que no
+// tratan de eso. Queda en su máximo; quotes.test.ts pone el suyo.
+process.env.CONFIRM_LIMIT_DEFAULT_USD = '1000';
+
 // Master wallet por env (para que wallets.ts no toque el filesystem)
 const masterKp = Keypair.generate();
 process.env.MASTER_WALLET_SECRET = JSON.stringify(Array.from(masterKp.secretKey));
@@ -35,4 +39,4 @@ export const TEST_MASTER_KEYPAIR = masterKp;
 
 /** Tablas a truncar entre tests (con CASCADE + reinicio de identidades). */
 export const TRUNCATE_SQL =
-  'TRUNCATE connection_limits, spend_reservations, direct_seen, direct_sweeps, reputation_cursors, direct_ratings, reliability_attestations, service_scores, reputation_exclusions, service_probes, service_rating_txs, service_rating_prompts, service_ratings, service_identities, usage_refunds, usage_batches, reputation_observations, claims, earning_holds, publisher_escrows, external_services, mpp_store, mpp_payments, mpp_sessions, treasury_payments, credit_lots, pay_channel_holds, pay_channel_moves, pay_channels, result_files, licenses, spend_prepared, call_results, oauth_refresh_tokens, oauth_tokens, oauth_sessions, oauth_clients, api_keys, transactions, agent_earnings, settlements, payment_charges, user_agents, users RESTART IDENTITY CASCADE';
+  'TRUNCATE call_quotes, confirm_limits, connection_limits, spend_reservations, direct_seen, direct_sweeps, reputation_cursors, direct_ratings, reliability_attestations, service_scores, reputation_exclusions, service_probes, service_rating_txs, service_rating_prompts, service_ratings, service_identities, usage_refunds, usage_batches, reputation_observations, claims, earning_holds, publisher_escrows, external_services, mpp_store, mpp_payments, mpp_sessions, treasury_payments, credit_lots, pay_channel_holds, pay_channel_moves, pay_channels, result_files, licenses, spend_prepared, call_results, oauth_refresh_tokens, oauth_tokens, oauth_sessions, oauth_clients, api_keys, transactions, agent_earnings, settlements, payment_charges, user_agents, users RESTART IDENTITY CASCADE';

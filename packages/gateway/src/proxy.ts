@@ -27,6 +27,7 @@ import { confirmChannel, releaseChannel, reserveChannel } from './channel';
 import { retentionEnabled } from './retention';
 import type { ConnectionId } from './connections';
 import { chargeAmount, confirmSpend, releaseSpend, reserveSpend } from './limits';
+import { requireConfirmation, type ClaimedQuote } from './quotes';
 
 /**
  * Cuánto espera la respuesta al fund per-call (la tarea sigue en background si excede). Por
@@ -92,6 +93,15 @@ async function recordDepositCall(args: {
   return Number(info.lastInsertRowid);
 }
 
+/** El precio y el destinatario de una llamada: del servicio, o de la cotización que trae la llamada. */
+interface QuotedPayment {
+  amount: unknown;
+  payTo: string;
+  asset?: unknown;
+  nonce: unknown;
+  expiresAt?: unknown;
+}
+
 /**
  * Trace de una llamada por la vía de confianza (crédito o depósito): discover +
  * 402_received + (escrow_opened si el fund per-call confirmó) + service_responded — step types
@@ -101,7 +111,7 @@ async function recordDepositCall(args: {
  */
 function platformTrace(a: {
   manifest: { service: string; endpoint: string; pricePerCall: number };
-  quote: { amount: unknown; payTo: unknown; asset?: unknown; nonce: unknown; expiresAt?: unknown };
+  quote: QuotedPayment;
   tQuote: number;
   quoteDurationMs: number;
   t0: number;
@@ -191,6 +201,9 @@ export async function quoteService(
   try {
     const { manifest, quote } = await client.getQuote(service, payload, {
       timeoutMs: 30_000,
+      // Va firmada con la clave de plataforma: todas las llamadas de todos los usuarios llegan al
+      // agente desde la IP del gateway, y sin firma el límite por IP del agente (60/min) se
+      // convierte en un límite de toda la plataforma.
       signer: getPlatformSigner(),
       manifest: await cachedManifest(client, service),
     });
@@ -229,6 +242,10 @@ export async function callOnBehalf(args: {
   /** Esta llamada la hace un servicio, con la cuenta de su publicador, mientras sirve otra
    *  (results.ts). Solo cambia el texto del rechazo por límite diario (limits.ts). */
   subCall?: boolean;
+  /** La llamada madre, para saber si hay una persona a quien pedirle confirmación (quotes.ts). */
+  parentId?: string | null;
+  /** La cotización que trae la llamada, ya comprobada y usada (results.ts): se paga ese monto. */
+  quoted?: ClaimedQuote;
 }): Promise<{
   result: unknown;
   cost: { lamports: number; usd: number };
@@ -239,31 +256,35 @@ export async function callOnBehalf(args: {
   /** Link a stellar.expert de la transacción de ESTA llamada, cuando se paga al momento. */
   explorerUrl?: string;
 }> {
-  // Cliente para la cotización y la llamada. Nunca firma con la wallet del usuario.
+  // Cliente para la llamada. Nunca firma con la wallet del usuario.
   const client = new AgentClient({ wallet: getMasterWallet() });
 
-  // 1. Pre-quote: precio REAL que el agente cobrará para ESTE payload
-  //    (pricing dinámico via priceFn — translator cobra por chars, oracle por
-  //    símbolos, etc.). La cascada decide con este monto, no con el floor.
+  // 1. El precio de ESTE pedido. Si la llamada trae su cotización (quotes.ts), se paga lo que se
+  //    cotizó y no se vuelve a preguntar. Si no, se cotiza ahora: `quoteService` da el precio REAL
+  //    que el agente cobrará para este payload (translator cobra por chars, oracle por símbolos,
+  //    etc.), ya validado, y la cascada decide con ese monto y no con el floor.
   const tQuote = Date.now();
-  // La cotización va firmada con la clave de plataforma: todas las llamadas de todos los
-  // usuarios llegan al agente desde la IP del gateway, y sin firma el límite por IP del agente
-  // (60/min) se convierte en un límite de toda la plataforma.
   let manifest: ServiceManifest;
-  let quote: X402Quote;
-  try {
-    ({ manifest, quote } = await client.getQuote(args.service, args.payload, {
-      timeoutMs: 30_000,
-      signer: getPlatformSigner(),
-      manifest: await cachedManifest(client, args.service),
-    }));
-  } catch (err) {
-    manifests.delete(args.service); // endpoint viejo o servicio caído: la próxima vez se rebusca
-    throw err;
+  let quote: QuotedPayment;
+  let lamports: number;
+  if (args.quoted) {
+    manifest = await cachedManifest(client, args.service);
+    lamports = args.quoted.lamports;
+    quote = { amount: lamports, payTo: args.quoted.payTo, nonce: args.quoted.id, expiresAt: args.quoted.expiresAt };
+  } else {
+    ({ manifest, quote, lamports } = await quoteService(args.service, args.payload));
+    // Por encima del límite de confirmación de la cuenta no se sigue sin que la persona lo acepte.
+    await requireConfirmation({
+      userId: args.userId,
+      connectionId: args.connectionId ?? null,
+      service: args.service,
+      payload: args.payload,
+      lamports,
+      payTo: quote.payTo,
+      parentId: args.parentId,
+    });
   }
   const quoteDurationMs = Math.max(1, Date.now() - tQuote);
-  // El precio cotizado tiene que ser un entero que no sea negativo; si no, la llamada no se cobra.
-  const lamports = chargeAmount(quote.amount, `el servicio ${args.service}`);
   // Límite diario (limits.ts): el precio se aparta del día ANTES de cobrar. Si no cabe, lanza y la
   // llamada termina aquí, sin cobro. Desde aquí el cupo sigue al dinero: se confirma cuando la
   // llamada queda cobrada y se suelta cuando no se cobró o se devolvió.

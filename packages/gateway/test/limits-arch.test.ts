@@ -115,6 +115,29 @@ test('el límite solo se cambia desde la ruta del panel; el conector no puede', 
   assert.ok(/const cookie = req\.cookies\?\.session;[\s\S]*?verifyJwt<SessionUser>\(cookie\)[\s\S]*?req\.user = /.test(auth));
 });
 
+test('en cada camino se mira la confirmación ANTES de apartar cupo y de cobrar', () => {
+  for (const f of ['proxy.ts', 'x402.ts']) {
+    const s = src(f);
+    const ask = s.indexOf('await requireConfirmation(');
+    assert.ok(ask >= 0, `${f}: cobra sin mirar el límite de confirmación`);
+    assert.equal(s.match(/await requireConfirmation\(/g)!.length, 1, f);
+    assert.ok(ask < s.indexOf('await reserveSpend('), `${f}: aparta cupo antes de mirar la confirmación`);
+  }
+  // Una cotización se gasta en un solo sitio por camino, y nadie más toca su tabla ni la de límites.
+  assert.deepEqual(where(/await claimQuote\(/), ['results.ts', 'x402.ts']);
+  assert.deepEqual(where(/call_quotes|confirm_limits\b/), ['db.ts', 'quotes.ts']);
+  assert.deepEqual(where(/confirm_limit_lamports/), ['db.ts', 'quotes.ts']);
+});
+
+test('el límite de confirmación solo se cambia con la sesión del panel; el conector no puede', () => {
+  assert.deepEqual(where(/\bset(Service)?ConfirmLimit\(/), ['quotes-http.ts', 'quotes.ts']);
+  assert.equal(/ConfirmLimit\(/.test(src('mcp.ts')), false);
+  const s = src('quotes-http.ts');
+  const writes = s.match(/app\.put\(\s*'[^']+',\s*requireAuth,\s*requireHuman,/g) ?? [];
+  assert.equal(writes.length, 2);
+  assert.equal((s.match(/app\.(put|patch|delete)\(/g) ?? []).length, 2, 'ninguna otra ruta lo cambia');
+});
+
 test('index.ts monta las rutas después de leer la sesión y responde 429 en las tres rutas de pago', () => {
   const s = src('index.ts');
   const cookies = s.indexOf('app.use(cookieParser())');

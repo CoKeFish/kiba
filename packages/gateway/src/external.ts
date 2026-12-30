@@ -14,7 +14,8 @@
  */
 import { db } from './db';
 import { lamportsToUsd } from './billing';
-import { assertAllowedUrl, callX402Url, probePaidUrl, type X402CallResult } from './x402';
+import { assertAllowedUrl, callX402Url, probePaidUrl, quoteX402Url, type X402CallResult } from './x402';
+import type { Quote, QuoteRequest } from './quotes';
 import type { ConnectionId } from './connections';
 
 /** Comisión de Kiba sobre el precio de un servicio externo, en puntos básicos (500 = 5 %). */
@@ -251,6 +252,34 @@ export function isExternalService(service: unknown): service is string {
   return typeof service === 'string' && service.startsWith(EXTERNAL_PREFIX);
 }
 
+/** El servicio externo y la petición que se le hace con esos datos. Lanza si Kiba no lo puede pagar. */
+async function resolveExternal(service: string, payload: unknown) {
+  const slug = service.startsWith(EXTERNAL_PREFIX) ? service.slice(EXTERNAL_PREFIX.length) : service;
+  const svc = await getExternal(slug);
+  if (!svc) throw new Error(`servicio externo no encontrado: ${service}`);
+  if (!svc.payable) {
+    throw new Error(`'${svc.name}' cobra con MPP de una forma que Kiba no puede pagar (solo cobros por llamada en USDC de Stellar); por ahora solo está listado`);
+  }
+  if (payload != null && (typeof payload !== 'object' || Array.isArray(payload))) {
+    throw new Error('payload debe ser un objeto con los parámetros del servicio');
+  }
+  return { slug, svc, req: buildRequest(svc, (payload ?? {}) as Record<string, unknown>) };
+}
+
+/** Lo que cuesta llamar un servicio externo con esos datos, comisión incluida, sin pagarlo. */
+export async function quoteExternal(args: QuoteRequest): Promise<Quote> {
+  const { svc, req } = await resolveExternal(args.service, args.payload);
+  return quoteX402Url({
+    userId: args.userId,
+    connectionId: args.connectionId,
+    url: req.url,
+    method: svc.method,
+    body: req.body,
+    feeBps: EXTERNAL_FEE_BPS,
+    service: svc.service,
+  });
+}
+
 /**
  * Llama un servicio externo del catálogo en nombre de un usuario: Kiba le paga a la API su precio
  * y le cobra al usuario ese precio más la comisión.
@@ -264,17 +293,11 @@ export async function callExternal(args: {
   payload?: unknown;
   maxUsd?: number;
   parentId?: string | null;
+  /** La cotización con la que se paga esta llamada (quotes.ts) y si la persona aceptó el precio. */
+  quoteId?: string;
+  confirmed?: boolean;
 }): Promise<X402CallResult> {
-  const slug = args.service.startsWith(EXTERNAL_PREFIX) ? args.service.slice(EXTERNAL_PREFIX.length) : args.service;
-  const svc = await getExternal(slug);
-  if (!svc) throw new Error(`servicio externo no encontrado: ${args.service}`);
-  if (!svc.payable) {
-    throw new Error(`'${svc.name}' cobra con MPP de una forma que Kiba no puede pagar (solo cobros por llamada en USDC de Stellar); por ahora solo está listado`);
-  }
-  if (args.payload != null && (typeof args.payload !== 'object' || Array.isArray(args.payload))) {
-    throw new Error('payload debe ser un objeto con los parámetros del servicio');
-  }
-  const req = buildRequest(svc, (args.payload ?? {}) as Record<string, unknown>);
+  const { slug, svc, req } = await resolveExternal(args.service, args.payload);
   const out = await callX402Url({
     userId: args.userId,
     connectionId: args.connectionId ?? null,
@@ -285,6 +308,8 @@ export async function callExternal(args: {
     parentId: args.parentId,
     feeBps: EXTERNAL_FEE_BPS,
     service: svc.service,
+    quoteId: args.quoteId,
+    confirmed: args.confirmed,
   });
   if (out.paid) {
     const price = out.cost.lamports - (out.cost.feeLamports ?? 0);

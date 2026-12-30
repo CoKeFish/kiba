@@ -42,7 +42,8 @@ import { enqueueChainTask } from './treasury-queue';
 import { isMppChallenge, mppAuthorization, readMppQuote, readMppReceipt } from './mpp';
 import { resultUrl } from './results';
 import type { ConnectionId } from './connections';
-import { chargeAmount, confirmSpend, keepReturnedSpend, releaseSpend, reserveSpend, type SpendReservation } from './limits';
+import { chargeAmount, confirmSpend, fmtUsd, keepReturnedSpend, releaseSpend, reserveSpend, type SpendReservation } from './limits';
+import { QUOTE_MESSAGE_PREFIX, QuoteError, claimQuote, createQuote, requireConfirmation, type Quote } from './quotes';
 
 /** Red x402 (CAIP-2) derivada de STELLAR_NETWORK, igual que el resto del gateway. */
 export const X402_NETWORK: `stellar:${string}` =
@@ -82,6 +83,9 @@ export interface X402CallArgs {
   feeBps?: number;
   /** Nombre con el que queda la llamada en el historial (por defecto `x402:<host>`). */
   service?: string;
+  /** La cotización con la que se paga esta llamada (quotes.ts) y si la persona aceptó el precio. */
+  quoteId?: string;
+  confirmed?: boolean;
 }
 
 export interface X402CallResult {
@@ -235,9 +239,9 @@ async function openResult(
   userId: number,
   service: string,
   payload: unknown,
-  parentId?: string | null,
+  parentId: string | null | undefined,
+  id: string,
 ): Promise<string> {
-  const id = `res_${randomBytes(12).toString('hex')}`;
   await db
     .prepare(
       `INSERT INTO call_results (id, user_id, service, payload, status, parent_id, created_at)
@@ -298,6 +302,35 @@ export async function probePaidUrl(url: string, method = 'GET', body?: unknown):
   return { kind: 'x402', lamports: chargeAmount(accept.amount, `la API ${u.host}`), network: accept.network, payTo: accept.payTo };
 }
 
+/** Lo que se cotiza de una llamada por URL: la misma dirección, el mismo método y los mismos datos. */
+const quotedRequest = (u: URL, method: string, body: unknown) => ({ url: u.href, method, body: body ?? null });
+/** La comisión de Kiba encima del precio de la API. */
+const feeOn = (price: number, feeBps?: number) => (feeBps ? Math.ceil((price * feeBps) / 10_000) : 0);
+
+/**
+ * Pregunta el precio de una API externa, sin pagarla, y lo guarda como cotización: lo que cobra la
+ * API más la comisión de Kiba, si la hay.
+ */
+export async function quoteX402Url(
+  args: Pick<X402CallArgs, 'userId' | 'connectionId' | 'url' | 'method' | 'body' | 'feeBps'> & { service: string },
+): Promise<Quote> {
+  const u = await assertAllowedUrl(args.url);
+  const method = (args.method ?? (args.body !== undefined ? 'POST' : 'GET')).toUpperCase();
+  const q = await probePaidUrl(u.href, method, args.body);
+  if (q.kind !== 'free' && (q.lamports === undefined || q.payTo === undefined)) {
+    throw new Error(`${u.host} cobra de una forma que Kiba no puede pagar`);
+  }
+  const price = q.kind === 'free' ? 0 : q.lamports!;
+  return createQuote({
+    userId: args.userId,
+    connectionId: args.connectionId,
+    service: args.service,
+    payload: quotedRequest(u, method, args.body),
+    lamports: price + feeOn(price, args.feeBps),
+    payTo: q.kind === 'free' ? '' : q.payTo!,
+  });
+}
+
 // ─── entrada principal ─────────────────────────────────────────────────────
 
 export async function callX402Url(args: X402CallArgs): Promise<X402CallResult> {
@@ -313,14 +346,22 @@ export async function callX402Url(args: X402CallArgs): Promise<X402CallResult> {
         : JSON.stringify(args.body);
   if (bodyText !== undefined && !headers['content-type']) headers['content-type'] = 'application/json';
   if (!headers.accept) headers.accept = 'application/json';
-  const maxUsd = Math.min(args.maxUsd ?? MAX_USD_DEFAULT, MAX_USD_HARD);
+  // Con una cotización, el precio ya está visto (y aceptado si hacía falta): solo queda el tope absoluto.
+  const maxUsd = Math.min(args.maxUsd ?? (args.quoteId ? MAX_USD_HARD : MAX_USD_DEFAULT), MAX_USD_HARD);
 
   const service = args.service ?? `x402:${u.host}`;
+  const newId = `res_${randomBytes(12).toString('hex')}`;
+  const request = { userId: args.userId, connectionId: args.connectionId ?? null, service, payload: quotedRequest(u, method, args.body) };
+  // Una cotización que no sirve se rechaza antes de llamar a la API y de anotar la llamada.
+  const quoted = args.quoteId
+    ? await claimQuote({ ...request, quoteId: args.quoteId, confirmed: args.confirmed, callId: newId, parentId: args.parentId })
+    : null;
   const resultId = await openResult(
     args.userId,
     service,
     { url: u.href, method, body: args.body ?? undefined },
     args.parentId,
+    newId,
   );
   const base = { resultId, resultUrl: resultUrl(resultId), url: u.href };
 
@@ -362,13 +403,29 @@ export async function callX402Url(args: X402CallArgs): Promise<X402CallResult> {
     await closeResult(resultId, { error: (err as Error).message });
     throw err;
   }
-  const fee = args.feeBps ? Math.ceil((price * args.feeBps) / 10_000) : 0;
+  const fee = feeOn(price, args.feeBps);
   const lamports = price + fee;
+  // La API pone su precio en cada llamada. Si ya no es el que vio la persona, no se paga.
+  if (quoted && quoted.lamports !== lamports) {
+    const msg = `${QUOTE_MESSAGE_PREFIX} sin efecto: se cotizó en ${fmtUsd(quoted.lamports)} USD y ahora la API ${u.host} cobra ${fmtUsd(lamports)} USD. No se cobró nada. Pide el precio otra vez y díselo a la persona.`;
+    await closeResult(resultId, { error: msg });
+    throw new QuoteError('quote_price_changed', msg);
+  }
   const capLamports = usdToLamports(maxUsd);
   if (lamports > capLamports) {
     const msg = `la API cobra ${lamportsToUsd(lamports).toFixed(4)} USD por esta llamada y el límite es ${maxUsd} USD; repite con maxUsd para autorizarlo`;
     await closeResult(resultId, { error: msg });
     throw new Error(msg);
+  }
+
+  // Por encima del límite de confirmación de la cuenta no se sigue sin que la persona lo acepte.
+  if (!quoted) {
+    try {
+      await requireConfirmation({ ...request, lamports, payTo: accept.payTo, parentId: args.parentId });
+    } catch (err) {
+      await closeResult(resultId, { error: (err as Error).message });
+      throw err;
+    }
   }
 
   // Límite diario (limits.ts): lo que paga el usuario se aparta del día ANTES de cobrar. Si no

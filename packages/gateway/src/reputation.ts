@@ -9,6 +9,7 @@
  */
 import { db } from './db';
 import { isSpendRefusal, isSpendRefusalText } from './limits';
+import { isQuoteRefusal, isQuoteRefusalText } from './quotes';
 
 export type ObservationSource = 'gateway' | 'claim' | 'rating';
 export type ObservationDimension = 'reliability' | 'usefulness' | 'no_claim';
@@ -64,6 +65,8 @@ export function isServiceFault(err: Error): boolean {
   // Tampoco es culpa del servicio que Kiba no haya dejado pagar la llamada: la cuenta o la conexión
   // llegó a su límite diario, o la persona detuvo el gasto (limits.ts).
   if (isSpendRefusal(err) || isSpendRefusalText(err.message)) return false;
+  // Ni que la llamada esperara la confirmación de la persona o trajera una cotización que no sirve.
+  if (isQuoteRefusal(err) || isQuoteRefusalText(err.message)) return false;
   return !NOT_THE_SERVICE.some((re) => re.test(err.message));
 }
 

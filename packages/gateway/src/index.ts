@@ -62,6 +62,8 @@ import { asksRating, mountCallRoutes } from './calls-http';
 import { mountCredentialRoutes } from './credentials-http';
 import { adminAccountsWarnings, adminEmails } from './admins';
 import { mountLimitRoutes } from './limits-http';
+import { mountQuoteRoutes } from './quotes-http';
+import { defaultConfirmLimitLamports, quoteConfigProblems, quoteTtlSeconds } from './quotes';
 import {
   getPaymentProvider,
   getProvider,
@@ -781,6 +783,7 @@ app.all('/mcp', mcpBearer, (req, res) => {
 
 // ─── Límite diario de gasto (limits.ts): GET y PUT /v1/limits ───────────────
 mountLimitRoutes(app);
+mountQuoteRoutes(app);
 
 app.get('/v1/balance', requireAuth, async (req, res) => {
   // Primero los créditos: al consultarlos se vence lo que ya caducó.
@@ -1725,6 +1728,8 @@ void initDb()
       console.log(`  límite diario: modo ${limitMode()}, por defecto ${fmtUsd(defaultLimitLamports())} USD por cuenta`);
       const limitProblem = defaultLimitProblem();
       if (limitProblem) console.warn(`  [límite] AVISO: ${limitProblem}`);
+      console.log(`  confirmación: por encima de ${fmtUsd(defaultConfirmLimitLamports())} USD por llamada; una cotización dura ${quoteTtlSeconds()} s`);
+      for (const p of quoteConfigProblems()) console.warn(`  [cotización] AVISO: ${p}`);
       // Solo cantidades: los correos de los administradores no se escriben en el registro.
       void adminAccountsWarnings()
         .then((warnings) => {

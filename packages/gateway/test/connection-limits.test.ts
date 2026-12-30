@@ -802,7 +802,7 @@ test('el conector no ofrece ninguna herramienta que cambie límites, detenga, re
   await client.connect(transport);
   try {
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
-    assert.deepEqual(names, ['call_agent', 'call_url', 'get_balance', 'get_rating', 'get_result', 'get_transactions', 'list_agents', 'list_results', 'rate_service', 'search_media']);
+    assert.deepEqual(names, ['call_agent', 'call_url', 'get_balance', 'get_rating', 'get_result', 'get_transactions', 'list_agents', 'list_results', 'quote_agent', 'rate_service', 'search_media']);
     for (const n of names) assert.doesNotMatch(n, /limit|stop|resume|key|connection|spend/i);
   } finally {
     await client.close();

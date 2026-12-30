@@ -1061,6 +1061,44 @@ async function runInit(): Promise<void> {
   `);
   // Desde cuándo la persona detuvo el gasto de su cuenta (segundos Unix); vacío = no está detenida.
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS spending_stopped_at BIGINT`);
+  // Cotizaciones y límite de confirmación (quotes.ts). El límite general va en `users`; vacío = el
+  // valor por defecto. `confirm_limits` guarda el de un servicio concreto, que manda sobre el general.
+  await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS confirm_limit_lamports BIGINT`);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS confirm_limits (
+      user_id BIGINT NOT NULL REFERENCES users(id),
+      service TEXT NOT NULL,
+      limit_lamports BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      PRIMARY KEY (user_id, service)
+    )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS call_quotes (
+      -- 'quo_' + 24 hexadecimales.
+      id TEXT PRIMARY KEY,
+      user_id BIGINT NOT NULL REFERENCES users(id),
+      -- La conexión que pidió el precio (connections.ts): solo ella puede usarla. Vacío = el panel.
+      connection_id TEXT,
+      service TEXT NOT NULL,
+      -- Huella del pedido: la cotización solo vale para esos datos. El pedido no se guarda aquí.
+      payload_hash TEXT NOT NULL,
+      -- Lo que paga la persona, y a quién.
+      amount BIGINT NOT NULL,
+      pay_to TEXT NOT NULL,
+      -- 'open' | 'used' (una llamada la usó) | 'declined' (la persona dijo que no)
+      status TEXT NOT NULL,
+      created_at BIGINT NOT NULL,
+      expires_at BIGINT NOT NULL,
+      settled_at BIGINT,
+      -- La llamada que la usó (call_results.id).
+      call_id TEXT,
+      -- El límite de confirmación que se aplicó, y cuándo llegó el sí si hizo falta.
+      confirm_limit BIGINT,
+      confirmed_at BIGINT
+    )
+  `);
+  await pool.query(`CREATE INDEX IF NOT EXISTS idx_call_quotes_user ON call_quotes(user_id, status, expires_at)`);
   // Última vez que un asistente entró con este token (connections.ts), para «último uso» en el panel.
   await pool.query(`ALTER TABLE oauth_tokens ADD COLUMN IF NOT EXISTS last_used_at BIGINT`);
 
@@ -1087,6 +1125,8 @@ export interface UserRow {
   daily_limit_lamports?: number | null;
   /** Desde cuándo la persona detuvo el gasto de la cuenta (segundos Unix). null = no está detenida. */
   spending_stopped_at?: number | null;
+  /** Límite de confirmación de la cuenta, en unidades base. null = el valor por defecto (quotes.ts). */
+  confirm_limit_lamports?: number | null;
   /** Privy: id de la server wallet (clave en el TEE de Privy). null = legacy/no migrado. */
   /** Privy: dirección Stellar (G...) de la wallet. null = legacy/no migrado. */
 }
