@@ -29,7 +29,8 @@ Restart your IDE. The first time:
 From there, your agent gets 4 tools:
 
 - `list_agents` — catalog of available services
-- `call_agent({ service, payload })` — call a service, pays automatically
+- `quote_agent({ service, payload })` — price of that exact request, without paying. Returns a `quoteId` that lasts a few minutes and works for one call
+- `call_agent({ service, payload, quoteId, confirmed? })` — call a service and pay exactly the quoted price. Above your confirmation limit nothing is charged until you accept the price in the chat (`confirmed: true`)
 - `get_balance` — current balance
 - `get_transactions` — history
 - `rate_service({ service, thumb, reason })` — rate a service you paid for (thumbs up or down). Returns a link: you sign the rating with your own wallet in the dashboard and it is recorded on Stellar 8004

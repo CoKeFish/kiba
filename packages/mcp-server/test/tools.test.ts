@@ -74,11 +74,11 @@ async function callHandler(method: string, params: unknown): Promise<unknown> {
 
 // ─── tools/list ────────────────────────────────────────────────
 
-test('tools/list devuelve los 10 tools del marketplace', async () => {
+test('tools/list devuelve los 11 tools del marketplace', async () => {
   const result = (await callHandler('tools/list', {})) as {
     tools: Array<{ name: string; description: string; inputSchema: unknown }>;
   };
-  assert.equal(result.tools.length, 10);
+  assert.equal(result.tools.length, 11);
   const names = result.tools.map((t) => t.name).sort();
   assert.deepEqual(names, [
     'call_agent',
@@ -89,17 +89,18 @@ test('tools/list devuelve los 10 tools del marketplace', async () => {
     'get_transactions',
     'list_agents',
     'list_results',
+    'quote_agent',
     'rate_service',
     'search_media',
   ]);
 });
 
-test('tools/list: call_agent declara service como required', async () => {
+test('tools/list: call_agent pide el servicio y su cotización', async () => {
   const result = (await callHandler('tools/list', {})) as {
     tools: Array<{ name: string; inputSchema: { required?: string[] } }>;
   };
   const callAgent = result.tools.find((t) => t.name === 'call_agent')!;
-  assert.deepEqual(callAgent.inputSchema.required, ['service']);
+  assert.deepEqual(callAgent.inputSchema.required, ['service', 'quoteId']);
 });
 
 // ─── tools/call: list_agents → GET /v1/agents ──────────────────
@@ -182,6 +183,38 @@ test('call_agent envía POST /v1/call con service+payload', async () => {
   };
   assert.equal(parsed.result.translated, 'hola');
   assert.equal(parsed.mode, 'virtual');
+});
+
+test('quote_agent pide el precio a POST /v1/quotes y call_agent paga con esa cotización', async () => {
+  postQueue.push(async () => ({ data: { quoteId: 'quo_1', price: { usd: 0.35 }, confirmationRequired: true } }));
+  postQueue.push(async () => ({ data: { status: 'done' } }));
+  const q = (await callHandler('tools/call', { name: 'quote_agent', arguments: { service: 'modelo-3d', payload: { a: 1 } } })) as {
+    content: Array<{ text: string }>;
+  };
+  assert.match(calls[0].url, /\/v1\/quotes$/);
+  assert.deepEqual(calls[0].body, { service: 'modelo-3d', payload: { a: 1 } });
+  assert.equal(JSON.parse(q.content[0].text).confirmationRequired, true);
+  await callHandler('tools/call', { name: 'call_agent', arguments: { service: 'modelo-3d', payload: { a: 1 }, quoteId: 'quo_1', confirmed: true } });
+  assert.deepEqual(calls[1].body, { service: 'modelo-3d', payload: { a: 1 }, waitMs: 40_000, quoteId: 'quo_1', confirmed: true });
+});
+
+test('falta la confirmación: llega como el paso que sigue, no como un error, y el «no» viaja al gateway', async () => {
+  const refusal = { error: 'confirmación necesaria: …', code: 'confirmation_required', quoteId: 'quo_1', price: { usd: 0.35 } };
+  for (const [name, args] of [['call_agent', { service: 'modelo-3d' }], ['call_url', { url: 'https://api.test/x' }]] as const) {
+    postQueue.push(async () => {
+      throw Object.assign(new Error('Request failed with status code 409'), { isAxiosError: true, response: { status: 409, data: refusal } });
+    });
+    const r = (await callHandler('tools/call', { name, arguments: args })) as { content: Array<{ text: string }>; isError?: boolean };
+    assert.notEqual(r.isError, true, name);
+    const body = JSON.parse(r.content[0].text) as Record<string, unknown>;
+    assert.equal(body.status, 'confirmation_required');
+    assert.equal(body.quoteId, 'quo_1');
+    assert.equal(body.message, refusal.error);
+  }
+  calls.length = 0;
+  postQueue.push(async () => ({ data: { status: 'declined' } }));
+  await callHandler('tools/call', { name: 'call_url', arguments: { url: 'https://api.test/x', quoteId: 'quo_1', confirmed: false } });
+  assert.deepEqual(calls[0].body, { url: 'https://api.test/x', quoteId: 'quo_1', confirmed: false });
 });
 
 test('call_agent y get_result piden la pregunta de calificar por cabecera y la entregan tal cual', async () => {
