@@ -668,7 +668,7 @@ test('238 · un panel anterior a este cambio: la lista de reclamos conserva todo
 
 // ─── Lo que salió de las revisiones independientes ──────────────────────────
 
-test('241 · reclamo sobre un servicio propio: va directo a Kiba y su publicador no puede responderlo desde el panel', async () => {
+test('290 · reclamo sobre un servicio propio: va directo a Kiba y su publicador no puede responderlo desde el panel', async () => {
   const publisher = await account('publicador-y-comprador@ejemplo.com');
   await publish(publisher, 'traductor');
   const own = await paidCall(publisher, 'traductor', 2);
@@ -684,7 +684,7 @@ test('241 · reclamo sobre un servicio propio: va directo a Kiba y su publicador
   assert.deepEqual([(await claimRow(r.data.id)).status, await creditsOf(publisher)], ['open', before]);
 });
 
-test('242 · con 20 reclamos abiertos, el siguiente es un 409 que lo dice', async () => {
+test('291 · con 20 reclamos abiertos, el siguiente es un 409 que lo dice', async () => {
   const s = await scene();
   assert.equal((await file(session(s.buyer), s.transactionId)).status, 200);
   for (let i = 1; i < 20; i++) {
@@ -698,7 +698,7 @@ test('242 · con 20 reclamos abiertos, el siguiente es un 409 que lo dice', asyn
   assert.equal(await claimCount(), 20);
 });
 
-test('247 · un monto o un porcentaje escritos de forma rara son un 400, no una devolución', async () => {
+test('296 · un monto o un porcentaje escritos de forma rara son un 400, no una devolución', async () => {
   const s = await filed();
   await publisherDeadlinePassed(s.claimId);
   const who = session(s.admin);

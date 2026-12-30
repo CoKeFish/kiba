@@ -1432,7 +1432,7 @@ test('la cola de administración: primero los abiertos del más antiguo al más 
 
 // ─── Lo que salió de las revisiones independientes ──────────────────────────
 
-test('239 · el servicio cambió de manos entre la llamada y el reclamo: quien lo tiene hoy ni responde ni ve esa llamada', async () => {
+test('288 · el servicio cambió de manos entre la llamada y el reclamo: quien lo tiene hoy ni responde ni ve esa llamada', async () => {
   const buyer = await createUser(BUYER);
   const first = await createUser(PUBLISHER);
   const second = await createUser('otro-publicador@ejemplo.com');
@@ -1465,7 +1465,7 @@ test('239 · el servicio cambió de manos entre la llamada y el reclamo: quien l
   assert.deepEqual([Number((await claimRow(c2.id)).publisher_id), c2.publisherDueAt], [second, at + PUB_H]);
 });
 
-test('240 · un servicio sin cuenta que responda: pasa directo a Kiba y el registro dice que no se le preguntó a nadie', async () => {
+test('289 · un servicio sin cuenta que responda: pasa directo a Kiba y el registro dice que no se le preguntó a nadie', async () => {
   const buyer = await createUser(BUYER);
   const admin = await createUser(DECIDER);
   const call = await paidCall(buyer, 'sin-cuenta', 2);
@@ -1477,7 +1477,7 @@ test('240 · un servicio sin cuenta que responda: pasa directo a Kiba y el regis
   assert.equal(JSON.parse(d.record!).publisher, 'not_asked');
 });
 
-test('241 · reclamo sobre un servicio propio: no hay a quién preguntarle, pasa a Kiba y quien reclama no se acepta su propia devolución', async () => {
+test('290 · reclamo sobre un servicio propio: no hay a quién preguntarle, pasa a Kiba y quien reclama no se acepta su propia devolución', async () => {
   const both = await createUser(PUBLISHER);
   const admin = await createUser(DECIDER);
   await publish(both, 'traductor');
@@ -1505,7 +1505,7 @@ test('241 · reclamo sobre un servicio propio: no hay a quién preguntarle, pasa
   assert.equal((await publicDecisions()).decisions[0].publisher, 'not_asked');
 });
 
-test('242 · una cuenta tiene hasta 20 reclamos abiertos a la vez: el siguiente espera a que se decida alguno', async () => {
+test('291 · una cuenta tiene hasta 20 reclamos abiertos a la vez: el siguiente espera a que se decida alguno', async () => {
   const buyer = await createUser(BUYER);
   const other = await createUser('otra-compradora@ejemplo.com');
   const admin = await createUser(DECIDER);
@@ -1533,7 +1533,7 @@ test('242 · una cuenta tiene hasta 20 reclamos abiertos a la vez: el siguiente 
   await assert.rejects(fileOne(buyer), fails(409, 'too_many_open'));
 });
 
-test('243 · «sin más trámite» pedido cuando el publicador ya respondió: se decide normal y no queda marcado así', async () => {
+test('292 · «sin más trámite» pedido cuando el publicador ya respondió: se decide normal y no queda marcado así', async () => {
   const s = await filed();
   await respondToClaim(s.publisher, s.claim.id, { response: 'reject', note: PUB_SAYS }, s.at + HOUR);
   const d = await decideClaim(s.admin, s.claim.id, { decision: 'reject', note: WHY, summary: true }, s.at + 2 * HOUR);
@@ -1542,7 +1542,7 @@ test('243 · «sin más trámite» pedido cuando el publicador ya respondió: se
   assert.deepEqual([pub.publisher, pub.summary, JSON.parse(pub.record!).summary], ['rejected', false, false]);
 });
 
-test('243 · un rechazo sin más trámite queda dicho en el registro público y entra en la huella', async () => {
+test('292 · un rechazo sin más trámite queda dicho en el registro público y entra en la huella', async () => {
   const s = await filed();
   assert.equal(SUMMARY_MIN_OTHER_CLAIMS, 2);
   for (let i = 0; i < SUMMARY_MIN_OTHER_CLAIMS; i++) {
@@ -1560,7 +1560,7 @@ test('243 · un rechazo sin más trámite queda dicho en el registro público y 
   assert.equal([...landed.values()][0].memo, pub.recordHash);
 });
 
-test('244 · la explicación de una decisión se guarda entera aunque lleve emojis: 2.000 caracteres son 2.000', async () => {
+test('293 · la explicación de una decisión se guarda entera aunque lleve emojis: 2.000 caracteres son 2.000', async () => {
   const s = await filed();
   const note = `${'a'.repeat(1000)}${'🙂'.repeat(1000)}`;
   const d = await decideClaim(s.admin, s.claim.id, { decision: 'reject', note }, s.at + PUB_H + 60);
@@ -1573,7 +1573,7 @@ test('244 · la explicación de una decisión se guarda entera aunque lleve emoj
   assert.equal((await decideClaim(s.admin, c2.id, { decision: 'reject', note: edge }, s.at + PUB_H + 60)).note, edge);
 });
 
-test('245 · una respuesta enorme del servicio llega recortada desde la base de datos, sin partir caracteres', async () => {
+test('294 · una respuesta enorme del servicio llega recortada desde la base de datos, sin partir caracteres', async () => {
   const s = await filed();
   const huge = '🙂'.repeat(4000) + 'x'.repeat(60_000);
   await db.prepare('UPDATE call_results SET result = ? WHERE id = ?').run(huge, s.callId);
@@ -1589,7 +1589,7 @@ test('245 · una respuesta enorme del servicio llega recortada desde la base de 
   assert.deepEqual([again.call!.response, again.call!.truncated], ['{"output":""}', false]);
 });
 
-test('246 · la bandeja trae un reclamo concreto aunque haya muchos por delante, y solo si es de esa cuenta', async () => {
+test('295 · la bandeja trae un reclamo concreto aunque haya muchos por delante, y solo si es de esa cuenta', async () => {
   const s = await filed();
   for (let i = 0; i < 3; i++) {
     const call = await paidCall(s.buyer, 'traductor', 1);
@@ -1604,7 +1604,7 @@ test('246 · la bandeja trae un reclamo concreto aunque haya muchos por delante,
   assert.deepEqual([view.id, view.publisherResponse], [s.claim.id, 'rejected']);
 });
 
-test('247 · un porcentaje escrito de forma rara no se interpreta: se rechaza', async () => {
+test('296 · un porcentaje escrito de forma rara no se interpreta: se rechaza', async () => {
   const s = await filed();
   const at = s.at + PUB_H + 60;
   for (const percent of ['0x32', '1e2', '50%', '50,5', '', '   ', '-5', '0', 0, 0.001, 100.01, '100.001', '1000', true, [50], {}]) {
@@ -1619,7 +1619,7 @@ test('247 · un porcentaje escrito de forma rara no se interpreta: se rechaza', 
   assert.equal(d.refundedBaseUnits, 9_999_000);
 });
 
-test('248 · quien cobró esa llamada también es parte: no decide ese reclamo ni se le dice quién reclama', async () => {
+test('297 · quien cobró esa llamada también es parte: no decide ese reclamo ni se le dice quién reclama', async () => {
   const s = await scene();
   // Una cuenta que decide reclamos y cuya wallet es la que cobró esa llamada.
   await db.prepare('UPDATE users SET spend_address = ? WHERE id = ?').run('GPUB', s.admin);
@@ -1637,7 +1637,7 @@ test('248 · quien cobró esa llamada también es parte: no decide ese reclamo n
 const anchorPayment = async () =>
   (await db.prepare(`SELECT status, attempts FROM treasury_payments WHERE kind = 'claim-decision'`).get()) as { status: string; attempts: number };
 
-test('249 · la red estuvo caída un rato y la transacción de una decisión agotó sus intentos: se vuelve a intentar sola pasada una hora', async () => {
+test('298 · la red estuvo caída un rato y la transacción de una decisión agotó sus intentos: se vuelve a intentar sola pasada una hora', async () => {
   const s = await filed();
   mode = 'down';
   await decideClaim(s.admin, s.claim.id, { decision: 'refund', note: WHY }, s.at + PUB_H + 60);
@@ -1660,7 +1660,7 @@ test('249 · la red estuvo caída un rato y la transacción de una decisión ago
   assert.equal(await credits(s.buyer), USDC(3), 'la devolución se hizo una sola vez');
 });
 
-test('250 · la transacción entró pero su aviso se perdió: el registro la recupera del pago', async () => {
+test('299 · la transacción entró pero su aviso se perdió: el registro la recupera del pago', async () => {
   const s = await filed();
   await decideClaim(s.admin, s.claim.id, { decision: 'reject', note: WHY }, s.at + PUB_H + 60);
   await decisionAnchorsIdle();
@@ -1681,7 +1681,7 @@ test('250 · la transacción entró pero su aviso se perdió: el registro la rec
   assert.equal((await publicDecisions()).decisions[0].decisionTx.status, 'anchored');
 });
 
-test('251 · muchas decisiones seguidas: sus transacciones salen de a una y no hacen cola delante de lo demás que firma la tesorería', async () => {
+test('300 · muchas decisiones seguidas: sus transacciones salen de a una y no hacen cola delante de lo demás que firma la tesorería', async () => {
   const buyer = await createUser(BUYER);
   const admin = await createUser(DECIDER);
   await publish(await createUser(PUBLISHER), 'traductor');
@@ -1707,7 +1707,7 @@ test('251 · muchas decisiones seguidas: sus transacciones salen de a una y no h
   assert.equal(await count('SELECT COUNT(*)::int AS n FROM claims WHERE decision_tx IS NOT NULL'), 8);
 });
 
-test('252 · el fondeo de la retención se corta después de crear el escrow y entre tanto se devuelve una parte: el reintento no pierde la devolución', async () => {
+test('301 · el fondeo de la retención se corta después de crear el escrow y entre tanto se devuelve una parte: el reintento no pierde la devolución', async () => {
   const buyer = await createUser(BUYER);
   const admin = await createUser(DECIDER);
   await publish(await createUser(PUBLISHER), 'traductor');
