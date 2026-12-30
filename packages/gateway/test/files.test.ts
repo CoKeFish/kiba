@@ -282,7 +282,7 @@ test('keepResultFiles: no descarga de redes privadas si no está permitido (anti
 test('callAndStore: la respuesta y el resultado guardado enlazan a Kiba y llevan `files`', async () => {
   const userId = await createTestUser('store@test.com');
   const out = await callAndStore(
-    { userId, service: 'meshy', payload: { taskId: 't' }, waitMs: 5000 },
+    { userId, connectionId: null, service: 'meshy', payload: { taskId: 't' }, waitMs: 5000 },
     fakeCall({ taskId: 't', status: 'SUCCEEDED', modelUrls: { glb: `${origin}/model.glb` } }),
   );
   assert.equal(out.status, 'done');

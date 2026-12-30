@@ -118,6 +118,8 @@ export default function App() {
         <Route path="tutorial" element={<><Overview /><TutorialDialog /></>} />
         <Route path="credentials" element={<Moved to="/app/settings/credentials" />} />
         <Route path="billing" element={<Moved to="/app/settings/billing" />} />
+        {/* «Límites» (D2) vive como sección de Configuración; se conserva la URL que tenía en main. */}
+        <Route path="limits" element={<Moved to="/app/settings/limits" />} />
         {/* /app/platform (Platform Revenue) retirada del dashboard de usuario final:
             mostraba la tesorería/comisión de Kiba — info interna, no una herramienta
             del usuario. Platform.tsx queda sin cablear por si vuelve como vista admin. */}

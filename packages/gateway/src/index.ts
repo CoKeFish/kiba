@@ -13,26 +13,17 @@ import cookieParser from 'cookie-parser';
 import path from 'node:path';
 import { initDb } from './db';
 import {
-  callAndStore,
   failOrphanedResults,
   getResult,
   licenseDtoForCall,
   listResults,
   ratingPromptField,
   relatedResults,
-  resolveParentCall,
   resultDto,
   subCallsField,
 } from './results';
 import { fileDto, filesForResult, initFilesDir, sendResultFile } from './files';
-import {
-  authenticate,
-  createUser,
-  getUser,
-  setAutoSettle,
-  setPublisher,
-  signJwt,
-} from './auth';
+import { getUser, setAutoSettle, setPublisher } from './auth';
 import {
   authorizeSession,
   createOAuthSession,
@@ -51,13 +42,11 @@ import {
   protectedResourceMetadataUrl,
 } from './mcp-oauth';
 import { handleMcpRequest } from './mcp';
-import { callX402Url, x402PayerAddress, X402_NETWORK } from './x402';
+import { x402PayerAddress, X402_NETWORK } from './x402';
 import { handleMppSell, listMppServices, mppRefund, mppSellEnabled } from './mpp-sell';
 import { runTreasuryPayments } from './treasury-pay';
 import { mppSessionsEnabled, prepareSessionOpen, registerSession, runMppSessionJob, sessionInfo } from './mpp-session';
 import {
-  callExternal,
-  isExternalService,
   listExternal,
   listMyExternal,
   registerExternal,
@@ -65,8 +54,14 @@ import {
 } from './external';
 import { assertTopupAllowed, creditStatus, expireCredits, getBalance, getTransactions, lamportsToUsd, topup } from './billing';
 import { defaultLimitLamports, defaultLimitProblem, fmtUsd, limitMode } from './limits';
-import { loadSession, requireAuth } from './http-auth';
-import { mountLimitRoutes, sendLimitError } from './limits-http';
+import { loadSession, requireAuth, wantsJson } from './http-auth';
+import { mountAccountRoutes } from './account-http';
+import { guardAsyncRoutes, routeErrors } from './async-routes';
+import { mountAdminRoutes } from './admin-http';
+import { asksRating, mountCallRoutes } from './calls-http';
+import { mountCredentialRoutes } from './credentials-http';
+import { adminAccountsWarnings, adminEmails } from './admins';
+import { mountLimitRoutes } from './limits-http';
 import {
   getPaymentProvider,
   getProvider,
@@ -88,7 +83,6 @@ import {
   feedbackDocument,
   getRating,
   prepareRating,
-  ratingPrompt,
   ratingState,
   ratingsEnabled,
   runRatingsJob,
@@ -112,16 +106,11 @@ import {
 import {
   claimInfoForTransactions,
   createClaim,
-  isAdminEmail,
-  listClaimsForAdmin,
   listClaimsOfUser,
   listHoldsOfPublisher,
-  resolveClaim,
   retentionEnabled,
   runRetentionJob,
-  setPublisherTrustByEmail,
   RETENTION_DAYS,
-  type Trust,
 } from './retention';
 import {
   channelsEnabled,
@@ -139,7 +128,7 @@ import {
   getOnChainBalance,
   getUserBalances,
 } from './wallets';
-import { ASSET, ASSET_USD_RATE, BASE_UNITS_PER_TOKEN, explorerTxUrl } from './chain';
+import { ASSET, ASSET_USD_RATE, BASE_UNITS_PER_TOKEN, explorerTxUrl, usdcBody } from './chain';
 import { BASE_UNIT_NAME } from './wallets';
 import { PLATFORM_FEE_BPS, BPS_DENOMINATOR } from 'kiba-sdk';
 import {
@@ -152,13 +141,6 @@ import {
   needsSignature,
 } from './agents';
 import {
-  createApiKey,
-  listApiKeys,
-  listOAuthConnections,
-  revokeApiKey,
-  revokeOAuthByPrefix,
-} from './api-keys';
-import {
   authorizeView,
   authorizedView,
   dashboardView,
@@ -170,6 +152,9 @@ import {
 const PORT = Number(process.env.PORT) || 8000;
 
 const app = express();
+// Antes de registrar nada: el fallo de cualquier ruta asíncrona llega a `routeErrors` (al final
+// de este archivo) y esa petición recibe un error. Sin esto, Express 4 no se entera y el proceso termina.
+guardAsyncRoutes(app);
 // Detrás de un reverse proxy con TLS terminado (Traefik en Coolify, proxy de Railway):
 // confiar en X-Forwarded-* del primer hop para que req.protocol/req.secure sean correctos.
 app.set('trust proxy', 1);
@@ -245,10 +230,6 @@ function requireSession(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-function wantsJson(req: Request): boolean {
-  return req.is('application/json') !== false || req.accepts(['html', 'json']) === 'json';
-}
-
 app.use(loadSession);
 
 // ═══════════════════════════════════════════════════════════════
@@ -276,70 +257,13 @@ app.get('/signup', (req, res) => {
   res.send(signupView(undefined, req.query.next as string | undefined));
 });
 
-app.post('/signup', async (req, res) => {
-  const json = wantsJson(req);
-  const { email, password } = req.body;
-  const next_url = (req.query.next as string) || '/dashboard';
-  const fail = (status: number, msg: string) => {
-    if (json) return res.status(status).json({ error: msg });
-    return res.status(status).send(signupView(msg, req.query.next as string | undefined));
-  };
-
-  if (!email || !password) return fail(400, 'Email y contraseña requeridos');
-  if (password.length < 6) return fail(400, 'Mínimo 6 caracteres');
-
-  const result = await createUser(email, password);
-  if ('error' in result) return fail(400, result.error);
-
-  const token = signJwt({ id: result.id, email: result.email });
-  res.cookie('session', token, { httpOnly: true, sameSite: 'lax', maxAge: 30 * 24 * 60 * 60 * 1000 });
-
-  if (json) {
-    return res.json({
-      user: {
-        id: String(result.id),
-        email: result.email,
-        balance_lamports: result.balance_lamports,
-        is_publisher: !!result.is_publisher,
-        publisher_name: result.publisher_name ?? null,
-        created_at: result.created_at,
-      },
-    });
-  }
-  res.redirect(next_url);
-});
+// POST /signup, POST /login y GET /v1/me viven en account-http.ts.
+mountAccountRoutes(app);
 
 // ─── Login ─────────────────────────────────────────────────────
 
 app.get('/login', (req, res) => {
   res.send(loginView(undefined, req.query.next as string | undefined));
-});
-
-app.post('/login', async (req, res) => {
-  const json = wantsJson(req);
-  const { email, password } = req.body;
-  const next_url = (req.query.next as string) || '/dashboard';
-  const user = await authenticate(email, password);
-  if (!user) {
-    if (json) return res.status(401).json({ error: 'Email o contraseña incorrectos' });
-    return res.status(401).send(loginView('Email o contraseña incorrectos', next_url));
-  }
-  const token = signJwt({ id: user.id, email: user.email });
-  res.cookie('session', token, { httpOnly: true, sameSite: 'lax', maxAge: 30 * 24 * 60 * 60 * 1000 });
-
-  if (json) {
-    return res.json({
-      user: {
-        id: String(user.id),
-        email: user.email,
-        balance_lamports: user.balance_lamports,
-        is_publisher: !!user.is_publisher,
-        publisher_name: user.publisher_name ?? null,
-        created_at: user.created_at,
-      },
-    });
-  }
-  res.redirect(next_url);
 });
 
 app.get('/logout', (_req, res) => {
@@ -855,37 +779,6 @@ app.all('/mcp', mcpBearer, (req, res) => {
 //   API endpoints (Bearer auth)
 // ═══════════════════════════════════════════════════════════════
 
-app.get('/v1/me', requireAuth, async (req, res) => {
-  const user = await getUser(req.bearerUser!.id);
-  if (!user) return res.status(404).json({ error: 'user not found' });
-  const balances = await getUserBalances(user.id);
-  res.json({
-    id: String(user.id),
-    email: user.email,
-    is_publisher: !!user.is_publisher,
-    publisher_name: user.publisher_name ?? null,
-    is_admin: isAdminEmail(user.email),
-    // Chain context (preferido para integraciones nuevas).
-    asset: balances.asset,
-    base_unit_name: balances.baseUnitName,
-    balance_base_units: balances.creditBaseUnits,
-    balance_usd: balances.creditUsd,
-    wallet_base_units: balances.walletBaseUnits,
-    wallet_asset_amount: balances.walletAssetAmount,
-    wallet_usd: balances.walletUsd,
-    total_base_units: balances.totalBaseUnits,
-    total_asset_amount: balances.totalAssetAmount,
-    total_usd: balances.totalUsd,
-    // Legacy (deprecated): mismos valores que los *_base_units / *_asset_amount.
-    balance_lamports: balances.creditLamports,
-    wallet_lamports: balances.walletLamports,
-    wallet_sol: balances.walletSol,
-    total_lamports: balances.totalLamports,
-    total_sol: balances.totalSol,
-    created_at: user.created_at,
-  });
-});
-
 // ─── Límite diario de gasto (limits.ts): GET y PUT /v1/limits ───────────────
 mountLimitRoutes(app);
 
@@ -1322,92 +1215,8 @@ app.delete('/v1/agents/:service', requireAuth, async (req, res) => {
   }
 });
 
-/** ¿Pide la pregunta de calificar? La cabecera la manda el conector kiba-mcp, no el panel ni el SDK. */
-const asksRating = (req: Request) => req.get('x-kiba-ask-rating') === '1' && !req.get('x-kiba-parent-call');
-
-app.post('/v1/call', requireAuth, async (req, res) => {
-  const { service, payload } = req.body ?? {};
-  if (!service) return res.status(400).json({ error: 'service required' });
-  // Validación de schema: rechaza campos desconocidos (p.ej. `input` en vez de `payload`) ANTES
-  // de cobrar. Sin esto, un campo mal escrito pasaba con payload vacío y cobraba igual.
-  const unknownFields = Object.keys(req.body ?? {}).filter(
-    (k) => k !== 'service' && k !== 'payload' && k !== 'waitMs',
-  );
-  if (unknownFields.length > 0) {
-    return res.status(400).json({
-      error: `campo(s) no reconocido(s): ${unknownFields.join(', ')}. Los datos del servicio van en 'payload'.`,
-    });
-  }
-
-  // Servicio externo del catálogo (`ext:<slug>`): Kiba le paga a su API al momento.
-  if (isExternalService(service)) {
-    try {
-      const out = await callExternal({
-        userId: req.bearerUser!.id,
-        service,
-        payload: payload ?? {},
-        parentId: await resolveParentCall(req.get('x-kiba-parent-call')),
-      });
-      return res.json(out);
-    } catch (err) {
-      if (sendLimitError(err, res)) return;
-      return res.status(502).json({ error: err instanceof Error ? err.message : 'unknown error' });
-    }
-  }
-
-  try {
-    // REST espera la llamada completa salvo que el cliente pida `waitMs` (p.ej. el adaptador
-    // stdio, sujeto al timeout del cliente MCP). Con o sin espera, el resultado queda guardado.
-    const waitMs = Number(req.body?.waitMs);
-    const result = await callAndStore({
-      userId: req.bearerUser!.id,
-      service,
-      payload: payload ?? {},
-      waitMs: waitMs > 0 ? waitMs : 600_000,
-      // Un servicio que paga a otro mientras sirve una llamada (ctx.kiba del SDK) la señala aquí.
-      parentId: await resolveParentCall(req.get('x-kiba-parent-call')),
-    });
-    // La pregunta «¿te sirvió?» solo va a los asistentes que saben hacerla (kiba-mcp).
-    const prompt =
-      asksRating(req) && result.status === 'done' ? await ratingPrompt(req.bearerUser!.id, service, result.result) : null;
-    res.json({ ...result, ...(prompt ? { ratingPrompt: prompt } : {}) });
-  } catch (err) {
-    // La cuenta llegó a su límite diario: no se cobró nada. 429 con los números del límite.
-    if (sendLimitError(err, res)) return;
-    const msg = err instanceof Error ? err.message : 'unknown error';
-    res.status(500).json({ error: msg });
-  }
-});
-
-/**
- * x402 estándar hacia fuera: paga una API externa que cobra con x402 en Stellar (x402.ts).
- * Mismo cuerpo que la tool `call_url` del MCP.
- */
-app.post('/v1/x402/call', requireAuth, async (req, res) => {
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  const allowed = new Set(['url', 'method', 'body', 'headers', 'maxUsd']);
-  const unknownFields = Object.keys(body).filter((k) => !allowed.has(k));
-  if (unknownFields.length > 0) {
-    return res.status(400).json({ error: `campo(s) no reconocido(s): ${unknownFields.join(', ')}` });
-  }
-  if (typeof body.url !== 'string' || !body.url) return res.status(400).json({ error: 'url required' });
-  try {
-    const out = await callX402Url({
-      userId: req.bearerUser!.id,
-      url: body.url,
-      method: typeof body.method === 'string' ? body.method : undefined,
-      body: body.body,
-      headers: body.headers && typeof body.headers === 'object' ? (body.headers as Record<string, string>) : undefined,
-      maxUsd: typeof body.maxUsd === 'number' ? body.maxUsd : undefined,
-      parentId: await resolveParentCall(req.get('x-kiba-parent-call')),
-    });
-    res.json(out);
-  } catch (err) {
-    if (sendLimitError(err, res)) return;
-    const msg = err instanceof Error ? err.message : 'unknown error';
-    res.status(502).json({ error: msg });
-  }
-});
+// Las llamadas de pago: POST /v1/call y POST /v1/x402/call (calls-http.ts).
+mountCallRoutes(app);
 
 // ─── MPP como vendedor (mpp-sell.ts): rutas públicas, sin cuenta de Kiba ─────
 
@@ -1545,14 +1354,6 @@ app.get('/v1/spend', requireAuth, async (req, res) => {
   }
 });
 
-/** Monto en USDC del body → unidades base; undefined si no viene. */
-function usdcBody(v: unknown): number | undefined {
-  if (v === undefined || v === null || v === '') return undefined;
-  const n = Math.round(Number(v) * BASE_UNITS_PER_TOKEN);
-  if (!Number.isFinite(n) || n < 0) throw new Error('monto inválido');
-  return n;
-}
-
 /** Crea la cuenta (si no existe) y devuelve la trustline de USDC a firmar, o `ready`. */
 app.post('/v1/spend/activate', requireAuth, async (req, res) => {
   const { address, kind } = req.body ?? {};
@@ -1593,12 +1394,6 @@ app.post('/v1/spend/submit', requireAuth, async (req, res) => {
 
 // ─── Retención de ganancias y reclamos (retention.ts) ──
 
-/** Solo cuentas cuyo correo está en ADMIN_EMAILS. */
-function requireAdmin(req: Request, res: Response, next: NextFunction) {
-  if (!isAdminEmail(req.bearerUser?.email)) return res.status(403).json({ error: 'solo administradores' });
-  next();
-}
-
 /** Reclamos del usuario. */
 app.get('/v1/claims', requireAuth, async (req, res) => {
   res.json(await listClaimsOfUser(req.bearerUser!.id));
@@ -1625,39 +1420,8 @@ app.post('/v1/claims', requireAuth, async (req, res) => {
   }
 });
 
-/** Cola de reclamos para quien los resuelve. */
-app.get('/v1/admin/claims', requireAuth, requireAdmin, async (_req, res) => {
-  res.json(await listClaimsForAdmin());
-});
-
-/** Resolver un reclamo: rechazarlo, o devolver todo o parte (`amount` en USDC). */
-app.post('/v1/admin/claims/:id/resolve', requireAuth, requireAdmin, async (req, res) => {
-  const { decision, amount, note } = req.body ?? {};
-  if (decision !== 'reject' && decision !== 'refund') return res.status(400).json({ error: 'decision inválida' });
-  try {
-    res.json(
-      await resolveClaim(req.bearerUser!.id, Number(req.params.id), {
-        decision,
-        amount: decision === 'refund' ? usdcBody(amount) : undefined,
-        note: typeof note === 'string' ? note : undefined,
-      }),
-    );
-  } catch (err) {
-    res.status(400).json({ error: (err as Error).message });
-  }
-});
-
-/** Cambia la confianza en un publicador, que decide cuántos días espera su ganancia. */
-app.post('/v1/admin/publishers/trust', requireAuth, requireAdmin, async (req, res) => {
-  const { email, trust } = req.body ?? {};
-  if (typeof email !== 'string') return res.status(400).json({ error: 'email requerido' });
-  try {
-    await setPublisherTrustByEmail(email, trust as Trust);
-    res.json({ ok: true, email: email.trim(), trust, retentionDays: RETENTION_DAYS[trust as Trust] });
-  } catch (err) {
-    res.status(400).json({ error: (err as Error).message });
-  }
-});
+// La cola de reclamos y la confianza en los publicadores (/v1/admin/*) viven en admin-http.ts.
+mountAdminRoutes(app);
 
 /** Retenciones de los servicios del publicador: cuánto, en qué escrow y cuándo se libera. */
 app.get('/v1/publisher/holds', requireAuth, async (req, res) => {
@@ -1903,46 +1667,8 @@ app.get('/v1/licenses/:id/verify', async (req, res) => {
   res.json({ id: row.id, ...(await verifyLicense(row)), summary: licenseDto(row) });
 });
 
-// ─── API Keys (long-lived bearer tokens for direct REST access) ──
-
-app.get('/v1/api-keys', requireAuth, async (req, res) => {
-  res.json(await listApiKeys(req.bearerUser!.id));
-});
-
-app.post('/v1/api-keys', requireAuth, async (req, res) => {
-  const name = String(req.body?.name ?? '').trim();
-  if (!name) return res.status(400).json({ error: 'name required' });
-  if (name.length > 64) return res.status(400).json({ error: 'name too long (max 64)' });
-  const key = await createApiKey(req.bearerUser!.id, name);
-  res.json(key);
-});
-
-app.delete('/v1/api-keys/:id', requireAuth, async (req, res) => {
-  const ok = await revokeApiKey(req.bearerUser!.id, req.params.id);
-  if (!ok) return res.status(404).json({ error: 'not found' });
-  res.status(204).end();
-});
-
-// ─── OAuth connections (apps the user has authorized via PKCE) ────
-
-app.get('/v1/oauth/connections', requireAuth, async (req, res) => {
-  const conns = await listOAuthConnections(req.bearerUser!.id);
-  res.json(
-    conns.map((c) => ({
-      id: c.token.slice(0, 16),
-      client_name: c.client_name,
-      scope: 'call_agent',
-      created_at: c.created_at,
-      last_used_at: undefined,
-    })),
-  );
-});
-
-app.delete('/v1/oauth/connections/:id', requireAuth, async (req, res) => {
-  const ok = await revokeOAuthByPrefix(req.bearerUser!.id, req.params.id);
-  if (!ok) return res.status(404).json({ error: 'not found' });
-  res.status(204).end();
-});
+// ─── API keys y asistentes conectados (credentials-http.ts) ──────
+mountCredentialRoutes(app);
 
 // ═══════════════════════════════════════════════════════════════
 
@@ -1966,6 +1692,9 @@ try {
 } catch {
   /* noop */
 }
+
+// Manejador final de errores (async-routes.ts). Va después de la última ruta.
+app.use(routeErrors);
 
 // Arranque: crea/asegura el schema Postgres ANTES de escuchar. Si initDb falla
 // (DATABASE_URL ausente/incorrecto, Postgres inalcanzable), no arrancamos.
@@ -1996,6 +1725,13 @@ void initDb()
       console.log(`  límite diario: modo ${limitMode()}, por defecto ${fmtUsd(defaultLimitLamports())} USD por cuenta`);
       const limitProblem = defaultLimitProblem();
       if (limitProblem) console.warn(`  [límite] AVISO: ${limitProblem}`);
+      // Solo cantidades: los correos de los administradores no se escriben en el registro.
+      void adminAccountsWarnings()
+        .then((warnings) => {
+          console.log(`  administradores: ${adminEmails().length} correo(s) en ADMIN_EMAILS`);
+          for (const w of warnings) console.warn(`  [admin] AVISO: ${w}`);
+        })
+        .catch((err) => console.warn('[admin] no se pudo revisar la lista de administradores:', (err as Error).message));
     });
   })
   .catch((err) => {

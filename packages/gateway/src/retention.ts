@@ -28,6 +28,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { Asset, Horizon, Keypair, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
 import { LocalKeypairSigner, TrustlessWorkEscrowClient, resolveChainConfig } from 'kiba-sdk';
 import { db, withTransaction } from './db';
+import { EMAIL_KEY_SQL, normalizeEmail } from './emails';
 import { BASE_UNITS_PER_TOKEN } from './chain';
 import { enqueueChainTask } from './treasury-queue';
 import { ensureTreasuryFunded, getMasterWallet } from './wallets';
@@ -268,11 +269,66 @@ export async function setPublisherTrust(userId: number, trust: Trust): Promise<v
   if (r.changes === 0) throw new Error('usuario no encontrado');
 }
 
-/** Igual que `setPublisherTrust`, buscando al publicador por su correo. */
-export async function setPublisherTrustByEmail(email: string, trust: Trust): Promise<void> {
-  const user = (await db.prepare('SELECT id FROM users WHERE LOWER(email) = LOWER(?)').get(email.trim())) as { id: number } | undefined;
-  if (!user) throw new Error('usuario no encontrado');
-  await setPublisherTrust(Number(user.id), trust);
+/** Una cuenta entre las que hay que escoger cuando un correo es de más de una. */
+export interface TrustAccount {
+  id: string;
+  email: string;
+  createdAt: number;
+  isPublisher: boolean;
+  publisherName: string | null;
+}
+
+/** Más de una cuenta tiene el correo que se escribió: hay que decir cuál, por su id. */
+export class AmbiguousEmailError extends Error {
+  constructor(readonly accounts: TrustAccount[]) {
+    super('hay más de una cuenta con ese correo: indica cuál por su id');
+    this.name = 'AmbiguousEmailError';
+  }
+}
+
+/** Igual que `setPublisherTrust`, y devuelve la cuenta que cambió, para que se vea cuál fue. */
+export async function setPublisherTrustOf(userId: number, trust: Trust): Promise<{ id: number; email: string }> {
+  await setPublisherTrust(userId, trust);
+  const row = (await db.prepare('SELECT id, email FROM users WHERE id = ?').get(userId)) as { id: number; email: string };
+  return { id: Number(row.id), email: row.email };
+}
+
+/**
+ * Igual, buscando al publicador por su correo. Vale escribirlo con otras mayúsculas o con espacios
+ * alrededor. Si más de una cuenta tiene ese correo no se escoge ninguna, tampoco la que lo tiene
+ * escrito exactamente así: quien administra no sabe que hay dos. El error trae las cuentas, para
+ * repetirlo diciendo cuál por su id (`setPublisherTrustOf`).
+ */
+export async function setPublisherTrustByEmail(email: string, trust: Trust): Promise<{ id: number; email: string }> {
+  if (!isTrust(trust)) throw new Error('nivel de confianza inválido');
+  // Las cuentas con ese correo sin contar mayúsculas ni espacios, y las que lo tienen guardado
+  // exactamente como se escribió (una cuenta antigua con un carácter que la base no normaliza solo
+  // aparece así).
+  const rows = (await db
+    .prepare(
+      `SELECT id, email, created_at, is_publisher, publisher_name FROM users
+       WHERE ${EMAIL_KEY_SQL} = ? OR email = ? OR email = ? ORDER BY id ASC LIMIT 20`,
+    )
+    .all(normalizeEmail(email) ?? '', email, email.trim())) as Array<{
+    id: number;
+    email: string;
+    created_at: number;
+    is_publisher: number;
+    publisher_name: string | null;
+  }>;
+  if (rows.length === 0) throw new Error('usuario no encontrado');
+  if (rows.length > 1) {
+    throw new AmbiguousEmailError(
+      rows.map((r) => ({
+        id: String(r.id),
+        email: r.email,
+        createdAt: Number(r.created_at),
+        isPublisher: !!r.is_publisher,
+        publisherName: r.publisher_name ?? null,
+      })),
+    );
+  }
+  return setPublisherTrustOf(Number(rows[0].id), trust);
 }
 
 // ─── Retenciones ────────────────────────────────────────────────────────────
@@ -773,16 +829,4 @@ export async function resolveClaim(
   });
   await refundToOrigin(result.earning, result.amount, claimId);
   return claimView(result.claim);
-}
-
-// ─── Administradores ────────────────────────────────────────────────────────
-
-/** Los administradores son las cuentas cuyo correo está en ADMIN_EMAILS (separados por coma). */
-export function isAdminEmail(email: string | undefined | null): boolean {
-  if (!email) return false;
-  const list = (process.env.ADMIN_EMAILS ?? '')
-    .split(',')
-    .map((s) => s.trim().toLowerCase())
-    .filter(Boolean);
-  return list.includes(email.trim().toLowerCase());
 }

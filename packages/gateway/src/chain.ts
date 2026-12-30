@@ -26,6 +26,14 @@ export const ASSET_USD_RATE = Number(process.env.USDC_USD_RATE) || 1.0;
 const EXPLORER_NETWORK =
   (process.env.STELLAR_NETWORK || 'testnet').toLowerCase() === 'mainnet' ? 'public' : 'testnet';
 
+/** Monto en USDC que llega en el cuerpo de una petición → unidades base; undefined si no viene. */
+export function usdcBody(v: unknown): number | undefined {
+  if (v === undefined || v === null || v === '') return undefined;
+  const n = Math.round(Number(v) * BASE_UNITS_PER_TOKEN);
+  if (!Number.isFinite(n) || n < 0) throw new Error('monto inválido');
+  return n;
+}
+
 /**
  * URL de stellar.expert para inspeccionar una transacción on-chain por su hash.
  * Le da al consumidor (MCP/API) un link clickeable en vez de la firma cruda.

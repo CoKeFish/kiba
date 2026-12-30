@@ -107,6 +107,7 @@ services:
       - "5013:5013"  # tipos-del-sur (fundición tipográfica simulada)
       - "5014:5014"  # web-brief (paga a web-scraper y translator-pro)
       - "5015:5015"  # compara-precios (paga a web-scraper por tienda)
+      - "5016:5016"  # servicio-de-prueba (el del equipo, para probar reclamos)
     environment:
       - NODE_ENV=development
       - BACKEND_URL=http://backend:4000

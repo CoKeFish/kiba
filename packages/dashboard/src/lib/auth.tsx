@@ -72,23 +72,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setUnauthorizedHandler(null);
   }, [apply]);
 
-  const login = useCallback(
-    async (email: string, password: string) => {
-      const { user } = await api.login(email, password);
-      apply(user);
+  // Entrar y registrarse devuelven solo lo básico de la cuenta. Lo demás (si es administradora, los
+  // saldos) lo da /v1/me, lo mismo que se pide al cargar la página: sin pedirlo aquí, a quien
+  // administra no le salía «Reclamos» en el menú hasta recargar. Si esa petición falla, se entra
+  // igual con lo básico.
+  const enter = useCallback(
+    async (basic: User) => {
+      try {
+        apply(await api.me());
+      } catch {
+        apply(basic);
+      }
       setSessionExpired(false);
       setCheckFailed(false);
     },
     [apply],
   );
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const { user } = await api.login(email, password);
+      await enter(user);
+    },
+    [enter],
+  );
   const signup = useCallback(
     async (email: string, password: string) => {
       const { user } = await api.signup(email, password);
-      apply(user);
-      setSessionExpired(false);
-      setCheckFailed(false);
+      await enter(user);
     },
-    [apply],
+    [enter],
   );
   const logout = useCallback(async () => {
     await api.logout().catch(() => {});

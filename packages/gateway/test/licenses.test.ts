@@ -94,7 +94,7 @@ test('callAndStore: el documento se escribe antes del pago y su huella viaja en 
   };
   const seen: { reference?: bigint } = {};
   const out = await callAndStore(
-    { userId, service: 'music-generator', payload: { prompt: 'lofi' }, waitMs: 2000 },
+    { userId, connectionId: null, service: 'music-generator', payload: { prompt: 'lofi' }, waitMs: 2000 },
     fakeCall(result, undefined, seen),
   );
   assert.equal(out.status, 'done');
@@ -158,7 +158,7 @@ test('callAndStore: el documento se escribe antes del pago y su huella viaja en 
 test('verify: una transacción con otra huella no verifica', async () => {
   const userId = await createTestUser('bad@test.com');
   const out = await callAndStore(
-    { userId, service: 'x', payload: {}, waitMs: 2000 },
+    { userId, connectionId: null, service: 'x', payload: {}, waitMs: 2000 },
     fakeCall({ license: { assetSha256: SHA } }, `https://stellar.expert/explorer/testnet/tx/${TX}`),
   );
   const row = (await licenseForCall(out.resultId))!;
@@ -171,7 +171,7 @@ test('verify: una transacción con otra huella no verifica', async () => {
 
 test('verify: un documento alterado en la base no pasa', async () => {
   const userId = await createTestUser('tamper@test.com');
-  const out = await callAndStore({ userId, service: 'x', payload: {}, waitMs: 2000 }, fakeCall({ license: { assetSha256: SHA } }));
+  const out = await callAndStore({ userId, connectionId: null, service: 'x', payload: {}, waitMs: 2000 }, fakeCall({ license: { assetSha256: SHA } }));
   const row = (await licenseForCall(out.resultId))!;
   const doc = JSON.parse(row.doc);
   doc.terms = { name: 'commercial', exclusive: true };
@@ -184,18 +184,18 @@ test('verify: un documento alterado en la base no pasa', async () => {
 test('callAndStore: sin license (o con hash inválido) no se escribe nada', async () => {
   const userId = await createTestUser('nolic@test.com');
   const seen: { reference?: bigint } = {};
-  const a = await callAndStore({ userId, service: 'world-clock', payload: {}, waitMs: 2000 }, fakeCall({ time: 'now' }, undefined, seen));
+  const a = await callAndStore({ userId, connectionId: null, service: 'world-clock', payload: {}, waitMs: 2000 }, fakeCall({ time: 'now' }, undefined, seen));
   assert.equal((a as { license?: unknown }).license, undefined);
   assert.equal(seen.reference, undefined, 'sin licencia el pago lleva el reference de siempre');
   assert.equal(await licenseForCall(a.resultId), null);
-  const b = await callAndStore({ userId, service: 'x', payload: {}, waitMs: 2000 }, fakeCall({ license: { assetSha256: 'nope' } }));
+  const b = await callAndStore({ userId, connectionId: null, service: 'x', payload: {}, waitMs: 2000 }, fakeCall({ license: { assetSha256: 'nope' } }));
   assert.equal(await licenseForCall(b.resultId), null);
 });
 
 test('revocación: verify falla aunque el pago sea correcto', async () => {
   const userId = await createTestUser('rev@test.com');
   const out = await callAndStore(
-    { userId, service: 'music-generator', payload: {}, waitMs: 2000 },
+    { userId, connectionId: null, service: 'music-generator', payload: {}, waitMs: 2000 },
     fakeCall({ license: { assetSha256: SHA } }, `https://stellar.expert/explorer/testnet/tx/${TX}`),
   );
   const row = (await licenseForCall(out.resultId))!;
@@ -224,7 +224,7 @@ test('callAndStore: el hash on-chain que llega antes que la licencia no se pierd
       trace: { service: 's', endpoint: 'e', totalDurationMs: 1, steps: [] },
     };
   }) as unknown as typeof callOnBehalf;
-  const out = await callAndStore({ userId, service: 'media-catalog', payload: {}, waitMs: 2000 }, call);
+  const out = await callAndStore({ userId, connectionId: null, service: 'media-catalog', payload: {}, waitMs: 2000 }, call);
   const row = (await licenseForCall(out.resultId))!;
   assert.equal(row.tx_hash, TX);
   assert.equal((out as { license?: { txHash?: string } }).license?.txHash, TX);

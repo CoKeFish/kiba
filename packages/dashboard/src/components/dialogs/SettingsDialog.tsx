@@ -1,11 +1,12 @@
 import { lazy, Suspense } from "react";
 import { Link, Navigate, NavLink, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { BarChart3, CirclePlay, CreditCard, Key, Plug, Receipt, User, Wallet, X } from "lucide-react";
+import { BarChart3, CirclePlay, CreditCard, Gauge, Key, Plug, Receipt, User, Wallet, X } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import Settings from "@/routes/Settings";
 import Usage from "@/routes/Usage";
 import Billing from "@/routes/Billing";
+import Limits from "@/routes/Limits";
 import Transactions from "@/routes/Transactions";
 import Credentials from "@/routes/Credentials";
 import { ConnectPanel } from "@/components/ConnectPanel";
@@ -21,6 +22,7 @@ const SECTIONS = [
   { id: "connect", icon: Plug },
   { id: "usage", icon: BarChart3 },
   { id: "billing", icon: CreditCard },
+  { id: "limits", icon: Gauge },
   { id: "transactions", icon: Receipt },
   { id: "wallet", icon: Wallet },
   { id: "credentials", icon: Key },
@@ -30,8 +32,8 @@ type SectionId = (typeof SECTIONS)[number]["id"];
 
 /**
  * Configuración como ventana sobre el panel, con su propio menú lateral.
- * Reúne lo que antes eran páginas sueltas: empezar, uso, facturación, transacciones, wallet y
- * credenciales. «Empezar» también se abre desde el menú y desde el botón de ayuda «?».
+ * Reúne lo que antes eran páginas sueltas: empezar, uso, facturación, límites, transacciones,
+ * wallet y credenciales. «Empezar» también se abre desde el menú y desde el botón de ayuda «?».
  * Cada sección tiene su URL (/app/settings/:section) para poder enlazarla y volver atrás.
  */
 export function SettingsDialog() {
@@ -110,6 +112,7 @@ export function SettingsDialog() {
             )}
             {current === "usage" && <Usage />}
             {current === "billing" && <Billing />}
+            {current === "limits" && <Limits />}
             {current === "transactions" && <Transactions />}
             {current === "wallet" && (
               <Suspense fallback={<p className="kb-dialog__subtitle">{t("settings_dialog.loading")}</p>}>

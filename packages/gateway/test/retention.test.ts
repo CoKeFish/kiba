@@ -17,7 +17,6 @@ import {
   closePeriods,
   createClaim,
   fundHolds,
-  isAdminEmail,
   listClaimsForAdmin,
   listClaimsOfUser,
   listHoldsOfPublisher,
@@ -434,18 +433,4 @@ test('si todo lo del período se devolvió, no se crea escrow', async () => {
   assert.equal((await holdsOf('traductor'))[0].status, 'void');
   assert.equal(escrows.escrows.size, 0);
   assert.equal(await credits(buyer), USDC(3));
-});
-
-test('los administradores son los correos de ADMIN_EMAILS', () => {
-  const prev = process.env.ADMIN_EMAILS;
-  process.env.ADMIN_EMAILS = 'ana@kiba.tools, Luis@Kiba.tools';
-  try {
-    assert.equal(isAdminEmail('ana@kiba.tools'), true);
-    assert.equal(isAdminEmail('LUIS@kiba.tools'), true);
-    assert.equal(isAdminEmail('otro@kiba.tools'), false);
-    assert.equal(isAdminEmail(undefined), false);
-  } finally {
-    if (prev === undefined) delete process.env.ADMIN_EMAILS;
-    else process.env.ADMIN_EMAILS = prev;
-  }
 });

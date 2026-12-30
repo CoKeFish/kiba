@@ -26,6 +26,7 @@ import { explorerTxUrl } from './chain';
 import { searchMedia } from './media';
 import { callX402Url } from './x402';
 import { callExternal, isExternalService, listExternal } from './external';
+import { isConnectionId, type ConnectionId } from './connections';
 import { createRating, getRating, ratingPrompt } from './ratings';
 
 type ToolResult = { content: Array<{ type: 'text'; text: string }>; isError?: boolean };
@@ -207,10 +208,11 @@ const TOOLS = [
 ] as const;
 
 /**
- * Construye un Server MCP ligado a un usuario concreto. Stateless: se crea uno
- * nuevo por request HTTP, así que el cierre sobre `userId` es seguro.
+ * Construye un Server MCP ligado a un usuario concreto y a la conexión por la que entra
+ * (connections.ts). Stateless: se crea uno nuevo por request HTTP, así que el cierre sobre
+ * `userId` y `connectionId` es seguro.
  */
-export function buildMcpServer(userId: number): Server {
+export function buildMcpServer(userId: number, connectionId: ConnectionId): Server {
   const server = new Server({ name: 'kiba', version: '0.1.0' }, { capabilities: { tools: {} } });
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS as unknown as object[] }));
@@ -245,14 +247,14 @@ export function buildMcpServer(userId: number): Server {
           const { service, payload } = a as { service?: string; payload?: unknown };
           if (!service) throw new Error('service required');
           if (isExternalService(service)) {
-            const ext = await callExternal({ userId, service, payload: payload ?? {} });
+            const ext = await callExternal({ userId, connectionId: connectionId ?? null, service, payload: payload ?? {} });
             return jsonResult({
               ...ext,
               cost: { baseUnits: ext.cost.lamports, usd: ext.cost.usd, feeBaseUnits: ext.cost.feeLamports },
               newBalance: ext.newBalance ? { baseUnits: ext.newBalance.lamports, usd: ext.newBalance.usd } : undefined,
             });
           }
-          const out = (await callAndStore({ userId, service, payload: payload ?? {} })) as unknown as {
+          const out = (await callAndStore({ userId, connectionId: connectionId ?? null, service, payload: payload ?? {} })) as unknown as {
             cost?: { lamports: number; usd: number };
             newBalance?: { lamports: number; usd: number };
             [k: string]: unknown;
@@ -275,6 +277,7 @@ export function buildMcpServer(userId: number): Server {
           if (typeof a.url !== 'string' || !a.url) throw new Error('url required');
           const out = await callX402Url({
             userId,
+            connectionId: connectionId ?? null,
             url: a.url,
             method: typeof a.method === 'string' ? a.method : undefined,
             body: a.body,
@@ -363,19 +366,21 @@ export function buildMcpServer(userId: number): Server {
 /**
  * Maneja una request HTTP al endpoint /mcp en modo stateless: un server +
  * transport efímeros por request, ligados al usuario autenticado. El Bearer ya
- * fue validado por requireBearerAuth, que dejó el userId en req.auth.extra.
+ * fue validado por requireBearerAuth, que dejó el userId y la conexión en req.auth.extra.
  */
 export async function handleMcpRequest(req: Request, res: Response): Promise<void> {
   // req.auth lo setea requireBearerAuth (middleware del SDK). Accedemos con un
   // cast local para no depender de la augmentación global de tipos de express.
-  const auth = (req as Request & { auth?: { extra?: { userId?: number } } }).auth;
+  const auth = (req as Request & { auth?: { extra?: { userId?: number; connectionId?: unknown } } }).auth;
   const userId = auth?.extra?.userId;
-  if (typeof userId !== 'number') {
+  // A /mcp se entra siempre con un token o una API key: sin conexión conocida no se atiende.
+  const connectionId = auth?.extra?.connectionId;
+  if (typeof userId !== 'number' || typeof connectionId !== 'string' || !isConnectionId(connectionId)) {
     res.status(401).json({ error: 'unauthenticated' });
     return;
   }
 
-  const server = buildMcpServer(userId);
+  const server = buildMcpServer(userId, connectionId);
   // enableJsonResponse: respuesta JSON directa (no SSE). call_agent ya es rápido (off-chain),
   // así que no necesitamos streaming/keep-alive; JSON es más simple y compatible con todos los
   // clientes (evita el 500 del conector por la respuesta SSE + progress no solicitado).

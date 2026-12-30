@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -29,6 +30,11 @@ export default function Credentials() {
         <h1 className="credentials-title">{t("credentials.title")}</h1>
         <p className="credentials-subtitle">{t("credentials.subtitle")}</p>
       </header>
+      {/* Cuánto puede gastar cada clave y cada app conectada se pone en «Límites». Va fuera del
+          encabezado: dentro de Configuración el encabezado de la página no se muestra. */}
+      <Link to="/app/settings/limits" className="credentials-limits-link" data-kb-event="credenciales: ir a límites">
+        {t("credentials.limits_link")}
+      </Link>
 
       <ApiKeysSection />
       <OAuthSection />
@@ -72,6 +78,8 @@ function ApiKeysSection() {
       setCopyFailed(false);
       setName("");
       qc.invalidateQueries({ queryKey: ["api-keys"] });
+      // Una API key nueva es una conexión nueva en Límites.
+      qc.invalidateQueries({ queryKey: ["limits"] });
     },
     // Si la respuesta se perdió, la clave pudo crearse igual: la lista lo dirá.
     onError: () => qc.invalidateQueries({ queryKey: ["api-keys"] }),
@@ -79,7 +87,11 @@ function ApiKeysSection() {
   const revokeMut = useMutation({
     mutationFn: (id: string) => api.revokeApiKey(id),
     // También si falla se vuelve a pedir la lista: es la que dice qué claves siguen activas.
-    onSettled: () => qc.invalidateQueries({ queryKey: ["api-keys"] }),
+    // Los límites se piden otra vez porque una clave revocada deja de contar en ellos.
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["api-keys"] });
+      qc.invalidateQueries({ queryKey: ["limits"] });
+    },
   });
   // La clave que no se pudo revocar, para nombrarla en el aviso. Si ya no está en la lista, la
   // revocación sí llegó y no hay nada que avisar.
@@ -246,7 +258,10 @@ function OAuthSection() {
   const revokeMut = useMutation({
     mutationFn: (id: string) => api.revokeOAuth(id),
     // También si falla se vuelve a pedir la lista: es la que dice qué apps siguen conectadas.
-    onSettled: () => qc.invalidateQueries({ queryKey: ["oauth-connections"] }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["oauth-connections"] });
+      qc.invalidateQueries({ queryKey: ["limits"] });
+    },
   });
   // La app que no se pudo revocar, para nombrarla en el aviso. Si ya no está en la lista, la
   // revocación sí llegó y no hay nada que avisar.

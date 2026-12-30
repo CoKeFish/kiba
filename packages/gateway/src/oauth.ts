@@ -52,7 +52,7 @@ export async function createOAuthSession(args: {
       sessionId,
       args.codeChallenge,
       args.redirectUri,
-      args.clientName,
+      cleanClientName(args.clientName) ?? 'unknown-client',
       args.state ?? null,
       args.clientId ?? null,
       args.resource ?? null,
@@ -157,10 +157,14 @@ export async function exchangeCodeForToken(
   const resource = session.resource ?? null;
   const familyId = newRandomId('rtf', 16);
   const pair = await withTransaction(async (tx) => {
-    const p = await issueAccessAndRefresh(tx, { userId, clientName, resource, familyId });
-    await tx.prepare('DELETE FROM oauth_sessions WHERE code = ?').run(code);
-    return p;
+    // El código se gasta aquí, antes de emitir nada. Si dos canjes llegan a la vez con el mismo
+    // código, el segundo espera a que el primero termine y ya no lo encuentra: una autorización
+    // de la persona da una sola conexión.
+    const spent = await tx.prepare('DELETE FROM oauth_sessions WHERE code = ? RETURNING code').get(code);
+    if (!spent) return null;
+    return issueAccessAndRefresh(tx, { userId, clientName, resource, familyId });
   });
+  if (!pair) return { error: 'invalid_code' };
 
   return {
     access_token: pair.access_token,
@@ -311,8 +315,24 @@ async function purgeOrphanClients(): Promise<void> {
     .run(cutoff, now, now);
 }
 
+/** Tope del nombre con el que se presenta un asistente. Es el que la persona ve al autorizarlo. */
+export const CLIENT_NAME_MAX = 80;
+
+/**
+ * El nombre con el que se presenta un asistente, tal como se guarda: texto en una línea, sin
+ * caracteres de control y con tope de largo. Lo escribe quien registra el cliente, no Kiba. Si
+ * no es texto o queda vacío, no hay nombre (`null`).
+ */
+export function cleanClientName(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  // eslint-disable-next-line no-control-regex
+  const text = value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!text) return null;
+  return Array.from(text).slice(0, CLIENT_NAME_MAX).join('').trim();
+}
+
 export async function registerOAuthClient(input: RegisterClientInput): Promise<OAuthClientRow> {
-  const clientName = input.client_name ?? null;
+  const clientName = cleanClientName(input.client_name);
   const redirectUris = canonicalRedirectUris(input.redirect_uris ?? []);
 
   // Limpieza oportunista de huérfanos viejos (nunca toca filas con created_at = now).

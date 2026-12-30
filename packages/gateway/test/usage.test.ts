@@ -420,9 +420,9 @@ const observations = async () =>
 test('cada llamada deja una observación de fiabilidad', async () => {
   const wa = wallet();
   const ana = await createUser('ana@test.com', wa);
-  const ok = await callAndStore({ userId: ana, service: 'svc', payload: {}, waitMs: 1000 }, fakeCall(async () => ({ ok: true })));
+  const ok = await callAndStore({ userId: ana, connectionId: null, service: 'svc', payload: {}, waitMs: 1000 }, fakeCall(async () => ({ ok: true })));
   await assert.rejects(
-    () => callAndStore({ userId: ana, service: 'svc', payload: {}, waitMs: 1000 }, fakeCall(async () => Promise.reject(new Error('502 del servicio')))),
+    () => callAndStore({ userId: ana, connectionId: null, service: 'svc', payload: {}, waitMs: 1000 }, fakeCall(async () => Promise.reject(new Error('502 del servicio')))),
     /502/,
   );
   await new Promise((r) => setTimeout(r, 100));
@@ -440,7 +440,7 @@ test('quedarse sin saldo no cuenta contra el servicio', async () => {
   const ana = await createUser('ana@test.com');
   for (const msg of ['saldo insuficiente: la llamada cuesta 0.0100 USD', 'depósito insuficiente: la llamada cuesta 1 USD', 'debit failed: saldo']) {
     assert.equal(isServiceFault(new Error(msg)), false);
-    await assert.rejects(() => callAndStore({ userId: ana, service: 'svc', payload: {}, waitMs: 1000 }, fakeCall(async () => Promise.reject(new Error(msg)))));
+    await assert.rejects(() => callAndStore({ userId: ana, connectionId: null, service: 'svc', payload: {}, waitMs: 1000 }, fakeCall(async () => Promise.reject(new Error(msg)))));
   }
   assert.equal(isServiceFault(new Error('timeout of 120000ms exceeded')), true);
   await new Promise((r) => setTimeout(r, 100));

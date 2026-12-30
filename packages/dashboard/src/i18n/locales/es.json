@@ -34,7 +34,8 @@
     "help": "Ayuda para empezar",
     "become_publisher": "Conviértete en publicador",
     "go_to_panel": "Ir al panel",
-    "language": "Idioma"
+    "language": "Idioma",
+    "limits": "Límites"
   },
   "topbar": {
     "balance": "Saldo:",
@@ -236,6 +237,7 @@
     "limit_body": "Lo máximo que tus asistentes y servicios pueden gastar de esta cuenta en un día. Kiba lo comprueba antes de cada cobro.",
     "limit_today": "Hoy: {{spent}} de {{limit}}",
     "limit_resets": "Se renueva a las {{time}} (00:00 UTC)",
+    "limit_returned": "De eso, {{amount}} son pagos a APIs externas que se entregaron y después se te devolvieron. No te costaron nada, pero cuentan en el límite de hoy.",
     "limit_label": "Límite por día (USD)",
     "limit_save": "Guardar",
     "limit_saving": "Guardando…",
@@ -250,7 +252,73 @@
     "err_balance": "No pudimos cargar tu saldo",
     "err_wallet": "No pudimos cargar la recarga desde tu wallet",
     "err_topup": "No pudimos hacer la recarga. Vuelve a intentarlo.",
-    "limit_err_save": "No pudimos guardar el límite. Vuelve a intentarlo."
+    "limit_err_save": "No pudimos guardar el límite. Vuelve a intentarlo.",
+    "limit_more_link": "Ver el límite de cada conexión y el botón de detener el gasto"
+  },
+  "limits": {
+    "title": "Límites",
+    "subtitle": "Cuánto puede gastar tu cuenta en un día, cuánto cada asistente o API key, y un botón para detenerlo todo.",
+    "loading": "Cargando los límites…",
+    "err_error": "No se pudieron cargar los límites.",
+    "err_offline": "No hay conexión a internet. Revisa tu red y vuelve a intentar.",
+    "err_forbidden": "Tu sesión no tiene permiso para ver esto. Vuelve a iniciar sesión.",
+    "err_refresh": "No se pudo actualizar. Lo que ves puede no estar al día.",
+    "retry": "Volver a intentar",
+    "login": "Iniciar sesión",
+    "off_banner": "En este entorno los límites están apagados: ni los límites ni el botón de detener están actuando.",
+    "observe_banner": "En este entorno los límites solo se registran: no rechazan llamadas. El botón de detener sí actúa.",
+    "stopped_title": "El gasto está detenido",
+    "stopped_body": "Lo detuviste el {{date}}. Ningún asistente, ninguna API key ni el Playground puede pagar llamadas hasta que lo reanudes. No se reanuda solo ni al cambiar el día. Las llamadas gratis siguen pasando.",
+    "stop_title": "Detener todo el gasto",
+    "stop_body": "Detiene las llamadas de pago de todos tus asistentes, tus API keys y el Playground hasta que lo reanudes. Las llamadas gratis siguen pasando. Una llamada que ya estaba en curso termina.",
+    "stop_only_you": "Solo tú puedes detenerlo y reanudarlo, desde este panel. Un asistente no puede.",
+    "stop_button": "Detener todo el gasto",
+    "stopping": "Deteniendo…",
+    "resume_button": "Reanudar el gasto",
+    "resume_confirm": "¿Reanudar el gasto? Tus asistentes y tus API keys volverán a poder pagar llamadas.",
+    "resume_yes": "Sí, reanudar",
+    "resuming": "Reanudando…",
+    "cancel": "Cancelar",
+    "err_stop": "No se pudo detener el gasto. Vuelve a intentar.",
+    "err_resume": "No se pudo reanudar el gasto. Vuelve a intentar.",
+    "conn_title": "Conexiones",
+    "conn_body": "Cada asistente conectado y cada API key puede tener su propio límite diario, además del de la cuenta. Una conexión nace sin límite propio: solo la frena el de la cuenta.",
+    "conn_empty": "Todavía no hay asistentes conectados ni API keys.",
+    "conn_empty_connect": "Conectar un asistente",
+    "conn_empty_key": "Crear una API key",
+    "kind_assistant": "Asistente",
+    "kind_api_key": "API key",
+    "conn_unnamed": "Conexión eliminada",
+    "conn_no_name": "Sin nombre",
+    "conn_inactive": "Revocada",
+    "conn_inactive_note": "Ya no puede pagar. Sigue aquí hasta el cambio de día porque gastó hoy.",
+    "connected_on": "Conectado el {{date}}",
+    "created_on": "Creada el {{date}}",
+    "last_used": "Último uso: {{date}}",
+    "never_used": "Sin uso todavía",
+    "today_of": "Hoy: {{spent}} de {{limit}}",
+    "today_no_limit": "Hoy: {{spent}}",
+    "no_own_limit": "Sin límite propio",
+    "reached": "Llegó a su límite de hoy. No paga más llamadas hasta que se renueve o lo subas.",
+    "zero_note": "Con el límite en 0 esta conexión no paga ninguna llamada.",
+    "above_account": "Su límite es mayor que el de la cuenta ({{account}}): mientras sea así, manda el de la cuenta.",
+    "set_limit": "Poner límite",
+    "change_limit": "Cambiar límite",
+    "set_limit_of": "Poner límite a «{{name}}»",
+    "change_limit_of": "Cambiar límite de «{{name}}»",
+    "limit_label": "Límite por día de «{{name}}» (USD)",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "remove_limit": "Quitar el límite propio",
+    "saved": "Límite guardado.",
+    "removed": "Límite quitado.",
+    "err_invalid": "Escribe un número entre 0 y {{max}}.",
+    "err_decimals": "Usa como máximo {{max}} decimales.",
+    "err_over_account": "No puede ser mayor que el límite de la cuenta ({{account}}). Sube primero el de la cuenta.",
+    "err_gone": "Esa conexión ya no está activa.",
+    "err_save": "No se pudo guardar el límite. Revisa tu conexión y vuelve a intentar.",
+    "err_save_server": "No se pudo guardar el límite. Vuelve a intentar en un momento.",
+    "panel_spent": "Gastado hoy desde este panel (Playground): {{spent}}. No es una conexión: solo lo frena el límite de la cuenta."
   },
   "payments": {
     "breb": {
@@ -734,7 +802,8 @@
     "err_create": "No pudimos crear la clave",
     "err_copy": "No pudimos copiar la clave. Selecciónala y cópiala a mano antes de salir de esta página.",
     "err_revoke_key": "No pudimos revocar la clave \"{{name}}\"",
-    "err_revoke_app": "No pudimos revocar el acceso de \"{{name}}\""
+    "err_revoke_app": "No pudimos revocar el acceso de \"{{name}}\"",
+    "limits_link": "Pon un límite diario a cada clave y a cada app conectada en Límites"
   },
   "platform": {
     "title": "Ingresos de la plataforma",
@@ -1150,7 +1219,16 @@
     "refund_partial": "Devolver ese monto",
     "reject": "Rechazar",
     "amount_invalid": "El monto debe estar entre 0 y {{amount}} USDC.",
-    "err_resolve": "No pudimos completar la resolución de este reclamo. Antes de volver a intentarlo, revisa en qué estado quedó."
+    "err_resolve": "No pudimos completar la resolución de este reclamo. Antes de volver a intentarlo, revisa en qué estado quedó.",
+    "accounts": {
+      "title": "Cuentas administradoras",
+      "desc": "Las cuentas que pueden resolver reclamos y cambiar la confianza de un publicador. Si ves una que no reconoces, avisa al equipo.",
+      "created": "creada el {{date}}",
+      "error": "No se pudo cargar la lista de cuentas administradoras.",
+      "duplicates_badge": "No son administradoras",
+      "duplicates_desc": "Estas cuentas tienen el mismo correo que una cuenta administradora, escrito con otras mayúsculas o con espacios.",
+      "without_account": "Correos de la lista de administradores que todavía no tienen cuenta:"
+    }
   },
   "holds": {
     "title": "Ganancias retenidas",
@@ -1327,6 +1405,10 @@
       "billing": {
         "label": "Facturación",
         "desc": "Tu saldo paga los servicios que usa tu asistente. Recarga cuando lo necesites."
+      },
+      "limits": {
+        "label": "Límites",
+        "desc": "Cuánto puede gastar tu cuenta en un día, cuánto cada asistente o API key, y un botón para detenerlo todo."
       },
       "transactions": {
         "label": "Transacciones",

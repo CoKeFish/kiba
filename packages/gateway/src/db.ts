@@ -9,6 +9,7 @@
  * Los `?` (estilo SQLite) se convierten a `$1..$n` (estilo pg) automáticamente en el wrapper.
  */
 import pg from 'pg';
+import { EMAIL_KEY_SQL } from './emails';
 
 const { Pool, types } = pg;
 
@@ -114,6 +115,50 @@ let initPromise: Promise<void> | null = null;
 export function initDb(): Promise<void> {
   if (!initPromise) initPromise = runInit();
   return initPromise;
+}
+
+/**
+ * Índice único sobre el correo sin contar mayúsculas ni espacios (ver emails.ts). Respalda la
+ * comprobación que hace el registro. Si la base ya tiene dos cuentas con el mismo correo, el índice
+ * no se puede crear: se avisa y el arranque sigue, porque el registro no depende de él. Tampoco se
+ * cae el arranque si la base no deja crearlo por otra razón: nunca lanza un error.
+ *
+ * `run` es la forma de hablar con la base; se puede cambiar para probar qué pasa cuando falla.
+ */
+export async function ensureEmailIndex(
+  run: (sql: string) => Promise<{ rows: unknown[] }> = (sql) => pool.query(sql),
+): Promise<{ unique: boolean; repeated: number }> {
+  const create = () => run(`CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email_key ON users ((${EMAIL_KEY_SQL}))`);
+  const failed = (err: unknown) => {
+    console.error('[db] no se pudo crear el índice único del correo:', (err as Error).message);
+    return { unique: false, repeated: 0 };
+  };
+  try {
+    await create();
+    return { unique: true, repeated: 0 };
+  } catch (err) {
+    if ((err as { code?: string }).code !== '23505') return failed(err);
+    let repeated: number;
+    try {
+      const r = await run(`SELECT COUNT(*)::int AS n FROM (SELECT 1 FROM users GROUP BY ${EMAIL_KEY_SQL} HAVING COUNT(*) > 1) repetidos`);
+      repeated = Number((r.rows[0] as { n: number }).n);
+    } catch (countErr) {
+      return failed(countErr);
+    }
+    if (repeated === 0) {
+      // No hay repetidos: otro proceso estaba creando el mismo índice a la vez. Ya debe existir.
+      try {
+        await create();
+        return { unique: true, repeated: 0 };
+      } catch (again) {
+        return failed(again);
+      }
+    }
+    console.warn(
+      `[db] ${repeated} correo(s) tienen más de una cuenta (cambian solo mayúsculas o espacios): no se creó el índice único del correo. El registro sigue rechazando los correos repetidos.`,
+    );
+    return { unique: false, repeated };
+  }
 }
 
 async function runInit(): Promise<void> {
@@ -326,6 +371,7 @@ async function runInit(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_apikeys_hash ON api_keys(key_hash);
     CREATE INDEX IF NOT EXISTS idx_refresh_family ON oauth_refresh_tokens(family_id);
     CREATE INDEX IF NOT EXISTS idx_refresh_access ON oauth_refresh_tokens(access_token);
+    CREATE INDEX IF NOT EXISTS idx_refresh_user ON oauth_refresh_tokens(user_id);
     CREATE INDEX IF NOT EXISTS idx_clients_name ON oauth_clients(client_name);
     CREATE INDEX IF NOT EXISTS idx_user_agents_user ON user_agents(user_id);
     CREATE INDEX IF NOT EXISTS idx_earnings_settlement ON agent_earnings(settlement_id);
@@ -352,6 +398,7 @@ async function runInit(): Promise<void> {
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_publisher INTEGER NOT NULL DEFAULT 0`,
   );
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS publisher_name TEXT`);
+  await ensureEmailIndex();
   await pool.query(
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS auto_settle INTEGER NOT NULL DEFAULT 0`,
   );
@@ -983,6 +1030,7 @@ async function runInit(): Promise<void> {
       day INTEGER NOT NULL,
       amount BIGINT NOT NULL,
       -- 'held' (cobro en curso) | 'confirmed' (cobrado) | 'released' (el cobro no se hizo o se devolvió)
+      -- | 'returned' (el pago salió hacia una API externa y se devolvió: sigue contando ese día)
       status TEXT NOT NULL,
       -- De dónde salió el pago cuando se confirma: 'credit' | 'deposit'.
       paid_with TEXT,
@@ -998,6 +1046,23 @@ async function runInit(): Promise<void> {
   await pool.query(
     `CREATE INDEX IF NOT EXISTS idx_spend_reservations_day ON spend_reservations(user_id, day) WHERE status <> 'released'`,
   );
+
+  // Límite propio de una conexión (un asistente o una API key) y botón de detener (limits.ts).
+  // Sin fila en `connection_limits`, la conexión no tiene límite propio: solo la frena el de la
+  // cuenta. La conexión se nombra como en `spend_reservations.connection_id` (connections.ts).
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS connection_limits (
+      user_id BIGINT NOT NULL REFERENCES users(id),
+      connection_id TEXT NOT NULL,
+      daily_limit_lamports BIGINT NOT NULL,
+      updated_at BIGINT NOT NULL,
+      PRIMARY KEY (user_id, connection_id)
+    )
+  `);
+  // Desde cuándo la persona detuvo el gasto de su cuenta (segundos Unix); vacío = no está detenida.
+  await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS spending_stopped_at BIGINT`);
+  // Última vez que un asistente entró con este token (connections.ts), para «último uso» en el panel.
+  await pool.query(`ALTER TABLE oauth_tokens ADD COLUMN IF NOT EXISTS last_used_at BIGINT`);
 
   // Backfills idempotentes (no-op en DB fresca; protegen DBs existentes).
   await pool.query(
@@ -1020,6 +1085,8 @@ export interface UserRow {
   auto_settle: number;
   /** Límite diario de gasto de la cuenta, en unidades base. null = el valor por defecto (limits.ts). */
   daily_limit_lamports?: number | null;
+  /** Desde cuándo la persona detuvo el gasto de la cuenta (segundos Unix). null = no está detenida. */
+  spending_stopped_at?: number | null;
   /** Privy: id de la server wallet (clave en el TEE de Privy). null = legacy/no migrado. */
   /** Privy: dirección Stellar (G...) de la wallet. null = legacy/no migrado. */
 }

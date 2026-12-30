@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -145,6 +146,10 @@ export default function Billing() {
           </section>
 
           <DailyLimitCard />
+          {/* El límite de cada conexión y el botón de detener viven en la vista «Límites». */}
+          <Link to="/app/settings/limits" className="billing-link billing-limit__more" data-kb-event="facturación: ir a límites">
+            {t("billing.limit_more_link")}
+          </Link>
 
           <section className="billing-tip">
             <p>

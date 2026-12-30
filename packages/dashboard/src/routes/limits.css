@@ -1,0 +1,364 @@
+/* Límites — la vista de límites. Las tarjetas y la barra vienen de billing.css. */
+
+/* La tarjeta del límite de la cuenta trae un margen pensado para Facturación. */
+.limits-page .billing-limit {
+  margin-top: 0;
+}
+
+/* Solo para lector de pantalla: lo último que pasó en la página. */
+.limits-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* El título de la banda recibe el foco al detener, para que se lea; no es un control. */
+.limits-banner__title:focus {
+  outline: none;
+}
+
+/* Cargando, sin conexión, sin permiso o error */
+.limits-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 40px 22px;
+  text-align: center;
+  color: var(--color-fg-muted);
+}
+
+.limits-state__text {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  margin: 0;
+  max-width: 420px;
+}
+
+/* Bandas: gasto detenido, límites apagados, no se pudo actualizar */
+.limits-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-fg);
+}
+
+.limits-banner p {
+  margin: 0;
+}
+
+.limits-banner > svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.limits-banner--warn {
+  align-items: center;
+  flex-wrap: wrap;
+  border: 1px solid color-mix(in srgb, var(--color-warning) 45%, transparent);
+  background: color-mix(in srgb, var(--color-warning) 12%, transparent);
+}
+
+.limits-banner--warn p {
+  flex: 1 1 240px;
+}
+
+.limits-banner--stopped {
+  border: 1.5px solid color-mix(in srgb, var(--color-danger) 55%, transparent);
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+}
+
+.limits-banner--stopped > svg {
+  color: var(--color-danger);
+}
+
+.limits-banner__text {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  min-width: 0;
+}
+
+.limits-banner__title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.limits-confirm {
+  display: grid;
+  gap: 8px;
+}
+
+.limits-confirm__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Botones de la página */
+.limits-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border-strong);
+  background: transparent;
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.limits-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.limits-btn--primary {
+  border-color: transparent;
+  background: var(--color-primary);
+  color: var(--color-primary-fg);
+}
+
+.limits-btn--danger {
+  border-color: transparent;
+  background: var(--color-danger);
+  color: #fff;
+  min-height: 42px;
+  padding: 0 20px;
+  font-size: 14px;
+}
+
+/* Detener todo el gasto */
+.limits-stop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 22px;
+}
+
+.limits-stop__text {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.limits-stop .billing-card__desc {
+  margin-bottom: 8px;
+  max-width: none;
+}
+
+.limits-stop .billing-limit__note {
+  margin: 0;
+}
+
+.limits-stop .billing-alert {
+  margin: 10px 0 0;
+}
+
+/* Conexiones */
+.limits-conns {
+  padding: 20px 22px 22px;
+}
+
+.limits-conns__panel {
+  margin-top: 14px;
+}
+
+.limits-empty__links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+
+.limits-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+}
+
+.limits-row {
+  display: grid;
+  /* La tercera columna tiene ancho fijo: así lo gastado queda alineado de una fila a otra (también
+     en una conexión revocada, que no lleva botón) y un aviso largo no aplasta a las otras dos. */
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 210px;
+  align-items: start;
+  gap: 12px 20px;
+  padding: 16px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.limits-row:last-child {
+  border-bottom: none;
+}
+
+.limits-row.is-inactive .limits-row__who,
+.limits-row.is-inactive .limits-row__today {
+  opacity: 0.6;
+}
+
+.limits-row__who {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.limits-row__icon {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--c-purple) 12%, transparent);
+  color: var(--c-purple);
+}
+
+.limits-row__id {
+  min-width: 0;
+}
+
+.limits-row__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-fg);
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.limits-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--color-fg-muted);
+  margin: 0;
+}
+
+.limits-row__spend {
+  min-width: 0;
+}
+
+.limits-row__today {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-fg);
+  margin: 0 0 8px;
+}
+
+.limits-row__edit {
+  display: grid;
+  gap: 6px;
+  justify-items: end;
+  min-width: 0;
+}
+
+/* Con el campo abierto ocupa su propia línea, a todo el ancho de la fila. */
+.limits-row__edit.is-editing {
+  grid-column: 1 / -1;
+  justify-items: start;
+}
+
+.limits-row__edit .billing-alert {
+  margin: 0;
+}
+
+.limits-form {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.limits-form .billing-limit__input {
+  max-width: 130px;
+}
+
+/* El nombre de una conexión puede ser una sola palabra larga: que parta en vez de desbordar. */
+.limits-form .billing-limit__label {
+  overflow-wrap: anywhere;
+}
+
+.limits-form__remove {
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.limits-form__remove:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.limits-chip {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  color: color-mix(in srgb, var(--color-primary) 70%, var(--color-fg));
+}
+
+.limits-chip--off {
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  color: color-mix(in srgb, var(--color-danger) 75%, var(--color-fg));
+}
+
+.limits-chip--plain {
+  background: color-mix(in srgb, var(--color-fg) 6%, transparent);
+  color: var(--color-fg-muted);
+}
+
+@media (max-width: 900px) {
+  .limits-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .limits-row__edit {
+    justify-items: start;
+  }
+}
+
+@media (max-width: 520px) {
+  .limits-stop .limits-btn--danger {
+    width: 100%;
+  }
+}

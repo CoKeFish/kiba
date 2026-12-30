@@ -99,6 +99,17 @@ async function request<T>(
   return res.json();
 }
 
+/**
+ * Tope de espera de una acción de límites (detener, reanudar, guardar). Con la red «conectada»
+ * pero sin respuesta, la petición fallaría recién cuando se rinda el proxy, minutos después, y
+ * mientras tanto el botón diría «Deteniendo…». Así falla a los 20 segundos y se puede reintentar.
+ */
+const LIMIT_ACTION_TIMEOUT_MS = 20_000;
+const limitActionSignal = (): AbortSignal | undefined =>
+  typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+    ? AbortSignal.timeout(LIMIT_ACTION_TIMEOUT_MS)
+    : undefined;
+
 export const api = {
   // Auth
   signup: (email: string, password: string) =>
@@ -140,7 +151,18 @@ export const api = {
     request<LimitsResponse>("/v1/limits", {
       method: "PUT",
       body: JSON.stringify({ daily_limit_usd }),
+      signal: limitActionSignal(),
     }),
+  /** Límite propio de una conexión (un asistente o una API key); `null` la deja sin límite propio. */
+  setConnectionLimit: (connectionId: string, daily_limit_usd: number | null) =>
+    request<LimitsResponse>(`/v1/limits/connections/${encodeURIComponent(connectionId)}`, {
+      method: "PUT",
+      body: JSON.stringify({ daily_limit_usd }),
+      signal: limitActionSignal(),
+    }),
+  /** Detiene todo el gasto de la cuenta hasta que la persona lo reanude. */
+  stopSpending: () => request<LimitsResponse>("/v1/limits/stop", { method: "POST", signal: limitActionSignal() }),
+  resumeSpending: () => request<LimitsResponse>("/v1/limits/resume", { method: "POST", signal: limitActionSignal() }),
 
   // Wallet propia del usuario
   spend: () => request<SpendStatus>("/v1/spend"),
@@ -188,6 +210,8 @@ export const api = {
   /** `amount` en USDC; sin él se devuelve todo lo reclamado. */
   adminResolveClaim: (id: number, body: { decision: "reject" | "refund"; amount?: number; note?: string }) =>
     request<Claim>(`/v1/admin/claims/${id}/resolve`, { method: "POST", body: JSON.stringify(body) }),
+  /** Las cuentas administradoras que hay, con la fecha en que se creó cada una. */
+  adminAccounts: () => request<AdminAccounts>("/v1/admin/accounts"),
   publisherHolds: () => request<{ enabled: boolean; holds: Hold[] }>("/v1/publisher/holds"),
 
   // Calificaciones: pulgar arriba o abajo a un servicio, firmado con la wallet del usuario
@@ -475,11 +499,38 @@ export type LimitsResponse = {
     max_usd: number;
     spent_usd: number;
     spent_base_units: number;
+    /** De lo gastado hoy, lo que se pagó a una API externa y se devolvió: cuenta, pero no costó nada. */
+    returned_usd?: number;
     remaining_usd: number;
     remaining_base_units: number;
     /** Cuándo se renueva (segundos Unix): las próximas 00:00 UTC. */
     resets_at: number;
   };
+  // Lo que sigue es opcional: un gateway anterior a la vista «Límites» no lo manda.
+  /** Si la persona detuvo el gasto de la cuenta, y desde cuándo (segundos Unix). */
+  spending?: { stopped: boolean; stopped_at: number | null };
+  /** Los asistentes conectados y las API keys de la cuenta, con su límite propio y lo gastado hoy. */
+  connections?: LimitConnection[];
+  /** Lo gastado hoy desde el propio panel (Playground), que no es una conexión. */
+  panel?: { spent_usd: number; spent_base_units: number };
+};
+
+/** Una conexión de la cuenta en `/v1/limits`: un asistente conectado o una API key. */
+export type LimitConnection = {
+  id: string;
+  kind: "assistant" | "api_key";
+  /** Vacío si la conexión gastó hoy y ya no queda rastro de ella. */
+  name: string;
+  connected_at: number | null;
+  last_used_at: number | null;
+  /** false si ya no puede entrar (revocada, desconectada o vencida); sigue saliendo si gastó hoy. */
+  active: boolean;
+  /** null = sin límite propio: solo la frena el de la cuenta. */
+  limit_usd: number | null;
+  spent_usd: number;
+  remaining_usd: number | null;
+  /** Su límite quedó por encima del de la cuenta: manda el de la cuenta. */
+  above_account_limit: boolean;
 };
 
 export type Transaction = {
@@ -565,6 +616,18 @@ export type RatingState = {
   pending: Rating | null;
   last: Rating | null;
   reasons: Record<Thumb, { code: string; label: string }[]>;
+};
+
+/** Una cuenta de la lista que ve el administrador (gateway admins.ts). */
+export type AdminAccount = { id: string; email: string; createdAt: number };
+
+export type AdminAccounts = {
+  /** Las cuentas administradoras. */
+  admins: AdminAccount[];
+  /** Cuentas con el mismo correo que una administradora. No lo son. */
+  duplicates: AdminAccount[];
+  /** Correos de la lista de administradores que todavía no tienen cuenta. */
+  withoutAccount: string[];
 };
 
 /** Reclamo de una llamada (gateway retention.ts). Montos en unidades base (1 USDC = 1e7). */
