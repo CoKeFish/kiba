@@ -104,9 +104,9 @@ Resposta:
 |---|---|
 | `GET /v1/api-keys` | Lista suas API keys. |
 | `POST /v1/api-keys` | Cria uma com `{ "name": "…" }`. Só com a sessão do dashboard. |
-| `DELETE /v1/api-keys/:id` | Revoga uma API key. |
+| `DELETE /v1/api-keys/:id` | Revoga uma API key. Com uma API key, só a si mesma. |
 | `GET /v1/oauth/connections` | Apps autorizados por OAuth. |
-| `DELETE /v1/oauth/connections/:id` | Desconecta um app. |
+| `DELETE /v1/oauth/connections/:id` | Desconecta um app. Com o token de um app, só a si mesmo. |
 
 ## Publisher {/* #publisher */}
 

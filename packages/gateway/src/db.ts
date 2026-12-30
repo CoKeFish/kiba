@@ -371,6 +371,7 @@ async function runInit(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_apikeys_hash ON api_keys(key_hash);
     CREATE INDEX IF NOT EXISTS idx_refresh_family ON oauth_refresh_tokens(family_id);
     CREATE INDEX IF NOT EXISTS idx_refresh_access ON oauth_refresh_tokens(access_token);
+    CREATE INDEX IF NOT EXISTS idx_refresh_user ON oauth_refresh_tokens(user_id);
     CREATE INDEX IF NOT EXISTS idx_clients_name ON oauth_clients(client_name);
     CREATE INDEX IF NOT EXISTS idx_user_agents_user ON user_agents(user_id);
     CREATE INDEX IF NOT EXISTS idx_earnings_settlement ON agent_earnings(settlement_id);

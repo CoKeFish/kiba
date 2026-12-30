@@ -84,9 +84,17 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
     }
     res.status(401).json({ error: 'authentication required' });
   } catch (e) {
-    res.status(500).json({ error: (e as Error).message });
+    // El detalle queda en el registro, no en la respuesta.
+    console.error('[auth] no se pudo comprobar quién llama:', (e as Error).message);
+    res.status(500).json({ error: 'no se pudo comprobar la autenticación' });
   }
 }
+
+/** Lo que recibe una conexión (un asistente o una API key) cuando pide algo que es solo de la persona. */
+export const SESSION_REQUIRED = {
+  error: 'esto solo lo puede cambiar el dueño de la cuenta, desde el panel de Kiba; un asistente o una API key no pueden',
+  code: 'session_required',
+} as const;
 
 /**
  * Solo la persona dueña de la cuenta, desde el panel: exige la sesión del panel (la cookie que
@@ -95,11 +103,6 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
  * asistente se cambie su propio límite de gasto.
  */
 export function requireHuman(req: Request, res: Response, next: NextFunction) {
-  if (!req.user) {
-    return res.status(403).json({
-      error: 'esto solo lo puede cambiar el dueño de la cuenta, desde el panel de Kiba; un asistente o una API key no pueden',
-      code: 'session_required',
-    });
-  }
+  if (!req.user) return res.status(403).json(SESSION_REQUIRED);
   next();
 }

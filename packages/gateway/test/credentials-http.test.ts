@@ -207,11 +207,124 @@ test('sin identificarse: 401. Sin nombre o con un nombre de más de 64 caractere
   assert.equal(await keysOf(u), 1);
 });
 
-test('las API keys que ya existían siguen pagando, y con ellas se puede seguir viendo la lista y revocando', async () => {
+test('las API keys que ya existían siguen pagando, y con una se puede seguir viendo la lista y revocarla a ella misma', async () => {
   const u = await account();
   const key = await existingKey(u, 'clave del servicio web-brief');
   assert.equal((await callService(key.headers)).status, 200);
   assert.equal((await send('GET', '/v1/api-keys', key.headers)).status, 200);
   assert.equal((await send('DELETE', `/v1/api-keys/${key.id}`, key.headers)).status, 204);
   assert.equal((await callService(key.headers)).status, 401);
+});
+
+// ─── Una conexión no desconecta a las demás ─────────────────────────────────
+
+const publicId = (accessToken: string) => accessToken.slice(0, 16);
+const revokedKey = async (id: string) => ((await db.prepare('SELECT revoked FROM api_keys WHERE id = ?').get(id)) as { revoked: number }).revoked;
+
+test('una API key no puede revocar otra API key de la misma cuenta: 403, y la otra sigue pagando', async () => {
+  const u = await account();
+  const script = await existingKey(u, 'script de precios');
+  const web = await existingKey(u, 'clave con la que mi servicio paga a otros');
+  const r = await send('DELETE', `/v1/api-keys/${web.id}`, script.headers);
+  assert.equal(r.status, 403);
+  assert.equal(r.data.code, 'session_required');
+  assert.equal(await revokedKey(web.id), 0);
+  assert.equal((await callService(web.headers)).status, 200);
+});
+
+test('un asistente no puede revocar una API key, ni una API key desconectar a un asistente', async () => {
+  const u = await account();
+  const claude = await connectAssistant(u);
+  const key = await existingKey(u, 'tablero de ventas');
+
+  const a = await send('DELETE', `/v1/api-keys/${key.id}`, claude.headers);
+  assert.equal(a.status, 403);
+  assert.equal(a.data.code, 'session_required');
+  assert.equal((await callService(key.headers)).status, 200);
+
+  const b = await send('DELETE', `/v1/oauth/connections/${publicId(claude.access)}`, key.headers);
+  assert.equal(b.status, 403);
+  assert.equal(b.data.code, 'session_required');
+  assert.equal((await callService(claude.headers)).status, 200);
+});
+
+test('un asistente no puede desconectar a otro asistente de la misma cuenta', async () => {
+  const u = await account();
+  const claude = await connectAssistant(u);
+  const chatgpt = await connectAssistant(u);
+  const r = await send('DELETE', `/v1/oauth/connections/${publicId(chatgpt.access)}`, claude.headers);
+  assert.equal(r.status, 403);
+  assert.equal((await callService(chatgpt.headers)).status, 200);
+});
+
+test('un asistente sí puede desconectarse a sí mismo', async () => {
+  const u = await account();
+  const claude = await connectAssistant(u);
+  const other = await connectAssistant(u);
+  assert.equal((await send('DELETE', `/v1/oauth/connections/${publicId(claude.access)}`, claude.headers)).status, 204);
+  assert.equal((await callService(claude.headers)).status, 401);
+  assert.equal((await callService(other.headers)).status, 200, 'la otra conexión no se toca');
+});
+
+test('con un trozo del identificador no se desconecta nada, ni con la sesión ni con un token', async () => {
+  const u = await account();
+  const claude = await connectAssistant(u);
+  const other = await connectAssistant(u);
+  for (const piece of ['t', 'tok_', publicId(other.access).slice(0, 15), `${publicId(other.access)}x`]) {
+    assert.equal((await send('DELETE', `/v1/oauth/connections/${encodeURIComponent(piece)}`, session(u))).status, 404, piece);
+    assert.equal((await send('DELETE', `/v1/oauth/connections/${encodeURIComponent(piece)}`, claude.headers)).status, 403, piece);
+  }
+  assert.equal((await callService(claude.headers)).status, 200);
+  assert.equal((await callService(other.headers)).status, 200);
+});
+
+test('una conexión tampoco revoca nada de otra cuenta, y la respuesta no dice si existe', async () => {
+  const ana = await account();
+  const luis = await account();
+  const anaKey = await existingKey(ana, 'ana');
+  const luisKey = await existingKey(luis, 'luis');
+  const luisClaude = await connectAssistant(luis);
+  assert.equal((await send('DELETE', `/v1/api-keys/${luisKey.id}`, anaKey.headers)).status, 403);
+  assert.equal((await send('DELETE', '/v1/api-keys/key_no_existe', anaKey.headers)).status, 403);
+  assert.equal((await send('DELETE', `/v1/oauth/connections/${publicId(luisClaude.access)}`, anaKey.headers)).status, 403);
+  // Con la sesión de Ana: lo de Luis no existe para ella.
+  assert.equal((await send('DELETE', `/v1/api-keys/${luisKey.id}`, session(ana))).status, 404);
+  assert.equal((await send('DELETE', `/v1/oauth/connections/${publicId(luisClaude.access)}`, session(ana))).status, 404);
+  assert.equal((await callService(luisKey.headers)).status, 200);
+  assert.equal((await callService(luisClaude.headers)).status, 200);
+});
+
+test('la persona, con su sesión, revoca cualquier API key y desconecta cualquier asistente de su cuenta', async () => {
+  const u = await account();
+  const key = await existingKey(u, 'script');
+  const claude = await connectAssistant(u);
+  assert.equal((await send('DELETE', `/v1/api-keys/${key.id}`, session(u))).status, 204);
+  assert.equal((await send('DELETE', `/v1/oauth/connections/${publicId(claude.access)}`, session(u))).status, 204);
+  assert.equal((await callService(key.headers)).status, 401);
+  assert.equal((await callService(claude.headers)).status, 401);
+  // Revocar lo que no existe: 404.
+  assert.equal((await send('DELETE', '/v1/api-keys/key_no_existe', session(u))).status, 404);
+});
+
+test('una conexión detenida en su límite no se libra desconectando a las demás ni a sí misma y volviendo', async () => {
+  const u = await account();
+  const claude = await connectAssistant(u);
+  const key = await existingKey(u, 'script');
+  await send('PUT', `/v1/limits/connections/${encodeURIComponent(claude.connection)}`, session(u), { daily_limit_usd: 0.005 });
+  assert.equal((await callService(claude.headers)).status, 200);
+  assert.equal((await callService(claude.headers)).status, 429);
+  assert.equal((await send('DELETE', `/v1/api-keys/${key.id}`, claude.headers)).status, 403);
+  assert.equal((await callService(claude.headers)).status, 429);
+  assert.equal((await callService(key.headers)).status, 200);
+});
+
+test('el nombre de una API key no lleva caracteres de control: 400 y no se crea', async () => {
+  const u = await account();
+  for (const name of ['script\nde precios', 'script\u0000', 'a\u0007b', 'salto\u2028de línea', 'tab\tulado']) {
+    const r = await createKey(session(u), name);
+    assert.equal(r.status, 400, JSON.stringify(name));
+  }
+  assert.equal(await keysOf(u), 0);
+  // Tildes, eñes, emojis y signos corrientes sí.
+  assert.equal((await createKey(session(u), 'Señal de «precios» 📈 (v2) – año nuevo')).status, 200);
 });

@@ -21,7 +21,7 @@ Créalas en el dashboard (**Credentials**), con tu sesión iniciada. Una API key
 La clave en claro se devuelve **una sola vez**; el gateway guarda solo un hash (SHA-256). Guárdala al crearla.
 :::
 
-Revoca con `DELETE /v1/api-keys/:id`. No expiran.
+Revoca con `DELETE /v1/api-keys/:id`. Con tu sesión del dashboard revocas cualquiera de las tuyas; una API key solo puede revocarse a sí misma, no a las demás. No expiran.
 
 ## OAuth 2.0 (conectores)
 
@@ -54,6 +54,6 @@ sequenceDiagram
 
 - Una petición a `/mcp` sin bearer devuelve `401` con un header `WWW-Authenticate` que apunta a los metadatos del recurso: así empieza el flujo un cliente.
 - Los tokens están atados al recurso `/mcp` (RFC 8707) y duran **30 días**.
-- Las apps autorizadas se listan en `GET /v1/oauth/connections` y se desconectan con `DELETE /v1/oauth/connections/:id`.
+- Las apps autorizadas se listan en `GET /v1/oauth/connections` y se desconectan con `DELETE /v1/oauth/connections/:id`. Con tu sesión del dashboard desconectas cualquiera; una app conectada solo puede desconectarse a sí misma.
 
 `POST /mcp` es el servidor MCP remoto (Streamable HTTP) detrás de este flujo; expone las cuatro [herramientas](/conecta-tu-asistente/herramientas-mcp).

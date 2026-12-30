@@ -93,17 +93,29 @@ export async function listOAuthConnections(userId: number) {
   }>;
 }
 
-export async function revokeOAuthByPrefix(userId: number, idPrefix: string): Promise<boolean> {
-  // Use the first 16 chars of the token as the public id surfaced to the dashboard.
+/** Largo del identificador público de un asistente conectado: el comienzo de su token de acceso. */
+export const OAUTH_PUBLIC_ID_LENGTH = 16;
+
+/**
+ * El token de acceso vigente de la cuenta que tiene ese identificador público, o null. El
+ * identificador tiene que venir completo: un trozo más corto no encuentra nada.
+ */
+export async function findOAuthTokenByPublicId(userId: number, publicId: string): Promise<string | null> {
+  if (typeof publicId !== 'string' || publicId.length !== OAUTH_PUBLIC_ID_LENGTH) return null;
   const rows = (await db
     .prepare('SELECT token FROM oauth_tokens WHERE user_id = ? AND revoked = 0')
     .all(userId)) as Array<{ token: string }>;
-  const match = rows.find((r) => r.token.startsWith(idPrefix));
-  if (!match) return false;
-  await db.prepare('UPDATE oauth_tokens SET revoked = 1 WHERE token = ?').run(match.token);
+  return rows.find((r) => r.token.slice(0, OAUTH_PUBLIC_ID_LENGTH) === publicId)?.token ?? null;
+}
+
+export async function revokeOAuthByPrefix(userId: number, idPrefix: string): Promise<boolean> {
+  // El identificador público de la conexión son los primeros 16 caracteres del token.
+  const token = await findOAuthTokenByPublicId(userId, idPrefix);
+  if (!token) return false;
+  await db.prepare('UPDATE oauth_tokens SET revoked = 1 WHERE token = ?').run(token);
   // Cascada: el "disconnect" del dashboard también quema la familia de refresh;
   // si no, la conexión podría renovarse de vuelta a la vida con su refresh token.
-  await revokeRefreshFamilyForToken(match.token);
+  await revokeRefreshFamilyForToken(token);
   return true;
 }
 
