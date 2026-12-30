@@ -12,12 +12,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { api, ApiError, type Claim, type ClaimInfo } from "@/lib/api";
+import { api, ApiError, type Claim, type ClaimInfo, type DecisionTx } from "@/lib/api";
 import { CLAIM_CATEGORIES, STALE_CLAIM_CODES, checkClaimText, claimStage, isClaimCategory, type ClaimCategory } from "@/lib/claim-stage";
 import { formatUsd, lamportsToUsd } from "@/lib/format";
 import { useSessionLost } from "@/lib/page-state";
 import {
   ClaimTextField,
+  DecisionTxStatus,
   WrittenNote,
   claimErrorText,
   claimMoment,
@@ -34,11 +35,14 @@ export function ClaimControl({
   transactionId,
   info,
   now,
+  decisionTxs,
 }: {
   transactionId: number;
   info: ClaimInfo | undefined;
   /** La hora de ahora (unix s), para saber si el plazo del publicador sigue corriendo. */
   now?: number;
+  /** La transacción de cada decisión, por número de reclamo: llega con la lista de reclamos de la cuenta. */
+  decisionTxs?: ReadonlyMap<number, DecisionTx>;
 }) {
   const { t, i18n } = useTranslation();
   const qc = useQueryClient();
@@ -96,7 +100,9 @@ export function ClaimControl({
     },
   });
 
-  if (claim) return <ClaimStatus claim={claim} now={now ?? Math.floor(Date.now() / 1000)} focusRef={status} />;
+  if (claim) {
+    return <ClaimStatus claim={claim} now={now ?? Math.floor(Date.now() / 1000)} decisionTx={decisionTxs?.get(Number(claim.id))} focusRef={status} />;
+  }
 
   if (!info) return <span className="text-xs text-[var(--color-fg-muted)]">—</span>;
 
@@ -206,7 +212,17 @@ export function ClaimControl({
 }
 
 /** En qué va un reclamo ya presentado, con palabras claras. */
-function ClaimStatus({ claim: c, now, focusRef }: { claim: Claim; now: number; focusRef: RefObject<HTMLDivElement | null> }) {
+function ClaimStatus({
+  claim: c,
+  now,
+  decisionTx,
+  focusRef,
+}: {
+  claim: Claim;
+  now: number;
+  decisionTx: DecisionTx | undefined;
+  focusRef: RefObject<HTMLDivElement | null>;
+}) {
   const { t, i18n } = useTranslation();
   const lang = i18n.resolvedLanguage;
   // `/v1/claims/info` no dice la etapa: sale de los campos del reclamo.
@@ -256,6 +272,14 @@ function ClaimStatus({ claim: c, now, focusRef }: { claim: Claim; now: number; f
         <div className="text-xs">
           <span className="text-[var(--color-fg-muted)]">{t("claims.decision_note")}: </span>
           <span className="whitespace-pre-wrap break-words">{c.note}</span>
+        </div>
+      )}
+
+      {/* La transacción propia de la decisión, que la deja anotada en Stellar. */}
+      {stage === "decided" && decisionTx && (
+        <div className="text-xs">
+          <span className="text-[var(--color-fg-muted)]">{t("claims.tx.label")}: </span>
+          <DecisionTxStatus tx={decisionTx} />
         </div>
       )}
 

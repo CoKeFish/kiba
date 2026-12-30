@@ -1133,7 +1133,8 @@
       "accepted": "The publisher accepted the full refund",
       "partial": "The publisher proposed refunding {{amount}}",
       "rejected": "The publisher did not accept",
-      "none": "The publisher did not answer"
+      "none": "The publisher did not answer",
+      "not_asked": "The publisher was not asked"
     },
     "publisher_note": "The publisher's explanation",
     "decision_note": "Explanation of the decision",

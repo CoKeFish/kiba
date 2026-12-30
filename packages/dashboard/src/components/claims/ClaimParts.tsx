@@ -16,6 +16,7 @@ import {
   claimErrorKey,
   formatCount,
   isClaimCategory,
+  publisherNotAsked,
   timeLeft,
   type ClaimFlow,
 } from "@/lib/claim-stage";
@@ -74,6 +75,7 @@ export function publisherDidText(
   t: TFunction,
   c: {
     status: string;
+    category?: string | null;
     publisherResponse?: string | null;
     publisherDueAt?: number | null;
     publisherAmountBaseUnits?: number | null;
@@ -85,7 +87,9 @@ export function publisherDidText(
   if (c.decidedBy === "publisher" || c.publisherResponse === "accepted") return t("claims.publisher_did.accepted");
   if (c.publisherResponse === "partial") return t("claims.publisher_did.partial", { amount: money(c.publisherAmountBaseUnits ?? 0) });
   if (c.publisherResponse === "rejected") return t("claims.publisher_did.rejected");
-  // Un servicio sin cuenta de publicador no puede responder: para las reglas cuenta como «no respondió».
+  // Sin etapa del publicador (ninguna cuenta responde por esa llamada, o quien reclama es quien
+  // publica) no es que no respondiera: no se le preguntó.
+  if (publisherNotAsked(c)) return t("claims.publisher_did.not_asked");
   if (c.publisherResponse === "none") return t("claims.publisher_did.none");
   // Con el plazo vencido y sin marcar todavía, tampoco respondió.
   if (c.publisherResponse == null && c.status === "open" && c.publisherDueAt != null && nowS >= c.publisherDueAt) {
@@ -229,13 +233,9 @@ export function DecisionTxStatus({ tx }: { tx: DecisionTx }) {
   const url = tx.status === "anchored" ? httpsUrl(tx.url) : undefined;
   if (url) {
     return (
-      <a
-        href={url}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center gap-1 text-[var(--color-primary)] hover:underline"
-      >
-        {t("claims.tx.anchored")} <ExternalLink size={11} aria-hidden="true" />
+      // En línea, con el icono pegado a la última palabra: en una columna angosta el texto se parte.
+      <a href={url} target="_blank" rel="noopener noreferrer" className="text-[var(--color-primary)] hover:underline">
+        {t("claims.tx.anchored")} <ExternalLink size={11} aria-hidden="true" className="inline align-baseline" />
       </a>
     );
   }

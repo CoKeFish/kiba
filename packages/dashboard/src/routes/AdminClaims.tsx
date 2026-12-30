@@ -248,11 +248,12 @@ function OpenClaim({
     networkMode: "always",
     mutationFn: (body: ClaimDecisionBody) => api.adminResolveClaim(c.id, body),
     onMutate: () => setError(null),
-    onSuccess: async (fresh) => {
+    onSuccess: (fresh) => {
       onAnnounce(`${t("claims.number", { id: c.id })}: ${outcomeText(t, fresh, usdc)}`);
       onDecided(c.id);
-      // La respuesta no trae la transacción de la decisión: se vuelve a pedir la lista.
-      await qc.invalidateQueries({ queryKey: ["admin-claims"] });
+      // La respuesta no trae la transacción de la decisión: se vuelve a pedir la lista. Sin esperarla:
+      // mientras llega, la tarjeta dice que la decisión quedó guardada.
+      void qc.invalidateQueries({ queryKey: ["admin-claims"] });
     },
     onError: (e: Error) => {
       if (sessionLost(e)) return;

@@ -18,12 +18,18 @@ import {
   shortSig,
   explorerUrl,
 } from "@/lib/format";
-import { format } from "date-fns";
 import { ExternalLink } from "lucide-react";
 import { ClaimControl } from "@/components/claims/ClaimControl";
 import { rulesUrl } from "@/components/claims/ClaimParts";
 
 type Filter = "all" | "call" | "topup" | "refund";
+
+/** Dinero que entra al saldo: una recarga, o lo que devuelve un reclamo. Lo demás sale. */
+const isCredit = (tx: Transaction) => tx.type === "topup" || tx.type === "refund";
+
+/** Día y hora de un movimiento, en el idioma del panel: «27 dic, 20:19:13». */
+const movementMoment = (unixS: number, lang: string | undefined): string =>
+  new Date(unixS * 1000).toLocaleString(lang, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
 export default function Transactions() {
   const { t, i18n } = useTranslation();
@@ -43,6 +49,13 @@ export default function Transactions() {
     queryFn: () => api.claimsInfo(callIds),
     enabled: callIds.length > 0,
   });
+  // La transacción de cada decisión viene en la lista de reclamos de la cuenta, no en la consulta de arriba.
+  const { data: myClaims = [] } = useQuery({
+    queryKey: ["claims-mine"],
+    queryFn: api.myClaims,
+    enabled: callIds.length > 0,
+  });
+  const decisionTxs = new Map(myClaims.map((c) => [Number(c.id), c.decisionTx]));
 
   return (
     <div className="space-y-6">
@@ -98,7 +111,7 @@ export default function Transactions() {
                 {filtered.map((tx) => (
                   <Tr key={tx.id}>
                     <Td label={t("transactions.col.time")} className="text-xs text-[var(--color-fg-muted)] font-mono whitespace-nowrap">
-                      {format(new Date(tx.created_at * 1000), "MMM d, HH:mm:ss")}
+                      {movementMoment(tx.created_at, i18n.resolvedLanguage)}
                     </Td>
                     <Td label={t("transactions.col.type")}>
                       <Badge
@@ -133,8 +146,8 @@ export default function Transactions() {
                       </Badge>
                     </Td>
                     <Td label={t("transactions.col.amount")} className="text-right font-mono whitespace-nowrap">
-                      <div className={tx.type === "topup" ? "text-[var(--color-success)]" : ""}>
-                        {tx.type === "topup" ? "+" : "-"}
+                      <div className={isCredit(tx) ? "text-[var(--color-success)]" : ""}>
+                        {isCredit(tx) ? "+" : "-"}
                         {formatKibix(baseUnitsToKibix(tx.amount_lamports))} {KIBIX_LABEL}
                       </div>
                       <div className="text-xs text-[var(--color-fg-muted)]">
@@ -162,7 +175,7 @@ export default function Transactions() {
                     </Td>
                     <Td label={t("transactions.col.claim")}>
                       {tx.type === "call" ? (
-                        <ClaimControl transactionId={Number(tx.id)} info={claimInfo[tx.id]} now={now} />
+                        <ClaimControl transactionId={Number(tx.id)} info={claimInfo[tx.id]} now={now} decisionTxs={decisionTxs} />
                       ) : (
                         <span className="text-xs text-[var(--color-fg-muted)]">—</span>
                       )}

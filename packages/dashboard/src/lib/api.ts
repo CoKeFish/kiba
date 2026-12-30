@@ -622,6 +622,12 @@ export type AdminAccounts = {
 
 /** Qué hizo el publicador con un reclamo. `none`: no respondió a tiempo, o el servicio no tiene publicador. */
 export type PublisherResponse = "accepted" | "partial" | "rejected" | "none";
+/**
+ * Lo mismo, como lo lee cualquiera. `not_asked`: no hubo etapa del publicador, porque ninguna
+ * cuenta responde por esa llamada o porque quien reclama es quien publica el servicio. Un gateway
+ * anterior manda ahí `none` o nada, con el plazo del publicador vacío (lib/claim-stage.ts).
+ */
+export type PublisherOutcome = PublisherResponse | "not_asked";
 
 /**
  * La transacción propia de una decisión. `anchored`: ya está en la red. `pending`: en camino.
@@ -669,7 +675,7 @@ export type Claim = {
    */
   publisherDueAt?: number | null;
   /** null mientras corre el plazo del publicador. */
-  publisherResponse?: PublisherResponse | null;
+  publisherResponse?: PublisherOutcome | null;
   publisherAmountBaseUnits?: number | null;
   publisherNote?: string | null;
   publisherRespondedAt?: number | null;
@@ -707,7 +713,8 @@ export type PublisherClaim = {
   stage: ClaimStage;
   createdAt: number;
   publisherDueAt: number | null;
-  publisherResponse: PublisherResponse | null;
+  /** `not_asked` en el reclamo que esta misma cuenta presentó sobre un servicio suyo. */
+  publisherResponse: PublisherOutcome | null;
   publisherAmountBaseUnits: number | null;
   publisherNote: string | null;
   publisherRespondedAt: number | null;
@@ -788,7 +795,7 @@ export type PublicDecision = {
   decided: string;
   category: string | null;
   /** null en una decisión anterior al arbitraje: no hubo etapa del publicador. */
-  publisher: PublisherResponse | "not_asked" | null;
+  publisher: PublisherOutcome | null;
   decision: "rejected" | "refund_full" | "refund_partial";
   /** Fue un rechazo sin más trámite, sin esperar al publicador. Un gateway anterior no lo manda. */
   summary?: boolean;

@@ -189,8 +189,9 @@ function InboxClaim({ claim: c, now, onAnnounce }: { claim: PublisherClaim; now:
         ? t("publisher_claims.you_did.partial", { amount: usdc(claim.publisherAmountBaseUnits ?? 0) })
         : claim.publisherResponse === "rejected"
           ? t("publisher_claims.you_did.rejected")
-          : // Sin respuesta y sin plazo: lo presentó esta misma cuenta sobre un servicio suyo, y no se le pregunta.
-            claim.publisherResponse == null && claim.publisherDueAt == null
+          : // No se le pregunta: lo presentó esta misma cuenta sobre un servicio suyo. Un gateway anterior
+            // lo manda sin respuesta y sin plazo.
+            claim.publisherResponse === "not_asked" || (claim.publisherResponse == null && claim.publisherDueAt == null)
             ? t("publisher_claims.you_did.own_claim")
             : // Con el plazo vencido y sin marcar todavía, tampoco hubo respuesta.
               claim.publisherResponse === "none" || (claim.publisherResponse == null && claim.status === "open" && !claim.canRespond)

@@ -1133,7 +1133,8 @@
       "accepted": "O publicador aceitou a devolução total",
       "partial": "O publicador propôs devolver {{amount}}",
       "rejected": "O publicador não aceitou",
-      "none": "O publicador não respondeu"
+      "none": "O publicador não respondeu",
+      "not_asked": "Não foi perguntado ao publicador"
     },
     "publisher_note": "Explicação do publicador",
     "decision_note": "Explicação da decisão",

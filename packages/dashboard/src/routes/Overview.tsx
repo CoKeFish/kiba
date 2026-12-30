@@ -193,6 +193,8 @@ export default function Overview() {
                 const kibix = formatKibix(baseUnitsToKibix(tx.amount_lamports));
                 const usd = formatUsd(lamportsToUsd(tx.amount_lamports));
                 const isTopup = tx.type === "topup";
+                // Lo que devuelve un reclamo también entra al saldo.
+                const isCredit = isTopup || tx.type === "refund";
 
                 return (
                   <li key={tx.id} className="overview-tx-row">
@@ -228,7 +230,7 @@ export default function Overview() {
                     </div>
                     <div className="overview-tx-amount">
                       <div>
-                        {isTopup ? "+" : "-"}
+                        {isCredit ? "+" : "-"}
                         {kibix} {KIBIX_LABEL}
                       </div>
                       <div className="overview-tx-amount-sub">= {usd}</div>

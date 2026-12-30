@@ -29,7 +29,9 @@ const DECISIONS: readonly string[] = ["rejected", "refund_full", "refund_partial
 const ESCROW_STATES: readonly string[] = ["held", "released", "split", "void", "pending", "none"];
 
 const linkClass = "inline-flex items-center gap-1 text-[var(--color-primary)] hover:underline";
-const cell = "px-3 py-3 align-top";
+// Trece columnas: márgenes cortos, para que a 1280 px se vean todas sin desplazar la tabla.
+const head = "px-2";
+const cell = "px-2 py-3 align-top";
 
 export default function ArbitrationRecord() {
   const { t, i18n } = useTranslation();
@@ -69,7 +71,7 @@ export default function ArbitrationRecord() {
 
   return (
     <div className="min-h-screen bg-[var(--color-bg)] text-[var(--color-fg)]">
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-10">
+      <div className="mx-auto max-w-7xl space-y-6 px-4 py-10">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <a href="https://kiba.tools" className="text-lg font-semibold">
             Kiba
@@ -121,22 +123,22 @@ export default function ArbitrationRecord() {
               </Card>
             ) : (
               <Card className="overflow-hidden" aria-busy={isPlaceholderData}>
-                <Table stack>
+                <Table stack className="ui-table--wrap-head">
                   <Thead>
                     <tr>
-                      <Th className="px-3">{t("arbitration.col.number")}</Th>
-                      <Th className="px-3">{t("arbitration.col.service")}</Th>
-                      <Th className="px-3">{t("arbitration.col.filed")}</Th>
-                      <Th className="px-3">{t("arbitration.col.decided")}</Th>
-                      <Th className="px-3">{t("arbitration.col.category")}</Th>
-                      <Th className="px-3">{t("arbitration.col.publisher")}</Th>
-                      <Th className="px-3">{t("arbitration.col.decision")}</Th>
-                      <Th className="px-3 text-right">{t("arbitration.col.claimed")}</Th>
-                      <Th className="px-3 text-right">{t("arbitration.col.refunded")}</Th>
-                      <Th className="px-3">{t("arbitration.col.rules")}</Th>
-                      <Th className="px-3">{t("arbitration.col.tx")}</Th>
-                      <Th className="px-3">{t("arbitration.col.escrow")}</Th>
-                      <Th className="px-3">{t("arbitration.col.data")}</Th>
+                      <Th className={head}>{t("arbitration.col.number")}</Th>
+                      <Th className={head}>{t("arbitration.col.service")}</Th>
+                      <Th className={head}>{t("arbitration.col.filed")}</Th>
+                      <Th className={head}>{t("arbitration.col.decided")}</Th>
+                      <Th className={head}>{t("arbitration.col.category")}</Th>
+                      <Th className={head}>{t("arbitration.col.publisher")}</Th>
+                      <Th className={head}>{t("arbitration.col.decision")}</Th>
+                      <Th className={`${head} text-right`}>{t("arbitration.col.claimed")}</Th>
+                      <Th className={`${head} text-right`}>{t("arbitration.col.refunded")}</Th>
+                      <Th className={head}>{t("arbitration.col.rules")}</Th>
+                      <Th className={head}>{t("arbitration.col.tx")}</Th>
+                      <Th className={head}>{t("arbitration.col.escrow")}</Th>
+                      <Th className={head}>{t("arbitration.col.data")}</Th>
                     </tr>
                   </Thead>
                   <Tbody>
@@ -278,7 +280,7 @@ function EscrowState({ escrow }: { escrow: EscrowLink }) {
         {escrow.day ? ` · ${escrow.day}` : ""}
       </span>
       {url && (
-        <a href={url} target="_blank" rel="noopener noreferrer" className={linkClass}>
+        <a href={url} target="_blank" rel="noopener noreferrer" className={`${linkClass} whitespace-nowrap`}>
           {t("arbitration.escrow_contract")} <ExternalLink size={11} aria-hidden="true" />
         </a>
       )}

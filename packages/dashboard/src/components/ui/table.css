@@ -16,6 +16,12 @@
   white-space: nowrap;
 }
 
+/* Una tabla de muchas columnas: los títulos largos se parten en dos líneas en vez de ensancharla. */
+.ui-table--wrap-head th {
+  white-space: normal;
+  vertical-align: bottom;
+}
+
 @media (max-width: 720px) {
   .ui-table--stack,
   .ui-table--stack tbody,

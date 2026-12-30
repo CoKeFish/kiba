@@ -12,6 +12,10 @@
 //   6. Un reclamo anterior al arbitraje, o servido por un gateway anterior: sin ningún campo nuevo.
 //   7. Decidido: devuelto, rechazado, aceptado por el publicador, rechazado sin más trámite
 //      mientras corría el plazo del publicador.
+//   7b. Al publicador no se le preguntó: el servicio no tiene cuenta que responda, o quien reclama
+//       es quien lo publica. Dicho por el gateway de hoy y por uno anterior. No se confunde con el
+//       que dejó pasar su plazo, con el que todavía tiene plazo, con el que respondió, con un
+//       rechazo sin más trámite ni con un reclamo anterior al arbitraje.
 //
 // Plazos
 //   8. Quedan 48 horas justas, 47 h 59 min, una hora justa, menos de una hora, segundos.
@@ -70,6 +74,7 @@ import {
   isClaimCategory,
   parsePercent,
   parseUsdcAmount,
+  publisherNotAsked,
   refundOfPercent,
   timeLeft,
   trimUsdcText,
@@ -127,6 +132,51 @@ test("decidido, sin importar en qué quedó lo demás", () => {
   assert.equal(claimStage({ status: "rejected", publisherResponse: "rejected", publisherDueAt: NOW - HOUR }, NOW), "decided");
   // Rechazado sin más trámite mientras corría el plazo del publicador.
   assert.equal(claimStage({ status: "rejected", publisherResponse: null, publisherDueAt: NOW + 40 * HOUR }, NOW), "decided");
+});
+
+// ─── Al publicador no se le preguntó ────────────────────────────────────────
+
+test("servicio sin cuenta de publicador: no se le preguntó a nadie", () => {
+  // Como lo manda el gateway de hoy.
+  assert.equal(publisherNotAsked({ category: "not_delivered", publisherResponse: "not_asked", publisherDueAt: null }), true);
+  // Como lo manda uno anterior: «no respondió», pero sin plazo.
+  assert.equal(publisherNotAsked({ category: "not_delivered", publisherResponse: "none", publisherDueAt: null }), true);
+});
+
+test("reclamo sobre un servicio propio: tampoco se le pregunta", () => {
+  assert.equal(publisherNotAsked({ category: "incomplete_or_damaged", publisherResponse: "not_asked", publisherDueAt: null }), true);
+  // Un gateway anterior lo manda sin respuesta y sin plazo.
+  assert.equal(publisherNotAsked({ category: "incomplete_or_damaged", publisherResponse: null, publisherDueAt: null }), true);
+  assert.equal(publisherNotAsked({ category: "incomplete_or_damaged" }), true);
+});
+
+test("el publicador que dejó pasar su plazo sí fue preguntado: «no respondió»", () => {
+  assert.equal(publisherNotAsked({ category: "not_delivered", publisherResponse: "none", publisherDueAt: NOW - HOUR }), false);
+  // Vencido y todavía sin marcar.
+  assert.equal(publisherNotAsked({ category: "not_delivered", publisherResponse: null, publisherDueAt: NOW - 60 }), false);
+});
+
+test("con el plazo corriendo, o ya respondido, se le preguntó", () => {
+  assert.equal(publisherNotAsked({ category: "not_as_described", publisherResponse: null, publisherDueAt: NOW + 48 * HOUR }), false);
+  for (const publisherResponse of ["accepted", "partial", "rejected"]) {
+    assert.equal(publisherNotAsked({ category: "not_as_described", publisherResponse, publisherDueAt: NOW + 40 * HOUR }), false, publisherResponse);
+    assert.equal(publisherNotAsked({ category: "not_as_described", publisherResponse, publisherDueAt: NOW - HOUR }), false, publisherResponse);
+  }
+});
+
+test("rechazado sin más trámite mientras corría el plazo: el reclamo guarda ese plazo", () => {
+  assert.equal(publisherNotAsked({ category: "not_delivered", publisherResponse: null, publisherDueAt: NOW + 40 * HOUR }), false);
+});
+
+test("un reclamo anterior al arbitraje no tuvo etapa del publicador ni nada que decir de ella", () => {
+  assert.equal(publisherNotAsked({}), false);
+  assert.equal(publisherNotAsked({ category: null, publisherResponse: null, publisherDueAt: null }), false);
+  assert.equal(publisherNotAsked({ category: null, publisherResponse: "none", publisherDueAt: null }), false);
+});
+
+test("«no se le preguntó» no cambia en manos de quién está el reclamo: lo tiene Kiba", () => {
+  assert.equal(claimStage({ status: "open", publisherResponse: "not_asked", publisherDueAt: null }, NOW), "kiba");
+  assert.equal(claimStage({ status: "refunded", publisherResponse: "not_asked", publisherDueAt: null }, NOW), "decided");
 });
 
 // ─── Plazos ─────────────────────────────────────────────────────────────────

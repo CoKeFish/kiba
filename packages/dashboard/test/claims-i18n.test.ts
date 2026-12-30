@@ -26,6 +26,8 @@
 //      y la cola, la bandeja y el fallo al intentar responderlo lo dicen cada uno con su frase.
 //  18. Alguien escribe diez signos y ninguna palabra: el contador tiene una frase para eso.
 //  19. Un rechazo sin más trámite en el registro público se llama igual que en el resto del panel.
+//  20. Un reclamo sobre un servicio sin cuenta de publicador, o sobre un servicio propio: en el
+//      historial y en la cola no dice que el publicador «no respondió», dice que no se le preguntó.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -339,7 +341,11 @@ test("la transacción de una decisión tiene sus tres estados, y el reclamo sus 
     sameSet(lang, "claims.stage", ["kiba", "publisher"]);
     sameSet(lang, "claims.status", ["refunded", "rejected", "rejected_summary"]);
     sameSet(lang, "claims.outcome", ["refund_full", "refund_partial", "rejected", "rejected_summary"]);
-    sameSet(lang, "claims.publisher_did", ["accepted", "none", "partial", "rejected"]);
+    sameSet(lang, "claims.publisher_did", ["accepted", "none", "not_asked", "partial", "rejected"]);
+    // «No respondió» es una falta del publicador; cuando no se le preguntó, la frase es otra.
+    assert.notEqual(text(lang, "claims.publisher_did.not_asked"), text(lang, "claims.publisher_did.none"), lang);
+    // Y se dice con las mismas palabras que en el registro público, donde la columna ya nombra al publicador.
+    assert.ok(lower(text(lang, "claims.publisher_did.not_asked")).includes(lower(text(lang, "arbitration.publisher.not_asked"))), lang);
     sameSet(lang, "publisher_claims.you_did", ["accepted", "none", "none_no_date", "own_claim", "partial", "rejected"]);
   }
 });
