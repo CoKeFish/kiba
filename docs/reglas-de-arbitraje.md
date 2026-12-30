@@ -88,7 +88,11 @@ Un asistente o una API key no pueden presentar reclamos: reclamar es una decisi�
 persona.
 
 Tienes que escoger un motivo de la sección 2 y contar qué pasó, con al menos 10 caracteres y
-máximo 2.000.
+máximo 2.000. Tiene que poderse leer: lleva al menos una letra o un número, y los caracteres que
+no se ven se quitan antes de guardarlo.
+
+Una cuenta puede tener hasta 20 reclamos abiertos a la vez. Cuando se decide alguno, puede
+presentar otro.
 
 No hace falta adjuntar la llamada: Kiba ya la tiene guardada.
 
@@ -132,8 +136,13 @@ sin más trámite.
 **Si el publicador no responde antes del plazo, el reclamo se decide con lo que envió el
 usuario.** Queda anotado que no respondió.
 
-Un servicio que no tiene una cuenta de publicador en Kiba no puede responder: cuenta como «no
-respondió».
+Responde la cuenta que ya publicaba el servicio cuando se hizo la llamada. Si el servicio no
+tiene una cuenta de publicador en Kiba, o cambió de manos después de esa llamada, no hay a quién
+preguntarle: el reclamo pasa directo a la decisión de Kiba, y en el registro queda que al
+publicador no se le preguntó.
+
+Si reclamas una llamada a un servicio que publicas tú, tampoco hay etapa del publicador: el
+reclamo pasa directo a Kiba y lo decide una cuenta que no es la tuya.
 
 ## 8. Las decisiones posibles
 
@@ -146,12 +155,14 @@ respondió».
 Cada decisión lleva una explicación corta, que ven el usuario y el publicador.
 
 Kiba puede rechazar sin más trámite los reclamos repetidos y sin fundamento de una misma
-cuenta.
+cuenta. «Repetidos» quiere decir que esa cuenta tiene al menos otros dos reclamos. Ese rechazo no
+espera la respuesta del publicador, y el registro público dice que fue sin más trámite.
 
 ## 9. Quién decide
 
-El equipo de Kiba. La cuenta que decide un reclamo no puede ser la cuenta que reclama ni la
-cuenta del publicador de ese servicio.
+El equipo de Kiba. La cuenta que decide un reclamo no puede ser la cuenta que reclama, ni la
+del publicador de ese servicio (quien responde el reclamo y quien lo publica hoy), ni la de
+quien cobró esa llamada.
 
 En esta versión la decisión es final: no hay apelación ni árbitros de fuera del equipo.
 
@@ -176,8 +187,10 @@ Cada reclamo decidido queda en un registro público, que se puede leer sin inici
 - servicio;
 - día en que se presentó y día en que se decidió;
 - motivo, por categoría;
-- qué hizo el publicador: aceptó, propuso una parte, no aceptó o no respondió;
-- decisión y monto devuelto;
+- qué hizo el publicador: aceptó, propuso una parte, no aceptó, no respondió, o no se le
+  preguntó (sección 7, y el rechazo sin más trámite de la sección 8);
+- decisión, monto reclamado y monto devuelto;
+- si fue un rechazo sin más trámite;
 - versión de las reglas con la que se decidió;
 - los enlaces de sus transacciones en Stellar.
 
@@ -211,6 +224,9 @@ publicada el día en que se presentó.
 | Si el publicador no responde, queda anotado y el reclamo pasa a decisión de Kiba con lo que envió el usuario | Aplica |
 | Explicación en cada decisión (sección 8) | Aplica. Es obligatoria |
 | La cuenta que decide no puede ser parte del caso (sección 9) | Aplica |
+| Hasta 20 reclamos abiertos por cuenta (sección 5) | Aplica |
+| Responde quien publicaba el servicio cuando se hizo la llamada; un reclamo sobre un servicio propio pasa directo a Kiba (sección 7) | Aplica |
+| Rechazo sin más trámite solo para una cuenta con al menos otros dos reclamos, y dicho en el registro (sección 8) | Aplica |
 | Transacción en Stellar de cada decisión, con la huella de sus datos públicos (sección 10) | Aplica |
 | Registro público sin iniciar sesión (sección 11) | Aplica |
 | Enlace del escrow en el registro (sección 10) | Aplica en parte. El registro enlaza el contrato del escrow y dice si la retención sigue retenida, se liberó o se repartió, y qué día. El enlace directo a la transacción de esa liberación o de ese reparto está en construcción |

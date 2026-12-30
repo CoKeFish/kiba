@@ -86,7 +86,11 @@ The person who owns the account files it, from the dashboard, on the call they w
 An assistant or an API key cannot file claims: filing a claim is the person's decision.
 
 You have to choose a reason from section 2 and say what happened, in at least 10 characters and
-at most 2,000.
+at most 2,000. It has to be readable: it carries at least one letter or number, and characters
+that cannot be seen are removed before it is stored.
+
+An account can have up to 20 open claims at a time. When one of them is decided, it can file
+another.
 
 You do not need to attach the call: Kiba already has it stored.
 
@@ -131,7 +135,13 @@ with no further steps.
 **If the publisher does not answer before the deadline, the claim is decided with what the user
 sent.** It is recorded that they did not answer.
 
-A service that has no publisher account on Kiba cannot answer: it counts as "did not answer".
+The account that answers is the one that already published the service when the call was made.
+If the service has no publisher account on Kiba, or changed hands after that call, there is
+nobody to ask: the claim goes straight to Kiba's decision, and the record says the publisher was
+not asked.
+
+If you claim a call to a service you publish yourself, there is no publisher stage either: the
+claim goes straight to Kiba, and an account that is not yours decides it.
 
 ## 8. The possible decisions
 
@@ -144,11 +154,14 @@ A service that has no publisher account on Kiba cannot answer: it counts as "did
 Each decision carries a short explanation, which the user and the publisher both see.
 
 Kiba may reject, with no further steps, repeated and unfounded claims from the same account.
+"Repeated" means that account has at least two other claims. That rejection does not wait for
+the publisher's answer, and the public record says it was made with no further steps.
 
 ## 9. Who decides
 
-The Kiba team. The account that decides a claim cannot be the account that claims or the
-account of the publisher of that service.
+The Kiba team. The account that decides a claim cannot be the account that claims, or the
+account of the publisher of that service (the one that answers the claim and the one that
+publishes it today), or the account that was paid for that call.
 
 In this version the decision is final: there is no appeal and there are no arbitrators from
 outside the team.
@@ -174,8 +187,10 @@ Each decided claim goes into a public record, which can be read without signing 
 - the service;
 - the day it was filed and the day it was decided;
 - the reason, by category;
-- what the publisher did: accepted, proposed a part, did not accept or did not answer;
-- the decision and the amount refunded;
+- what the publisher did: accepted, proposed a part, did not accept, did not answer, or was not
+  asked (section 7, and the rejection with no further steps of section 8);
+- the decision, the amount claimed and the amount refunded;
+- whether it was a rejection with no further steps;
 - the version of the rules it was decided with;
 - the links of its transactions on Stellar.
 
@@ -209,6 +224,9 @@ published on the day it was filed.
 | If the publisher does not answer, that is recorded and the claim goes to Kiba's decision with what the user sent | Applies |
 | Explanation in each decision (section 8) | Applies. It is required |
 | The account that decides cannot be a party to the case (section 9) | Applies |
+| Up to 20 open claims per account (section 5) | Applies |
+| The account that published the service when the call was made answers; a claim on your own service goes straight to Kiba (section 7) | Applies |
+| Rejection with no further steps only for an account with at least two other claims, and stated in the record (section 8) | Applies |
 | Stellar transaction for each decision, with the hash of its public data (section 10) | Applies |
 | Public record without signing in (section 11) | Applies |
 | The escrow's link in the record (section 10) | Applies in part. The record links the escrow contract and says whether the hold is still held, was released or was split, and on which day. The direct link to the transaction of that release or split is being built |
