@@ -614,7 +614,13 @@ test('229, 232 y 233 · en el registro: los abiertos no están, lo decidido ante
     const r = await http('GET', `/v1/arbitration/decisions${qs}`);
     assert.equal(r.status, 200, qs);
     assert.ok(r.data.decisions.length >= 1 && r.data.decisions.length <= 50, qs);
+    assert.ok(Number.isInteger(r.data.page) && r.data.page >= 1, `${qs}: página ${r.data.page}`);
+    assert.ok(Number.isInteger(r.data.pageSize) && r.data.pageSize >= 1 && r.data.pageSize <= 50, `${qs}: ${r.data.pageSize} por página`);
   }
+  // El tope: nadie se lleva más de 50 filas por petición.
+  assert.equal((await http('GET', '/v1/arbitration/decisions?pageSize=999999')).data.pageSize, 50);
+  assert.equal((await http('GET', '/v1/arbitration/decisions?pageSize=51')).data.pageSize, 50);
+  assert.equal((await http('GET', '/v1/arbitration/decisions?pageSize=50')).data.pageSize, 50);
   const numbers = [...p1.data.decisions, ...(await http('GET', '/v1/arbitration/decisions?pageSize=5&page=2')).data.decisions, ...p3.data.decisions].map((d: any) => d.number);
   assert.equal(new Set(numbers).size, 13, 'entre las páginas no falta ni se repite ninguna');
 });
