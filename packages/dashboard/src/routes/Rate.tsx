@@ -14,8 +14,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { RegistrySigner } from "@/components/paywallet/RegistrySigner";
 import { RatingSummary } from "@/components/ratings/RatingCard";
-import { ratingDate, ratingErrorText, useSignRating } from "@/components/ratings/useSignRating";
+import { RATING_CONFIRM_WAIT_MS, ratingDate, ratingErrorText, useSignRating } from "@/components/ratings/useSignRating";
+import { SignatureRejected, TxUnconfirmed } from "@/components/states/TxStatus";
+import { useDeadline } from "@/components/states/TxWatch";
 import { api, type Rating } from "@/lib/api";
+import { isSignatureRejected } from "@/lib/wallet-errors";
 import { serviceToName } from "@/lib/serviceNames";
 
 export default function Rate() {
@@ -24,11 +27,14 @@ export default function Rate() {
   const sign = useSignRating();
   // Tras enviar la firma, si el gateway aún no la da por confirmada se consulta hasta que lo esté.
   const sent = sign.data?.status === "needs_signature";
-  const { data, isLoading, error } = useQuery({
+  // La espera tiene tope: pasado ese tiempo se deja de consultar sola y la persona decide.
+  const wait = useDeadline(sent, RATING_CONFIRM_WAIT_MS);
+  const { data, isLoading, error, refetch, isFetching, dataUpdatedAt, isRefetchError } = useQuery({
     queryKey: ["rating", id],
     queryFn: () => api.rating(id),
     retry: false,
-    refetchInterval: (q) => (sent && q.state.data?.status === "needs_signature" && !q.state.data.error ? 5000 : false),
+    refetchInterval: (q) =>
+      sent && !wait.expired && q.state.data?.status === "needs_signature" && !q.state.data.error ? 5000 : false,
   });
   const { data: wallet } = useQuery({ queryKey: ["spend"], queryFn: api.spend });
 
@@ -36,6 +42,8 @@ export default function Rate() {
   const r: Rating | undefined = sign.data?.status === "confirmed" ? sign.data : data;
   const confirming = sent && r?.status === "needs_signature" && !r.error;
   const noWallet = wallet !== undefined && !wallet.address;
+  // No firmar es una decisión de la persona, no un fallo: se muestra como aviso.
+  const signRejected = isSignatureRejected(sign.error);
 
   return (
     <div className="space-y-6 max-w-2xl">
@@ -49,7 +57,7 @@ export default function Rate() {
 
       {isLoading ? (
         <p className="text-sm text-[var(--color-fg-muted)]">{t("results.loading")}</p>
-      ) : error || !r ? (
+      ) : (error && !data) || !r ? (
         <p className="text-sm text-[var(--color-fg-muted)]">{t("ratings.page.not_found")}</p>
       ) : (
         <Card>
@@ -83,6 +91,19 @@ export default function Rate() {
               </div>
             ) : r.status === "expired" ? (
               <p className="text-sm">{t("ratings.page.expired")}</p>
+            ) : confirming && wait.expired ? (
+              // Se llegó al tope de la espera: enviada, todavía sin confirmar.
+              <TxUnconfirmed
+                title={t("ratings.unconfirmed_title")}
+                body={t("ratings.unconfirmed_body")}
+                explorerHash={r.txHash}
+                onCheck={() => void refetch()}
+                checking={isFetching}
+                checkedAt={dataUpdatedAt || null}
+                checkFailed={isRefetchError}
+                onRetry={() => sign.mutate(r.ratingId)}
+                retryLabel={t("ratings.sign_again")}
+              />
             ) : confirming ? (
               <p className="text-sm inline-flex items-center gap-2" role="status">
                 <Loader2 size={14} className="animate-spin" /> {t("ratings.confirming")}
@@ -113,9 +134,18 @@ export default function Rate() {
                   {t("ratings.page.expires", { date: ratingDate(r.expiresAt) })}
                 </p>
                 {r.error && !sign.error && (
-                  <p className="text-xs text-[var(--color-danger)]">{t("ratings.page.last_error", { error: r.error })}</p>
+                  <p className="text-xs text-[var(--color-danger)]" role="alert">
+                    {t("ratings.page.last_error", { error: r.error })}
+                  </p>
                 )}
-                {sign.error && <p className="text-xs text-[var(--color-danger)]">{ratingErrorText(t, sign.error)}</p>}
+                {signRejected && (
+                  <SignatureRejected onDismiss={() => sign.reset()}>{t("ratings.rejected_body")}</SignatureRejected>
+                )}
+                {sign.error && !signRejected && (
+                  <p className="text-xs text-[var(--color-danger)]" role="alert">
+                    {ratingErrorText(t, sign.error)}
+                  </p>
+                )}
               </div>
             )}
           </CardBody>

@@ -21,8 +21,14 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { api, type PreparedTx, type SpendStatus } from "@/lib/api";
+import type { TFunction } from "i18next";
+import { StellarDepositCheck } from "@/components/states/StellarDepositCheck";
+import { SignatureRejected, TxTracker } from "@/components/states/TxStatus";
+import type { TxTarget } from "@/components/states/TxWatch";
+import { api, ApiError, NetworkError, type PreparedTx, type SpendStatus } from "@/lib/api";
 import { chain } from "@/lib/chain";
+import { describeError } from "@/lib/errors";
+import { isSignatureRejected, submitTracked, TxUnconfirmedError } from "@/lib/wallet-errors";
 
 export interface PayWalletSigner {
   kind: "privy" | "external";
@@ -32,8 +38,23 @@ export interface PayWalletSigner {
   sign(tx: PreparedTx, address: string): Promise<{ hash: string; signature: string } | { xdr: string }>;
 }
 
-type Step = "withdraw";
+/** `withdraw`: esperando la firma. `sending`: ya firmada, esperando a la red. */
+type Step = "withdraw" | "sending";
 type Panel = null | "receive" | "send";
+
+/** Texto de un fallo que no viene de la wallet: lo que responde Kiba se traduce; lo demás, tal cual. */
+export function failureText(e: unknown, t: TFunction): string {
+  if (e instanceof ApiError || e instanceof NetworkError) return describeError(e, t, t("paywallet.err_generic"));
+  return (e as Error)?.message || t("paywallet.err_generic");
+}
+
+/** Lo que `TxTracker` necesita para seguir una transacción enviada sin confirmar. */
+export const toTxTarget = (e: TxUnconfirmedError): TxTarget => ({
+  reason: e.reason,
+  hash: e.hash,
+  explorerHash: e.explorerHash,
+  validUntil: e.validUntil,
+});
 
 /** USDC con 2–4 decimales, truncando (un saldo nunca debe mostrarse redondeado hacia arriba). */
 export const usdc = (baseUnits: number) =>
@@ -59,24 +80,36 @@ export function PayWalletBody({
   const [panel, setPanel] = useState<Panel>(null);
   const [to, setTo] = useState("");
   const [amount, setAmount] = useState("");
+  // La persona cerró o rechazó la ventana de su wallet: no se envió nada.
+  const [rejected, setRejected] = useState(false);
+  // Envío firmado y mandado, pero sin saber si entró en la red.
+  const [pendingTx, setPendingTx] = useState<TxTarget | null>(null);
 
   if (!st.address) return null;
   const address = st.address;
   const signer = st.kind === "privy" && privy ? privy : external;
-  const busy = step !== null;
+  // Mientras no se sepa en qué quedó un envío, no se deja mandar otro: podría pagarse dos veces.
+  const busy = step !== null || pendingTx !== null;
+
+  const refresh = () => {
+    qc.invalidateQueries({ queryKey: ["spend"] });
+    qc.invalidateQueries({ queryKey: ["balance"] });
+  };
 
   const run = async (fn: () => Promise<{ text: string; hash?: string } | void>) => {
     setErr(null);
     setDone(null);
+    setRejected(false);
     try {
       const r = await fn();
       if (r) setDone(r);
     } catch (e) {
-      if ((e as Error).name !== "Cancelled") setErr((e as Error).message || t("paywallet.err_generic"));
+      if (isSignatureRejected(e)) setRejected(true);
+      else if (e instanceof TxUnconfirmedError) setPendingTx(toTxTarget(e));
+      else setErr(failureText(e, t));
     } finally {
       setStep(null);
-      qc.invalidateQueries({ queryKey: ["spend"] });
-      qc.invalidateQueries({ queryKey: ["balance"] });
+      refresh();
     }
   };
 
@@ -86,7 +119,10 @@ export function PayWalletBody({
       if (n !== undefined && !(n > 0)) throw new Error(t("paywallet.err_amount"));
       setStep("withdraw");
       const w = await api.spendWithdraw(to.trim(), n);
-      const r = await api.spendSubmit(await signer.sign(w, address));
+      const signed = await signer.sign(w, address);
+      // Ya está firmada: lo que queda es esperar a la red.
+      setStep("sending");
+      const r = await submitTracked(() => api.spendSubmit(signed), w);
       setPanel(null);
       setTo("");
       setAmount("");
@@ -152,6 +188,8 @@ export function PayWalletBody({
               <p>{t("paywallet.topup_hint")}</p>
               <p className="font-mono text-xs break-all">{address}</p>
               <CopyButton value={address} label={t("paywallet.copy_address")} />
+              {/* Tras enviar desde fuera: comprobar si llegó y, si no, qué revisar. */}
+              <StellarDepositCheck address={address} onArrived={refresh} />
             </div>
           </div>
         )}
@@ -188,11 +226,42 @@ export function PayWalletBody({
           </div>
         )}
 
-        {busy && (
-          <p className="text-sm text-[var(--color-fg-muted)] inline-flex items-center gap-2" role="status">
-            <Loader2 size={14} className="animate-spin" />
-            {t(`paywallet.step.${step}`)}
+        {step && (
+          <p className="text-sm text-[var(--color-fg-muted)] flex items-start gap-2" role="status">
+            <Loader2 size={14} className="mt-0.5 shrink-0 animate-spin" aria-hidden />
+            <span>
+              {t(`paywallet.step.${step}`)}
+              {step === "sending" && <span className="block text-xs">{t("paywallet.step_sending_hint")}</span>}
+            </span>
           </p>
+        )}
+        {rejected && !step && (
+          <SignatureRejected onRetry={send} onDismiss={() => setRejected(false)}>
+            {t("paywallet.rejected_body")}
+          </SignatureRejected>
+        )}
+        {pendingTx && (
+          <TxTracker
+            target={pendingTx}
+            account={address}
+            duplicateRisk
+            confirmedBody={t("paywallet.sent_confirmed")}
+            onSettled={(phase) => {
+              refresh();
+              // Ya salió: se limpia el formulario para que no se envíe dos veces sin querer.
+              if (phase === "confirmed") {
+                setPanel(null);
+                setTo("");
+                setAmount("");
+              }
+            }}
+            onRetry={() => {
+              // Solo se ofrece cuando la anterior ya no puede entrar: lo escrito sigue en el formulario.
+              setPendingTx(null);
+              void send();
+            }}
+            onClose={() => setPendingTx(null)}
+          />
         )}
         {done && (
           <p className="text-sm inline-flex items-center gap-2 flex-wrap text-[var(--color-success)]" role="status">

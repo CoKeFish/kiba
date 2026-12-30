@@ -1,0 +1,202 @@
+/* ── Estados de una operación en Stellar: firma rechazada, pago sin confirmar, depósito que no
+   llega (TxStatus.tsx). Un aviso dentro de la tarjeta donde ocurrió, no una pantalla aparte. ── */
+.kb-tx {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--color-primary) 6%, transparent);
+  font-family: var(--font-sans);
+  text-align: left;
+  color: var(--color-fg);
+}
+
+/* Aviso: algo que la persona decidió o que hay que esperar. No es un error. */
+.kb-tx--warning {
+  border-color: color-mix(in srgb, var(--color-warning) 50%, transparent);
+  background: color-mix(in srgb, var(--color-warning) 8%, transparent);
+}
+
+.kb-tx--danger {
+  border-color: color-mix(in srgb, var(--color-danger) 45%, transparent);
+  background: color-mix(in srgb, var(--color-danger) 8%, transparent);
+}
+
+.kb-tx--success {
+  border-color: color-mix(in srgb, var(--color-success) 45%, transparent);
+  background: color-mix(in srgb, var(--color-success) 8%, transparent);
+}
+
+.kb-tx__icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  color: var(--color-primary);
+}
+
+.kb-tx--warning .kb-tx__icon {
+  color: var(--color-warning);
+}
+
+.kb-tx--danger .kb-tx__icon {
+  color: var(--color-danger);
+}
+
+.kb-tx--success .kb-tx__icon {
+  color: var(--color-success);
+}
+
+.kb-tx__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kb-tx__title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-fg);
+  text-wrap: balance;
+}
+
+.kb-tx__body {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-fg-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Lo que no hay que hacer mientras tanto (no enviar otra vez): se lee antes que el resto. */
+.kb-tx__body--strong {
+  color: var(--color-fg);
+  font-weight: 600;
+}
+
+.kb-tx__meta {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--color-fg-subtle);
+}
+
+.kb-tx__list {
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-fg-muted);
+  overflow-wrap: anywhere;
+}
+
+.kb-tx__mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--color-fg);
+}
+
+.kb-tx__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--color-primary);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.kb-tx__link:hover {
+  text-decoration: underline;
+}
+
+.kb-tx__link:focus-visible,
+.kb-tx__dismiss:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.kb-tx__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 4px;
+}
+
+/* Salida secundaria (cerrar el aviso): un enlace, para que no compita con la acción principal. */
+.kb-tx__dismiss {
+  min-height: 34px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  color: var(--color-fg-muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.kb-tx__dismiss:hover {
+  color: var(--color-fg);
+}
+
+.kb-tx__spin {
+  animation: kb-tx-spin 0.9s linear infinite;
+}
+
+@keyframes kb-tx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Línea de espera suelta (sin caja), para dentro de una fila. */
+.kb-tx-line {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--color-fg-muted);
+}
+
+.kb-tx-line > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kb-tx__spin {
+    animation-duration: 2.4s;
+  }
+}
+
+/* Móvil (390 px): menos aire y botones a lo ancho, fáciles de tocar. */
+@media (max-width: 480px) {
+  .kb-tx {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .kb-tx__actions .kb-conn__btn {
+    flex: 1 1 100%;
+    height: 40px;
+  }
+
+  .kb-tx__dismiss {
+    min-height: 40px;
+  }
+}

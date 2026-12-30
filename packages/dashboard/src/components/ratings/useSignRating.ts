@@ -14,10 +14,17 @@ import { format } from "date-fns";
 import type { TFunction } from "i18next";
 import i18n from "@/i18n";
 import { api, ApiError, type Rating } from "@/lib/api";
+import { asUnconfirmed, isSignatureRejected, TxUnconfirmedError } from "@/lib/wallet-errors";
 import { signPrepared } from "@/lib/wallet-sign";
 
 /** El envío de la firma falló. `message` es el detalle técnico que dio el gateway. */
 export class SubmitFailed extends Error {}
+
+/**
+ * Tope de la espera tras enviar la firma: pasado este tiempo la pantalla deja de consultar sola y
+ * dice «enviada, todavía sin confirmar», con un botón para volver a comprobar.
+ */
+export const RATING_CONFIRM_WAIT_MS = 90_000;
 
 export function useSignRating() {
   const qc = useQueryClient();
@@ -35,6 +42,15 @@ export function useSignRating() {
         await api.spendSubmit(signed);
       } catch (err) {
         rebuild.current = true;
+        // Se envió pero no se supo en qué quedó (se cortó la conexión o la red tardó): todavía no
+        // es un fallo. El gateway lo averigua al consultar la calificación, así que se sigue como
+        // «enviada» y la pantalla espera con tope. Si ni eso se puede consultar, se dice.
+        const unknown = asUnconfirmed(err, { hash: p.tx.hash });
+        if (unknown) {
+          return api.rating(id).catch(() => {
+            throw unknown;
+          });
+        }
         throw new SubmitFailed((err as Error)?.message ?? String(err));
       }
       return api.rating(id);
@@ -55,6 +71,10 @@ export const ratingDate = (unixSeconds: number) => format(new Date(unixSeconds *
 export function ratingErrorText(t: TFunction, err: unknown): string {
   // La red no dice gran cosa al rechazar un envío (`txFeeBumpInnerFailed`…): se explica qué hacer.
   if (err instanceof SubmitFailed) return t("ratings.error.submit_failed", { detail: err.message });
+  // No se supo si la firma llegó. Al firmar de nuevo, el gateway mira primero si la anterior entró.
+  if (err instanceof TxUnconfirmedError) return t("ratings.error.unconfirmed");
+  // La persona cerró o rechazó la ventana de su wallet: la calificación sigue guardada sin firmar.
+  if (isSignatureRejected(err)) return t("ratings.error.signature_rejected");
   if (err instanceof ApiError && err.code) {
     const key = `ratings.error.${err.code}`;
     if (i18n.exists(key)) return t(key, { date: err.retryAt ? ratingDate(err.retryAt) : "" });

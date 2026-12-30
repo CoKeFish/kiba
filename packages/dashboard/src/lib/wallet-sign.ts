@@ -11,6 +11,7 @@
  */
 import i18n from "@/i18n";
 import type { PreparedTx } from "@/lib/api";
+import { isSignatureRejected } from "@/lib/wallet-errors";
 
 export type SignedBody = { hash: string; signature: string } | { xdr: string };
 export type WalletRef = { address: string; kind: "privy" | "external" };
@@ -34,7 +35,7 @@ export async function signPrepared(tx: PreparedTx, wallet: WalletRef): Promise<S
         return { xdr: await signXdr(tx.xdr, wallet.address) };
       } catch (err) {
         // Un rechazo del usuario es un rechazo: no se le vuelve a preguntar.
-        if (/reject|declin|denied|cancel/i.test(String((err as Error)?.message ?? err))) throw err;
+        if (isSignatureRejected(err)) throw err;
         externalReady = null;
       }
     }

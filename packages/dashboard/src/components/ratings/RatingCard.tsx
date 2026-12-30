@@ -15,8 +15,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { RegistrySigner } from "@/components/paywallet/RegistrySigner";
+import { SignatureRejected, TxUnconfirmed } from "@/components/states/TxStatus";
+import { useDeadline } from "@/components/states/TxWatch";
 import { api, type Rating, type Thumb } from "@/lib/api";
-import { ratingDate, ratingErrorText, reasonText, useSignRating } from "./useSignRating";
+import { isSignatureRejected } from "@/lib/wallet-errors";
+import { RATING_CONFIRM_WAIT_MS, ratingDate, ratingErrorText, reasonText, useSignRating } from "./useSignRating";
 
 /** Motivos por los que el usuario no puede hacer nada: la tarjeta no se muestra. */
 const HIDDEN = new Set(["disabled", "invalid", "external", "not_published", "no_identity", "own_service", "not_paid"]);
@@ -62,11 +65,14 @@ export function RatingCard({ service }: { service: string }) {
 
   // La firma se envió pero el gateway aún no la da por confirmada: se consulta hasta que lo esté.
   const sentId = sign.data?.status === "needs_signature" ? sign.data.ratingId : null;
+  // La espera tiene tope: pasado ese tiempo se deja de consultar sola y la persona decide.
+  const wait = useDeadline(sentId !== null, RATING_CONFIRM_WAIT_MS);
   const sent = useQuery({
     queryKey: ["rating", sentId],
     queryFn: () => api.rating(sentId!),
     enabled: sentId !== null,
-    refetchInterval: (q) => (q.state.data && q.state.data.status !== "needs_signature" ? false : 5000),
+    refetchInterval: (q) =>
+      wait.expired || (q.state.data && q.state.data.status !== "needs_signature") ? false : 5000,
   });
 
   if (!st) return null;
@@ -80,6 +86,8 @@ export function RatingCard({ service }: { service: string }) {
   const confirming = sentId !== null && !sentFailed && sent.data?.status !== "expired";
   const busy = save.isPending || sign.isPending;
   const failure = save.error ?? sign.error;
+  // No firmar es una decisión de la persona, no un fallo: se muestra como aviso.
+  const signRejected = !save.error && isSignatureRejected(sign.error);
   const pending = st.pending;
 
   const pick = (next: Thumb) => {
@@ -111,6 +119,21 @@ export function RatingCard({ service }: { service: string }) {
           </p>
         )}
       </div>
+    );
+  } else if (confirming && wait.expired) {
+    // Se llegó al tope de la espera: enviada, todavía sin confirmar.
+    body = (
+      <TxUnconfirmed
+        title={t("ratings.unconfirmed_title")}
+        body={t("ratings.unconfirmed_body")}
+        explorerHash={sent.data?.txHash}
+        onCheck={() => void sent.refetch()}
+        checking={sent.isFetching}
+        checkedAt={sent.dataUpdatedAt || null}
+        checkFailed={sent.isRefetchError}
+        onRetry={() => sign.mutate(sentId!)}
+        retryLabel={t("ratings.sign_again")}
+      />
     );
   } else if (confirming) {
     body = (
@@ -266,8 +289,19 @@ export function RatingCard({ service }: { service: string }) {
         </div>
         {body}
         {acting && !st.counts && <p className="text-xs text-[var(--color-fg-muted)]">{t("ratings.not_counted")}</p>}
-        {acting && sentFailed && <p className="text-xs text-[var(--color-danger)]">{sentFailed}</p>}
-        {acting && failure && <p className="text-xs text-[var(--color-danger)]">{ratingErrorText(t, failure)}</p>}
+        {acting && sentFailed && (
+          <p className="text-xs text-[var(--color-danger)]" role="alert">
+            {sentFailed}
+          </p>
+        )}
+        {acting && signRejected && (
+          <SignatureRejected onDismiss={() => sign.reset()}>{t("ratings.rejected_body")}</SignatureRejected>
+        )}
+        {acting && failure && !signRejected && (
+          <p className="text-xs text-[var(--color-danger)]" role="alert">
+            {ratingErrorText(t, failure)}
+          </p>
+        )}
       </CardBody>
     </Card>
   );

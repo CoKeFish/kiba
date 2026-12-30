@@ -14,8 +14,11 @@ import { api, type PaymentCharge } from "@/lib/api";
 import { Card, CardBody, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { formatKibix, formatUsd } from "@/lib/format";
+import { ErrorState } from "@/components/states/ErrorState";
+import { DepositNotSeen } from "@/components/states/TxStatus";
 import {
   CheckCircle2,
+  Clock,
   Copy,
   ExternalLink,
   QrCode,
@@ -33,6 +36,29 @@ const COP = new Intl.NumberFormat("es-CO", {
 const QUICK_COP = [20_000, 50_000, 100_000, 200_000];
 const PENDING_KEY = "kiba.payments.pending";
 
+// Topes de tiempo del sondeo de un cobro pendiente: pasado el tope se deja de consultar y se le
+// dice a la persona, en vez de dejar un indicador de espera girando para siempre.
+/** Depósito cripto, desde que se muestra la dirección: da tiempo a abrir la wallet y enviarlo. */
+const DEPOSIT_AUTO_MS = 15 * 60_000;
+/** Depósito cripto, tras «ya lo envié»: en Stellar un pago se confirma en segundos. */
+const DEPOSIT_SEARCH_MS = 2 * 60_000;
+/** Cobro QR (sandbox). */
+const QR_AUTO_MS = 10 * 60_000;
+
+/** Espera en curso: hasta cuándo se consulta y si la pidió la persona con «ya lo envié». */
+type Watch = { until: number; manual: boolean };
+/** Por qué se dejó de consultar: se agotó la espera automática o la búsqueda tras «ya lo envié». */
+type Stopped = "idle" | "not_seen";
+
+/**
+ * Monto exacto del depósito, sin redondear a centavos: el gateway solo acredita si llega al menos
+ * ese monto, así que mostrar «8.33» cuando pide 8.33325 dejaría el depósito sin acreditar.
+ */
+const exactUsdc = (n: number) =>
+  n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 7, useGrouping: false });
+
+const clock = (ms: number) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
 export function BrebTopup() {
   const { t } = useTranslation();
   const qc = useQueryClient();
@@ -40,6 +66,10 @@ export function BrebTopup() {
   const [charge, setCharge] = useState<PaymentCharge | null>(null);
   const [copied, setCopied] = useState(false);
   const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
+  const [watch, setWatch] = useState<Watch | null>(null);
+  const [stopped, setStopped] = useState<Stopped | null>(null);
+  // Última vez que la red respondió a una comprobación del depósito (ms).
+  const [checkedAt, setCheckedAt] = useState<number | null>(null);
 
   const [selectedProvider, setSelectedProvider] = useState<string>("");
 
@@ -94,6 +124,7 @@ export function BrebTopup() {
     mutationFn: (id: string) => api.verifyPayment(id, ""),
     onSuccess: (r) => {
       setCharge(r.charge);
+      setCheckedAt(Date.now());
       if (r.charge.status === "paid") {
         qc.invalidateQueries({ queryKey: ["balance"] });
         qc.invalidateQueries({ queryKey: ["transactions"] });
@@ -145,16 +176,33 @@ export function BrebTopup() {
     });
   };
 
+  // Al mostrarse un cobro pendiente empieza la espera automática, con tope.
+  const watchId = charge && charge.status === "pending" && !charge.detail.checkoutUrl ? charge.id : null;
+  const watchIsDeposit = !!charge?.detail.depositAddress;
+  useEffect(() => {
+    setStopped(null);
+    setCheckedAt(null);
+    setWatch(watchId ? { until: Date.now() + (watchIsDeposit ? DEPOSIT_AUTO_MS : QR_AUTO_MS), manual: false } : null);
+  }, [watchId, watchIsDeposit]);
+
   // Poll del estado mientras está pendiente. Depósito cripto (Stellar) → verifica
   // on-chain por memo; sandbox QR → lee el estado del cobro.
   useEffect(() => {
-    if (!charge || charge.status !== "pending" || charge.detail.checkoutUrl) return;
+    if (!charge || charge.status !== "pending" || charge.detail.checkoutUrl || !watch) return;
     const isDeposit = !!charge.detail.depositAddress;
     const timer = setInterval(async () => {
+      // Tope de tiempo: se deja de consultar y se le dice a la persona qué hacer.
+      if (Date.now() >= watch.until) {
+        clearInterval(timer);
+        setWatch(null);
+        setStopped(watch.manual ? "not_seen" : "idle");
+        return;
+      }
       try {
         const fresh = isDeposit
           ? (await api.verifyPayment(charge.id, "")).charge
           : await api.getCharge(charge.id);
+        setCheckedAt(Date.now());
         if (fresh.status !== "pending") {
           setCharge(fresh);
           qc.invalidateQueries({ queryKey: ["balance"] });
@@ -165,7 +213,21 @@ export function BrebTopup() {
       }
     }, isDeposit ? 6000 : 3000);
     return () => clearInterval(timer);
-  }, [charge, qc]);
+  }, [charge, qc, watch]);
+
+  /** «Ya lo envié»: comprueba ahora y sigue buscando un rato; si no aparece, se dice qué revisar. */
+  const searchDeposit = () => {
+    if (!charge) return;
+    setStopped(null);
+    setWatch({ until: Date.now() + DEPOSIT_SEARCH_MS, manual: true });
+    verifyDeposit.mutate(charge.id);
+  };
+
+  /** Reanuda la espera de un cobro QR que llegó al tope. */
+  const resumeWatch = () => {
+    setStopped(null);
+    setWatch({ until: Date.now() + QR_AUTO_MS, manual: false });
+  };
 
   const copyText = (text?: string) => {
     if (!text) return;
@@ -237,7 +299,7 @@ export function BrebTopup() {
             <CardDescription>
               {t("payments.breb.deposit_send_before")}{" "}
               <span className="text-[var(--color-fg)] font-medium">
-                {(d.amountUsdc ?? charge.amount_usd).toFixed(2)} {d.asset ?? "USDC"}
+                {exactUsdc(d.amountUsdc ?? charge.amount_usd)} {d.asset ?? "USDC"}
               </span>{" "}
               → {formatKibix(charge.kibix)} Kibix
             </CardDescription>
@@ -281,22 +343,65 @@ export function BrebTopup() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3 pt-3 border-t border-[var(--color-border)]">
-            <span className="inline-flex items-center gap-2 text-xs text-[var(--color-fg-muted)]">
-              <RefreshCw className="w-3 h-3 animate-spin" />
-              {t("payments.breb.waiting_onchain")}
-            </span>
-            <Button
-              size="sm"
-              onClick={() => verifyDeposit.mutate(charge.id)}
-              disabled={verifyDeposit.isPending}
-              data-kb-event="bre-b: verificar depósito"
-            >
-              {verifyDeposit.isPending
-                ? t("payments.breb.verifying_short")
-                : t("payments.breb.already_sent_verify")}
-            </Button>
-          </div>
+          {stopped === "not_seen" ? (
+            // Se buscó un tiempo razonable tras «ya lo envié» y no apareció: qué revisar.
+            <div className="pt-3 border-t border-[var(--color-border)]">
+              <DepositNotSeen
+                account={d.depositAddress}
+                onCheck={searchDeposit}
+                checking={verifyDeposit.isPending}
+                checkedAt={checkedAt}
+                checkFailed={verifyDeposit.isError}
+                checks={[
+                  t("payments.breb.check_network", { network: d.network ?? "Stellar" }),
+                  t("payments.breb.check_asset", { asset: d.asset ?? "USDC" }),
+                  t("payments.breb.check_amount", {
+                    amount: exactUsdc(d.amountUsdc ?? charge.amount_usd),
+                    asset: d.asset ?? "USDC",
+                  }),
+                  t("payments.breb.check_memo", { memo: charge.detail.memo ?? "" }),
+                  t("payments.breb.check_address"),
+                ]}
+              />
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--color-border)]">
+              <span className="inline-flex items-start gap-2 text-xs text-[var(--color-fg-muted)] min-w-0 flex-1 basis-56" role="status">
+                {stopped === "idle" ? (
+                  <>
+                    <Clock className="w-3 h-3 mt-0.5 shrink-0" aria-hidden />
+                    {t("payments.breb.auto_stopped")}
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="w-3 h-3 mt-0.5 shrink-0 animate-spin" aria-hidden />
+                    {watch?.manual
+                      ? t("payments.breb.searching", { time: clock(watch.until) })
+                      : t("payments.breb.waiting_onchain")}
+                  </>
+                )}
+              </span>
+              <Button
+                size="sm"
+                onClick={searchDeposit}
+                disabled={verifyDeposit.isPending || !!watch?.manual}
+                data-kb-event="bre-b: verificar depósito"
+              >
+                {verifyDeposit.isPending || watch?.manual
+                  ? t("payments.breb.verifying_short")
+                  : t("payments.breb.already_sent_verify")}
+              </Button>
+            </div>
+          )}
+          {verifyDeposit.isError && stopped !== "not_seen" && (
+            <ErrorState
+              compact
+              error={verifyDeposit.error}
+              title={t("payments.breb.verify_failed_title")}
+              onRetry={searchDeposit}
+              retrying={verifyDeposit.isPending}
+            />
+          )}
           <p className="text-xs text-[var(--color-fg-subtle)]">
             {t("payments.breb.deposit_note", { network: d.network ?? "Stellar" })}
           </p>
@@ -353,10 +458,21 @@ export function BrebTopup() {
           </div>
 
           <div className="flex items-center justify-between gap-3 pt-3 border-t border-[var(--color-border)]">
-            <span className="inline-flex items-center gap-2 text-xs text-[var(--color-fg-muted)]">
-              <RefreshCw className="w-3 h-3 animate-spin" />
-              {t("payments.breb.waiting_payment")}
-            </span>
+            {stopped === "idle" ? (
+              // Se llegó al tope de la espera: ya no se consulta sola.
+              <span className="inline-flex flex-wrap items-center gap-2 text-xs text-[var(--color-fg-muted)]" role="status">
+                <Clock className="w-3 h-3 shrink-0" aria-hidden />
+                {t("payments.breb.qr_stopped")}
+                <button type="button" className="underline hover:text-[var(--color-fg)]" onClick={resumeWatch}>
+                  {t("payments.breb.qr_resume")}
+                </button>
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-2 text-xs text-[var(--color-fg-muted)]" role="status">
+                <RefreshCw className="w-3 h-3 animate-spin" aria-hidden />
+                {t("payments.breb.waiting_payment")}
+              </span>
+            )}
             <Button size="sm" onClick={() => simulate.mutate(charge.id)} disabled={simulate.isPending} data-kb-event="bre-b: simular pago">
               {simulate.isPending
                 ? t("payments.breb.simulating")

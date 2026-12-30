@@ -20,6 +20,7 @@ import { api, type PreparedTx, type SpendStatus } from "@/lib/api";
 import { PayWalletBody, type PayWalletSigner } from "./PayWalletBody";
 import { DepositCard } from "./DepositCard";
 import { registerPrivySign } from "@/lib/wallet-sign";
+import { SignatureRejectedError } from "@/lib/wallet-errors";
 
 type SubmitBody = { hash: string; signature: string } | { xdr: string };
 
@@ -76,10 +77,11 @@ function usePrivySigner(email: string) {
       pending.current = null;
     },
     onError: (err) => {
-      // Cerrar el modal no es un error: el usuario simplemente se arrepintió.
+      // Cerrar el modal no es un error: el usuario simplemente se arrepintió. No llegó a firmar nada,
+      // así que se trata igual que rechazar la firma (aviso, sin envío, con reintento).
       const e =
         String(err) === "exited_auth_flow"
-          ? Object.assign(new Error("cancelled"), { name: "Cancelled" })
+          ? new SignatureRejectedError(err)
           : new Error(t("paywallet.err_login", { code: String(err) }));
       pending.current?.reject(e);
       pending.current = null;
