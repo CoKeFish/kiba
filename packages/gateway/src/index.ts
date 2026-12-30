@@ -56,6 +56,7 @@ import { assertTopupAllowed, creditStatus, expireCredits, getBalance, getTransac
 import { defaultLimitLamports, defaultLimitProblem, fmtUsd, limitMode } from './limits';
 import { loadSession, requireAuth, wantsJson } from './http-auth';
 import { mountAccountRoutes } from './account-http';
+import { guardAsyncRoutes, routeErrors } from './async-routes';
 import { mountAdminRoutes } from './admin-http';
 import { asksRating, mountCallRoutes } from './calls-http';
 import { mountCredentialRoutes } from './credentials-http';
@@ -151,6 +152,9 @@ import {
 const PORT = Number(process.env.PORT) || 8000;
 
 const app = express();
+// Antes de registrar nada: el fallo de cualquier ruta asíncrona llega a `routeErrors` (al final
+// de este archivo) y esa petición recibe un error. Sin esto, Express 4 no se entera y el proceso termina.
+guardAsyncRoutes(app);
 // Detrás de un reverse proxy con TLS terminado (Traefik en Coolify, proxy de Railway):
 // confiar en X-Forwarded-* del primer hop para que req.protocol/req.secure sean correctos.
 app.set('trust proxy', 1);
@@ -1688,6 +1692,9 @@ try {
 } catch {
   /* noop */
 }
+
+// Manejador final de errores (async-routes.ts). Va después de la última ruta.
+app.use(routeErrors);
 
 // Arranque: crea/asegura el schema Postgres ANTES de escuchar. Si initDb falla
 // (DATABASE_URL ausente/incorrecto, Postgres inalcanzable), no arrancamos.
