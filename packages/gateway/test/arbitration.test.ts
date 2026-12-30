@@ -1501,7 +1501,7 @@ test('290 · reclamo sobre un servicio propio: no hay a quién preguntarle, pasa
   assert.equal((await listClaimsOfUser(both, 50, at))[0].stage, 'kiba');
   // En su bandeja de publicador lo ve, pero no puede responderlo.
   const [mine] = await listClaimsForPublisher(both, 100, at);
-  assert.deepEqual([mine.id, mine.canRespond, mine.stage], [c.id, false, 'kiba']);
+  assert.deepEqual([mine.id, mine.canRespond, mine.stage, mine.publisherResponse], [c.id, false, 'kiba', 'not_asked']);
   for (const response of ['accept', 'partial', 'reject'] as const) {
     await assert.rejects(respondToClaim(both, c.id, { response, amount: USDC(1), note: PUB_SAYS }, at + 60), fails(409, 'self_claim'));
   }
@@ -1511,7 +1511,7 @@ test('290 · reclamo sobre un servicio propio: no hay a quién preguntarle, pasa
   // No lo decide quien es parte; sí otra cuenta, y sin esperar 48 horas.
   await assert.rejects(decideClaim(both, c.id, { decision: 'refund', note: WHY }, at + 60), fails(403, 'party_cannot_decide'));
   const [q] = await listClaimsForAdmin(admin, 100, at + 60);
-  assert.deepEqual([q.selfClaim, q.canDecide, q.stage], [true, true, 'kiba']);
+  assert.deepEqual([q.selfClaim, q.canDecide, q.stage, q.publisherResponse], [true, true, 'kiba', 'not_asked']);
   const d = await decideClaim(admin, c.id, { decision: 'reject', note: WHY }, at + 60);
   assert.deepEqual([d.status, d.decidedBy, d.summaryRejection], ['rejected', 'kiba', false]);
   assert.equal((await publicDecisions()).decisions[0].publisher, 'not_asked');
@@ -1816,13 +1816,23 @@ test('303 · un texto con algo escondido: lo que no se ve se quita antes de guar
   // Rellenar con lo que no se ve no hace llegar al mínimo, ni cuenta como texto.
   const again = async (reason: string) =>
     fileClaim(s.buyer, { transactionId: (await paidCall(s.buyer, 'traductor', 1)).transactionId, category: 'not_delivered', reason }, at);
-  const padded = ['a' + '\u200d'.repeat(9), '\u3164'.repeat(12), 'a' + '\u2800'.repeat(12), tagged('texto que nadie ve pero suma'), 'no' + '\u200c\u200d'.repeat(10)];
+  const padded = [
+    'a' + '\u200d'.repeat(9),
+    '\u3164'.repeat(12),
+    'a' + '\u2800'.repeat(12),
+    tagged('texto que nadie ve pero suma'),
+    'no' + '\u200c\u200d'.repeat(10),
+    // Seis letras con una unión entre cada par: once caracteres, seis a la vista.
+    'a\u200db\u200dc\u200dd\u200de\u200df',
+  ];
   for (const reason of padded) await assert.rejects(again(reason), fails(400, 'invalid_text'), JSON.stringify(reason));
   // Lo que sí cambia lo que se ve se conserva: la unión del persa y los emojis compuestos.
   const persian = 'می\u200cخواهم پولم برگردد لطفا';
   const family = 'No llegó nada 👩\u200d❤\ufe0f\u200d👨 gracias';
   assert.equal((await again(persian)).reason, persian);
   assert.equal((await again(family)).reason, family);
+  // Al principio del texto una unión no une nada: se quita.
+  assert.equal((await again('\u200d\u200c Reclamo que empieza con uniones')).reason, 'Reclamo que empieza con uniones');
   // Una tira de uniones no puede llevar un mensaje: quedan dos como mucho.
   assert.equal((await again('Reclamo normal' + '\u200c\u200d\u200c\u200c\u200d\u200d\u200c' + ' y sigue')).reason, 'Reclamo normal\u200c\u200d y sigue');
 });
