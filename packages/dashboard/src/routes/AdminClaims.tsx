@@ -3,6 +3,9 @@
  *
  * Cada reclamo se rechaza o se devuelve, todo o una parte. Lo devuelto vuelve al usuario por
  * donde pagó y se descuenta de la ganancia retenida del publicador.
+ *
+ * Debajo va la lista de las cuentas administradoras, con la fecha en que se creó cada una, para
+ * que quien administra pueda ver si hay alguna que no reconoce.
  */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -13,7 +16,7 @@ import { Loader2 } from "lucide-react";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { api, type Claim } from "@/lib/api";
+import { api, type AdminAccount, type Claim } from "@/lib/api";
 import { serviceToName } from "@/lib/serviceNames";
 import { useAuth } from "@/lib/auth";
 import { formatUsd, lamportsToUsd } from "@/lib/format";
@@ -85,7 +88,63 @@ export default function AdminClaims() {
           </CardBody>
         </Card>
       )}
+
+      <AdminAccountsCard />
     </div>
+  );
+}
+
+/** Las cuentas administradoras que hay y desde cuándo existe cada una. */
+function AdminAccountsCard() {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const { data, isLoading, isError } = useQuery({
+    queryKey: ["admin-accounts"],
+    queryFn: api.adminAccounts,
+    enabled: Boolean(user?.is_admin),
+  });
+  const row = (a: AdminAccount) => (
+    <li key={a.id} className="py-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span className="break-all">{a.email}</span>
+      <span className="text-xs text-[var(--color-fg-muted)] ml-auto">
+        {t("admin_claims.accounts.created", { date: format(new Date(a.createdAt * 1000), "yyyy-MM-dd") })}
+      </span>
+    </li>
+  );
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t("admin_claims.accounts.title")}</CardTitle>
+        <CardDescription>{t("admin_claims.accounts.desc")}</CardDescription>
+      </CardHeader>
+      <CardBody className="space-y-4 text-sm">
+        {isLoading && <p className="text-[var(--color-fg-muted)]">{t("admin_claims.loading")}</p>}
+        {isError && <p className="text-[var(--color-danger)]">{t("admin_claims.accounts.error")}</p>}
+        {data && <ul className="divide-y divide-[var(--color-border)]">{data.admins.map(row)}</ul>}
+        {data && data.duplicates.length > 0 && (
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="warning">{t("admin_claims.accounts.duplicates_badge")}</Badge>
+              <span>{t("admin_claims.accounts.duplicates_desc")}</span>
+            </div>
+            <ul className="divide-y divide-[var(--color-border)]">{data.duplicates.map(row)}</ul>
+          </div>
+        )}
+        {data && data.withoutAccount.length > 0 && (
+          <div className="space-y-1">
+            <p>{t("admin_claims.accounts.without_account")}</p>
+            <ul className="text-[var(--color-fg-muted)]">
+              {data.withoutAccount.map((email) => (
+                <li key={email} className="break-all">
+                  {email}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </CardBody>
+    </Card>
   );
 }
 

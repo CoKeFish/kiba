@@ -105,9 +105,15 @@ test('index.ts monta las rutas después de leer la sesión y responde 429 en las
   assert.equal((callRoute.match(/sendLimitError\(err, res\)/g) ?? []).length, 2, '/v1/call: servicio de Kiba y servicio externo');
   const x402Route = s.slice(s.indexOf("app.post('/v1/x402/call'"));
   assert.ok(x402Route.indexOf('sendLimitError(err, res)') >= 0, '/v1/x402/call');
-  // La cookie de sesión solo se emite al entrar con contraseña (signup y login).
-  assert.equal((s.match(/res\.cookie\('session'/g) ?? []).length, 2);
-  assert.deepEqual(where(/res\.cookie\('session'/), ['index.ts']);
+  // La cookie de sesión solo se emite al entrar con contraseña: el registro y el inicio de sesión
+  // (account-http.ts), los dos por la misma función.
+  assert.deepEqual(where(/res\.cookie\('session'/), ['account-http.ts']);
+  const account = src('account-http.ts');
+  assert.equal((account.match(/res\.cookie\('session'/g) ?? []).length, 1);
+  assert.equal((account.match(/startSession\(res, /g) ?? []).length, 2);
+  assert.deepEqual(where(/\bstartSession\(/), ['account-http.ts']);
+  const accounts = s.indexOf('mountAccountRoutes(app)');
+  assert.ok(accounts > session, 'orden: loadSession → mountAccountRoutes');
 });
 
 test('un rechazo por límite no cuenta como fallo del servicio', () => {

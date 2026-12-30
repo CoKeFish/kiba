@@ -9,6 +9,7 @@
  * Los `?` (estilo SQLite) se convierten a `$1..$n` (estilo pg) automáticamente en el wrapper.
  */
 import pg from 'pg';
+import { EMAIL_KEY_SQL } from './emails';
 
 const { Pool, types } = pg;
 
@@ -114,6 +115,50 @@ let initPromise: Promise<void> | null = null;
 export function initDb(): Promise<void> {
   if (!initPromise) initPromise = runInit();
   return initPromise;
+}
+
+/**
+ * Índice único sobre el correo sin contar mayúsculas ni espacios (ver emails.ts). Respalda la
+ * comprobación que hace el registro. Si la base ya tiene dos cuentas con el mismo correo, el índice
+ * no se puede crear: se avisa y el arranque sigue, porque el registro no depende de él. Tampoco se
+ * cae el arranque si la base no deja crearlo por otra razón: nunca lanza un error.
+ *
+ * `run` es la forma de hablar con la base; se puede cambiar para probar qué pasa cuando falla.
+ */
+export async function ensureEmailIndex(
+  run: (sql: string) => Promise<{ rows: unknown[] }> = (sql) => pool.query(sql),
+): Promise<{ unique: boolean; repeated: number }> {
+  const create = () => run(`CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email_key ON users ((${EMAIL_KEY_SQL}))`);
+  const failed = (err: unknown) => {
+    console.error('[db] no se pudo crear el índice único del correo:', (err as Error).message);
+    return { unique: false, repeated: 0 };
+  };
+  try {
+    await create();
+    return { unique: true, repeated: 0 };
+  } catch (err) {
+    if ((err as { code?: string }).code !== '23505') return failed(err);
+    let repeated: number;
+    try {
+      const r = await run(`SELECT COUNT(*)::int AS n FROM (SELECT 1 FROM users GROUP BY ${EMAIL_KEY_SQL} HAVING COUNT(*) > 1) repetidos`);
+      repeated = Number((r.rows[0] as { n: number }).n);
+    } catch (countErr) {
+      return failed(countErr);
+    }
+    if (repeated === 0) {
+      // No hay repetidos: otro proceso estaba creando el mismo índice a la vez. Ya debe existir.
+      try {
+        await create();
+        return { unique: true, repeated: 0 };
+      } catch (again) {
+        return failed(again);
+      }
+    }
+    console.warn(
+      `[db] ${repeated} correo(s) tienen más de una cuenta (cambian solo mayúsculas o espacios): no se creó el índice único del correo. El registro sigue rechazando los correos repetidos.`,
+    );
+    return { unique: false, repeated };
+  }
 }
 
 async function runInit(): Promise<void> {
@@ -352,6 +397,7 @@ async function runInit(): Promise<void> {
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_publisher INTEGER NOT NULL DEFAULT 0`,
   );
   await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS publisher_name TEXT`);
+  await ensureEmailIndex();
   await pool.query(
     `ALTER TABLE users ADD COLUMN IF NOT EXISTS auto_settle INTEGER NOT NULL DEFAULT 0`,
   );

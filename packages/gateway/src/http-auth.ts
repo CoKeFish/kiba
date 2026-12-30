@@ -24,6 +24,11 @@ declare global {
   }
 }
 
+/** ¿El cliente espera JSON (el panel, un script) y no una página (los formularios del gateway)? */
+export function wantsJson(req: Request): boolean {
+  return req.is('application/json') !== false || req.accepts(['html', 'json']) === 'json';
+}
+
 export function loadSession(req: Request, _res: Response, next: NextFunction) {
   const cookie = req.cookies?.session;
   // cookie-parser convierte un valor `j:{…}` en un objeto: eso no es una sesión.

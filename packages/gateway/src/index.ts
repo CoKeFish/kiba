@@ -25,14 +25,7 @@ import {
   subCallsField,
 } from './results';
 import { fileDto, filesForResult, initFilesDir, sendResultFile } from './files';
-import {
-  authenticate,
-  createUser,
-  getUser,
-  setAutoSettle,
-  setPublisher,
-  signJwt,
-} from './auth';
+import { getUser, setAutoSettle, setPublisher } from './auth';
 import {
   authorizeSession,
   createOAuthSession,
@@ -65,7 +58,11 @@ import {
 } from './external';
 import { assertTopupAllowed, creditStatus, expireCredits, getBalance, getTransactions, lamportsToUsd, topup } from './billing';
 import { defaultLimitLamports, defaultLimitProblem, fmtUsd, limitMode } from './limits';
-import { loadSession, requireAuth } from './http-auth';
+import { loadSession, requireAuth, wantsJson } from './http-auth';
+import { mountAccountRoutes } from './account-http';
+import { guardAsyncRoutes, routeErrors } from './async-routes';
+import { mountAdminRoutes } from './admin-http';
+import { adminAccountsWarnings, adminEmails } from './admins';
 import { mountLimitRoutes, sendLimitError } from './limits-http';
 import {
   getPaymentProvider,
@@ -112,16 +109,11 @@ import {
 import {
   claimInfoForTransactions,
   createClaim,
-  isAdminEmail,
-  listClaimsForAdmin,
   listClaimsOfUser,
   listHoldsOfPublisher,
-  resolveClaim,
   retentionEnabled,
   runRetentionJob,
-  setPublisherTrustByEmail,
   RETENTION_DAYS,
-  type Trust,
 } from './retention';
 import {
   channelsEnabled,
@@ -139,7 +131,7 @@ import {
   getOnChainBalance,
   getUserBalances,
 } from './wallets';
-import { ASSET, ASSET_USD_RATE, BASE_UNITS_PER_TOKEN, explorerTxUrl } from './chain';
+import { ASSET, ASSET_USD_RATE, BASE_UNITS_PER_TOKEN, explorerTxUrl, usdcBody } from './chain';
 import { BASE_UNIT_NAME } from './wallets';
 import { PLATFORM_FEE_BPS, BPS_DENOMINATOR } from 'kiba-sdk';
 import {
@@ -170,6 +162,9 @@ import {
 const PORT = Number(process.env.PORT) || 8000;
 
 const app = express();
+// Antes de registrar nada: el fallo de cualquier ruta asíncrona llega a `routeErrors` (al final
+// de este archivo) y esa petición recibe un error. Sin esto, Express 4 no se entera y el proceso termina.
+guardAsyncRoutes(app);
 // Detrás de un reverse proxy con TLS terminado (Traefik en Coolify, proxy de Railway):
 // confiar en X-Forwarded-* del primer hop para que req.protocol/req.secure sean correctos.
 app.set('trust proxy', 1);
@@ -245,10 +240,6 @@ function requireSession(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-function wantsJson(req: Request): boolean {
-  return req.is('application/json') !== false || req.accepts(['html', 'json']) === 'json';
-}
-
 app.use(loadSession);
 
 // ═══════════════════════════════════════════════════════════════
@@ -276,70 +267,13 @@ app.get('/signup', (req, res) => {
   res.send(signupView(undefined, req.query.next as string | undefined));
 });
 
-app.post('/signup', async (req, res) => {
-  const json = wantsJson(req);
-  const { email, password } = req.body;
-  const next_url = (req.query.next as string) || '/dashboard';
-  const fail = (status: number, msg: string) => {
-    if (json) return res.status(status).json({ error: msg });
-    return res.status(status).send(signupView(msg, req.query.next as string | undefined));
-  };
-
-  if (!email || !password) return fail(400, 'Email y contraseña requeridos');
-  if (password.length < 6) return fail(400, 'Mínimo 6 caracteres');
-
-  const result = await createUser(email, password);
-  if ('error' in result) return fail(400, result.error);
-
-  const token = signJwt({ id: result.id, email: result.email });
-  res.cookie('session', token, { httpOnly: true, sameSite: 'lax', maxAge: 30 * 24 * 60 * 60 * 1000 });
-
-  if (json) {
-    return res.json({
-      user: {
-        id: String(result.id),
-        email: result.email,
-        balance_lamports: result.balance_lamports,
-        is_publisher: !!result.is_publisher,
-        publisher_name: result.publisher_name ?? null,
-        created_at: result.created_at,
-      },
-    });
-  }
-  res.redirect(next_url);
-});
+// POST /signup, POST /login y GET /v1/me viven en account-http.ts.
+mountAccountRoutes(app);
 
 // ─── Login ─────────────────────────────────────────────────────
 
 app.get('/login', (req, res) => {
   res.send(loginView(undefined, req.query.next as string | undefined));
-});
-
-app.post('/login', async (req, res) => {
-  const json = wantsJson(req);
-  const { email, password } = req.body;
-  const next_url = (req.query.next as string) || '/dashboard';
-  const user = await authenticate(email, password);
-  if (!user) {
-    if (json) return res.status(401).json({ error: 'Email o contraseña incorrectos' });
-    return res.status(401).send(loginView('Email o contraseña incorrectos', next_url));
-  }
-  const token = signJwt({ id: user.id, email: user.email });
-  res.cookie('session', token, { httpOnly: true, sameSite: 'lax', maxAge: 30 * 24 * 60 * 60 * 1000 });
-
-  if (json) {
-    return res.json({
-      user: {
-        id: String(user.id),
-        email: user.email,
-        balance_lamports: user.balance_lamports,
-        is_publisher: !!user.is_publisher,
-        publisher_name: user.publisher_name ?? null,
-        created_at: user.created_at,
-      },
-    });
-  }
-  res.redirect(next_url);
 });
 
 app.get('/logout', (_req, res) => {
@@ -854,37 +788,6 @@ app.all('/mcp', mcpBearer, (req, res) => {
 // ═══════════════════════════════════════════════════════════════
 //   API endpoints (Bearer auth)
 // ═══════════════════════════════════════════════════════════════
-
-app.get('/v1/me', requireAuth, async (req, res) => {
-  const user = await getUser(req.bearerUser!.id);
-  if (!user) return res.status(404).json({ error: 'user not found' });
-  const balances = await getUserBalances(user.id);
-  res.json({
-    id: String(user.id),
-    email: user.email,
-    is_publisher: !!user.is_publisher,
-    publisher_name: user.publisher_name ?? null,
-    is_admin: isAdminEmail(user.email),
-    // Chain context (preferido para integraciones nuevas).
-    asset: balances.asset,
-    base_unit_name: balances.baseUnitName,
-    balance_base_units: balances.creditBaseUnits,
-    balance_usd: balances.creditUsd,
-    wallet_base_units: balances.walletBaseUnits,
-    wallet_asset_amount: balances.walletAssetAmount,
-    wallet_usd: balances.walletUsd,
-    total_base_units: balances.totalBaseUnits,
-    total_asset_amount: balances.totalAssetAmount,
-    total_usd: balances.totalUsd,
-    // Legacy (deprecated): mismos valores que los *_base_units / *_asset_amount.
-    balance_lamports: balances.creditLamports,
-    wallet_lamports: balances.walletLamports,
-    wallet_sol: balances.walletSol,
-    total_lamports: balances.totalLamports,
-    total_sol: balances.totalSol,
-    created_at: user.created_at,
-  });
-});
 
 // ─── Límite diario de gasto (limits.ts): GET y PUT /v1/limits ───────────────
 mountLimitRoutes(app);
@@ -1545,14 +1448,6 @@ app.get('/v1/spend', requireAuth, async (req, res) => {
   }
 });
 
-/** Monto en USDC del body → unidades base; undefined si no viene. */
-function usdcBody(v: unknown): number | undefined {
-  if (v === undefined || v === null || v === '') return undefined;
-  const n = Math.round(Number(v) * BASE_UNITS_PER_TOKEN);
-  if (!Number.isFinite(n) || n < 0) throw new Error('monto inválido');
-  return n;
-}
-
 /** Crea la cuenta (si no existe) y devuelve la trustline de USDC a firmar, o `ready`. */
 app.post('/v1/spend/activate', requireAuth, async (req, res) => {
   const { address, kind } = req.body ?? {};
@@ -1593,12 +1488,6 @@ app.post('/v1/spend/submit', requireAuth, async (req, res) => {
 
 // ─── Retención de ganancias y reclamos (retention.ts) ──
 
-/** Solo cuentas cuyo correo está en ADMIN_EMAILS. */
-function requireAdmin(req: Request, res: Response, next: NextFunction) {
-  if (!isAdminEmail(req.bearerUser?.email)) return res.status(403).json({ error: 'solo administradores' });
-  next();
-}
-
 /** Reclamos del usuario. */
 app.get('/v1/claims', requireAuth, async (req, res) => {
   res.json(await listClaimsOfUser(req.bearerUser!.id));
@@ -1625,39 +1514,8 @@ app.post('/v1/claims', requireAuth, async (req, res) => {
   }
 });
 
-/** Cola de reclamos para quien los resuelve. */
-app.get('/v1/admin/claims', requireAuth, requireAdmin, async (_req, res) => {
-  res.json(await listClaimsForAdmin());
-});
-
-/** Resolver un reclamo: rechazarlo, o devolver todo o parte (`amount` en USDC). */
-app.post('/v1/admin/claims/:id/resolve', requireAuth, requireAdmin, async (req, res) => {
-  const { decision, amount, note } = req.body ?? {};
-  if (decision !== 'reject' && decision !== 'refund') return res.status(400).json({ error: 'decision inválida' });
-  try {
-    res.json(
-      await resolveClaim(req.bearerUser!.id, Number(req.params.id), {
-        decision,
-        amount: decision === 'refund' ? usdcBody(amount) : undefined,
-        note: typeof note === 'string' ? note : undefined,
-      }),
-    );
-  } catch (err) {
-    res.status(400).json({ error: (err as Error).message });
-  }
-});
-
-/** Cambia la confianza en un publicador, que decide cuántos días espera su ganancia. */
-app.post('/v1/admin/publishers/trust', requireAuth, requireAdmin, async (req, res) => {
-  const { email, trust } = req.body ?? {};
-  if (typeof email !== 'string') return res.status(400).json({ error: 'email requerido' });
-  try {
-    await setPublisherTrustByEmail(email, trust as Trust);
-    res.json({ ok: true, email: email.trim(), trust, retentionDays: RETENTION_DAYS[trust as Trust] });
-  } catch (err) {
-    res.status(400).json({ error: (err as Error).message });
-  }
-});
+// La cola de reclamos y la confianza en los publicadores (/v1/admin/*) viven en admin-http.ts.
+mountAdminRoutes(app);
 
 /** Retenciones de los servicios del publicador: cuánto, en qué escrow y cuándo se libera. */
 app.get('/v1/publisher/holds', requireAuth, async (req, res) => {
@@ -1967,6 +1825,9 @@ try {
   /* noop */
 }
 
+// Manejador final de errores (async-routes.ts). Va después de la última ruta.
+app.use(routeErrors);
+
 // Arranque: crea/asegura el schema Postgres ANTES de escuchar. Si initDb falla
 // (DATABASE_URL ausente/incorrecto, Postgres inalcanzable), no arrancamos.
 void initDb()
@@ -1996,6 +1857,13 @@ void initDb()
       console.log(`  límite diario: modo ${limitMode()}, por defecto ${fmtUsd(defaultLimitLamports())} USD por cuenta`);
       const limitProblem = defaultLimitProblem();
       if (limitProblem) console.warn(`  [límite] AVISO: ${limitProblem}`);
+      // Solo cantidades: los correos de los administradores no se escriben en el registro.
+      void adminAccountsWarnings()
+        .then((warnings) => {
+          console.log(`  administradores: ${adminEmails().length} correo(s) en ADMIN_EMAILS`);
+          for (const w of warnings) console.warn(`  [admin] AVISO: ${w}`);
+        })
+        .catch((err) => console.warn('[admin] no se pudo revisar la lista de administradores:', (err as Error).message));
     });
   })
   .catch((err) => {
