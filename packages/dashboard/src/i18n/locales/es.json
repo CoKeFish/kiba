@@ -1460,5 +1460,23 @@
       "admin_body": "Reclamos es solo para el equipo que administra Kiba. Tu cuenta funciona con normalidad.",
       "back": "Volver al Resumen"
     }
+  },
+  "errors": {
+    "load_title": "No pudimos cargar esta información",
+    "forbidden_title": "No tienes permiso para ver esto",
+    "generic": "Algo salió mal. Vuelve a intentarlo.",
+    "with_detail": "{{message}} (Detalle: {{detail}})",
+    "forbidden": "Tu cuenta no tiene permiso para esto.",
+    "session": "Tu sesión se cerró. Inicia sesión de nuevo para continuar.",
+    "not_found": "No encontramos lo que buscabas. Puede que ya no exista.",
+    "rate_limited": "Hubo demasiados intentos seguidos. Espera un momento y vuelve a intentarlo.",
+    "server": "Kiba tuvo un problema al responder. No es algo que hayas hecho tú: vuelve a intentarlo en un momento.",
+    "daily_limit": "Llegaste a tu límite diario de gasto, así que esta llamada no se hizo ni se cobró. El límite se renueva a las {{time}}. Puedes cambiarlo en Configuración → Facturación.",
+    "daily_limit_no_time": "Llegaste a tu límite diario de gasto, así que esta llamada no se hizo ni se cobró. Puedes cambiarlo en Configuración → Facturación.",
+    "price_over_limit": "Esta llamada cuesta más que tu límite diario de gasto, así que no se hizo ni se cobró. Para usarla, sube el límite en Configuración → Facturación.",
+    "signature_rejected": "No se firmó la operación en tu wallet, así que no se envió ni se cobró nada. Puedes volver a intentarlo cuando quieras.",
+    "crash_title": "Algo se rompió al mostrar esta página",
+    "crash_body": "No es algo que hayas hecho tú. Recarga la página; si vuelve a pasar, vuelve al Resumen.",
+    "crash_reload": "Recargar la página"
   }
 }

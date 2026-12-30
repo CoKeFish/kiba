@@ -5,6 +5,7 @@ import { BrowserRouter } from "react-router-dom";
 import App from "./App";
 import { AuthProvider } from "@/lib/auth";
 import { ModeProvider } from "@/lib/mode";
+import { ErrorBoundary } from "@/components/states/ErrorBoundary";
 import { medirUso } from "@/lib/uso";
 import "./i18n";
 import "./styles/globals.css";
@@ -46,6 +47,7 @@ const queryClient = new QueryClient({
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
+    <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <AuthProvider>
@@ -55,5 +57,6 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
+    </ErrorBoundary>
   </React.StrictMode>,
 );

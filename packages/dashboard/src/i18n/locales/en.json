@@ -1460,5 +1460,23 @@
       "admin_body": "Claims is only for the team that runs Kiba. Your account works as usual.",
       "back": "Back to Overview"
     }
+  },
+  "errors": {
+    "load_title": "We couldn't load this information",
+    "forbidden_title": "You don't have permission to see this",
+    "generic": "Something went wrong. Try again.",
+    "with_detail": "{{message}} (Detail: {{detail}})",
+    "forbidden": "Your account doesn't have permission for this.",
+    "session": "Your session was closed. Sign in again to continue.",
+    "not_found": "We couldn't find what you were looking for. It may no longer exist.",
+    "rate_limited": "There were too many attempts in a row. Wait a moment and try again.",
+    "server": "Kiba had a problem responding. It's not something you did: try again in a moment.",
+    "daily_limit": "You reached your daily spending limit, so this call wasn't made or charged. The limit resets at {{time}}. You can change it in Settings → Billing.",
+    "daily_limit_no_time": "You reached your daily spending limit, so this call wasn't made or charged. You can change it in Settings → Billing.",
+    "price_over_limit": "This call costs more than your daily spending limit, so it wasn't made or charged. To use it, raise the limit in Settings → Billing.",
+    "signature_rejected": "The operation wasn't signed in your wallet, so nothing was sent or charged. You can try again whenever you want.",
+    "crash_title": "Something broke while showing this page",
+    "crash_body": "It's not something you did. Reload the page; if it happens again, go back to Overview.",
+    "crash_reload": "Reload the page"
   }
 }

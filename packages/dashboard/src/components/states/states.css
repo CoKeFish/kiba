@@ -206,3 +206,127 @@
     padding-right: 80px;
   }
 }
+
+/* ── Error de una consulta, con reintento ── */
+.kb-error {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px;
+  margin: 16px;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 45%, transparent);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--color-danger) 8%, transparent);
+  color: var(--color-fg);
+}
+
+.kb-error--compact {
+  gap: 10px;
+  padding: 12px 14px;
+  margin: 0;
+  border-radius: 12px;
+}
+
+.kb-error__icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  color: var(--color-danger);
+}
+
+.kb-error__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-fg-muted);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.kb-error__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-fg);
+}
+
+.kb-error--compact .kb-error__title {
+  font-size: 13px;
+}
+
+/* ── Carga ── */
+.kb-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 40px 16px;
+  font-family: var(--font-sans);
+  font-size: 14px;
+  color: var(--color-fg-muted);
+}
+
+.kb-loading--compact {
+  justify-content: flex-start;
+  padding: 8px 0;
+  font-size: 13px;
+}
+
+.kb-loading__spin {
+  flex-shrink: 0;
+  animation: kb-spin 0.9s linear infinite;
+}
+
+@keyframes kb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Botones de la pantalla de estado cuando no se puede usar <Button> (la red de seguridad). */
+.kb-state__btn--primary {
+  height: 44px;
+  padding: 0 24px;
+  border-color: transparent;
+  background: var(--color-primary);
+  color: var(--color-primary-fg);
+  font-weight: 700;
+}
+
+.kb-state__btn--primary:hover:not(:disabled) {
+  background: var(--color-primary);
+  opacity: 0.9;
+}
+
+.kb-state__btn--link {
+  height: 44px;
+  padding: 0 20px;
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kb-loading__spin {
+    animation-duration: 2.4s;
+  }
+}
+
+@media (max-width: 480px) {
+  .kb-error {
+    flex-wrap: wrap;
+    margin: 12px;
+  }
+
+  .kb-error--compact {
+    margin: 0;
+  }
+
+  .kb-error__text {
+    flex-basis: calc(100% - 40px);
+  }
+}
