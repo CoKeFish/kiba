@@ -241,7 +241,8 @@
     "limit_zero_note": "With the limit at 0, no call gets paid.",
     "limit_not_enforced": "The limit isn't being applied in this environment.",
     "limit_err_invalid": "Enter a number between 0 and {{max}}.",
-    "limit_err_load": "Couldn't load the daily limit."
+    "limit_err_load": "Couldn't load the daily limit.",
+    "limit_err_forbidden": "You don't have permission to view or change this limit. Only the account owner can do it, from this dashboard."
   },
   "payments": {
     "breb": {
@@ -1429,6 +1430,35 @@
           ]
         }
       ]
+    }
+  },
+  "states": {
+    "retry": "Try again",
+    "retrying": "Trying again…",
+    "restored": "Connection restored. Updating what you see.",
+    "offline": {
+      "title": "No internet connection",
+      "body": "What you see may be out of date. When the connection returns, the dashboard updates itself.",
+      "error": "There is no internet connection. Check your network and try again."
+    },
+    "unreachable": {
+      "title": "We couldn't reach Kiba",
+      "body": "Your connection works, but Kiba isn't responding. Try again in a moment.",
+      "error": "We couldn't reach Kiba. Try again in a moment."
+    },
+    "open_failed": {
+      "title": "We couldn't open your dashboard",
+      "offline": "There is no internet connection. As soon as it returns, we'll try again for you.",
+      "unreachable": "Kiba isn't responding right now. Try again in a moment."
+    },
+    "session_expired": {
+      "title": "Your session was closed",
+      "body": "This happens when it has been open for a long time or when you sign out in another tab. Sign in and you'll pick up where you left off."
+    },
+    "no_access": {
+      "title": "You don't have permission to view this page",
+      "admin_body": "Claims is only for the team that runs Kiba. Your account works as usual.",
+      "back": "Back to Overview"
     }
   }
 }

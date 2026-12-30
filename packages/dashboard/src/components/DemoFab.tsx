@@ -200,6 +200,7 @@ function DemoFabInner() {
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         data-kb-event="demo: abrir o cerrar panel"
+        data-demo-fab=""
         style={{
           position: "fixed",
           right: EDGE,

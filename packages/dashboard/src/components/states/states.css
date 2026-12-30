@@ -1,0 +1,208 @@
+/* ── Pantalla de estado (sin permiso, no se pudo abrir el panel) ── */
+.kb-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 48px 16px;
+}
+
+.kb-state--page {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--color-bg);
+}
+
+.kb-state__logo {
+  height: 32px;
+  width: auto;
+}
+
+.kb-state__card {
+  width: 100%;
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 36px 28px;
+  border: 1px solid var(--color-border);
+  border-radius: 24px;
+  background: var(--color-bg-card);
+  text-align: center;
+}
+
+.kb-state__icon {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-accent);
+  color: var(--color-primary);
+  margin-bottom: 4px;
+}
+
+.kb-state__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--color-fg);
+  text-wrap: balance;
+}
+
+.kb-state__body {
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--color-fg-muted);
+  text-wrap: pretty;
+}
+
+.kb-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+/* ── Aviso de conexión: abajo, por encima de todo (también de las ventanas) ── */
+.kb-conn {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 20px;
+  z-index: 90;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+.kb-conn__toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 560px;
+  padding: 12px 14px 12px 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--color-bg-elevated) 94%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.45);
+  color: var(--color-fg);
+  animation: kb-conn-in 0.22s ease-out;
+}
+
+.kb-conn__toast--warn {
+  border-color: color-mix(in srgb, var(--color-warning) 55%, transparent);
+}
+
+.kb-conn__toast--ok {
+  width: auto;
+  border-color: color-mix(in srgb, var(--color-success) 55%, transparent);
+}
+
+.kb-conn__icon {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.kb-conn__toast--warn .kb-conn__icon {
+  color: var(--color-warning);
+}
+
+.kb-conn__toast--ok .kb-conn__icon {
+  color: var(--color-success);
+}
+
+.kb-conn__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--color-fg-muted);
+}
+
+.kb-conn__text strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-fg);
+}
+
+.kb-conn__btn {
+  flex-shrink: 0;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-fg);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.kb-conn__btn:hover:not(:disabled) {
+  background: var(--color-accent);
+}
+
+.kb-conn__btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.kb-conn__btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@keyframes kb-conn-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kb-conn__toast {
+    animation: none;
+  }
+}
+
+/* Con la barra lateral fija, el aviso se centra en el contenido y no tapa el pie de la barra. */
+@media (min-width: 901px) {
+  body:has(.app-sidebar) .kb-conn {
+    padding-left: 272px;
+  }
+}
+
+@media (max-width: 640px) {
+  .kb-conn {
+    bottom: 12px;
+    padding: 0 12px;
+  }
+
+  .kb-state__card {
+    padding: 28px 20px;
+  }
+
+  /* Con el botón flotante de demostración en la esquina, el aviso le deja sitio. */
+  body:has([data-demo-fab]) .kb-conn {
+    padding-right: 80px;
+  }
+}

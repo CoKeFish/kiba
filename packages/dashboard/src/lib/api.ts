@@ -1,4 +1,30 @@
+import i18n from "@/i18n";
+import { isBrowserOffline, reportNetworkFailure, reportNetworkSuccess } from "@/lib/connection";
+
 const BASE = "/api";
+
+/**
+ * La petición no llegó a Kiba o Kiba no respondió: no hay red, o el gateway está caído.
+ * El mensaje ya viene en el idioma del panel, así que se puede mostrar tal cual.
+ */
+export class NetworkError extends Error {
+  /** true: el navegador no tiene red. false: hay red, pero Kiba no respondió. */
+  offline: boolean;
+  constructor(offline: boolean) {
+    super(i18n.t(offline ? "states.offline.error" : "states.unreachable.error"));
+    this.name = "NetworkError";
+    this.offline = offline;
+  }
+}
+
+/**
+ * Qué hacer cuando el gateway responde 401 (la sesión ya no vale). Lo registra `lib/auth.tsx`,
+ * que es quien sabe si había una sesión abierta.
+ */
+let onUnauthorized: (() => void) | null = null;
+export function setUnauthorizedHandler(handler: (() => void) | null) {
+  onUnauthorized = handler;
+}
 
 /**
  * Error del gateway. Sigue siendo un `Error` con su mensaje; además trae el estado HTTP y, cuando
@@ -31,26 +57,44 @@ async function request<T>(
   init: RequestInit = {},
   base = BASE,
 ): Promise<T> {
-  const res = await fetch(`${base}${path}`, {
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...(init.headers || {}),
-    },
-    ...init,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${base}${path}`, {
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...(init.headers || {}),
+      },
+      ...init,
+    });
+  } catch {
+    // `fetch` solo falla así cuando la petición no salió o no volvió: sin red o servidor caído.
+    reportNetworkFailure();
+    throw new NetworkError(isBrowserOffline());
+  }
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
     let code: string | undefined;
     let retryAt: number | undefined;
+    let fromGateway = false;
     try {
       const j = await res.json();
+      fromGateway = true;
       if (j.error) msg = j.error;
       if (typeof j.code === "string") code = j.code;
       if (typeof j.retryAt === "number") retryAt = j.retryAt;
     } catch {}
+    // 502, 503 o 504 sin cuerpo JSON: respondió el proxy, no el gateway. Para la persona es lo
+    // mismo que no poder conectar. (El gateway siempre acompaña sus errores con JSON.)
+    if (!fromGateway && [502, 503, 504].includes(res.status)) {
+      reportNetworkFailure();
+      throw new NetworkError(false);
+    }
+    reportNetworkSuccess();
+    if (res.status === 401) onUnauthorized?.();
     throw new ApiError(msg, res.status, code, retryAt);
   }
+  reportNetworkSuccess();
   if (res.status === 204) return undefined as T;
   return res.json();
 }

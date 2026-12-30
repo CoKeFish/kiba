@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { AppLayout } from "@/components/AppLayout";
 import Login from "@/routes/Login";
 import Signup from "@/routes/Signup";
@@ -24,14 +25,36 @@ import { PublisherGate } from "@/components/PublisherGate";
 import { SettingsDialog } from "@/components/dialogs/SettingsDialog";
 import { TutorialDialog } from "@/components/dialogs/TutorialDialog";
 import { TryDialog } from "@/components/dialogs/TryDialog";
+import { ConnectionBanner } from "@/components/states/ConnectionBanner";
+import { ConnectionScreen } from "@/components/states/ConnectionScreen";
 import { useAuth } from "@/lib/auth";
 
+// Mientras se comprueba la sesión.
+function Checking() {
+  const { t } = useTranslation();
+  return (
+    <div className="p-10 text-sm text-[var(--color-fg-muted)]" role="status">
+      {t("common.loading")}
+    </div>
+  );
+}
+
 function Protected({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, sessionExpired, checkFailed } = useAuth();
   const location = useLocation();
-  if (loading) return <div className="p-10 text-sm text-[var(--color-fg-muted)]">Loading…</div>;
+  if (loading) return <Checking />;
+  // No se pudo comprobar la sesión (sin red o Kiba no responde): no es lo mismo que no tenerla.
+  if (!user && checkFailed) return <ConnectionScreen />;
   // `from`: tras el login vuelve a la página pedida (p.ej. el link de un resultado guardado).
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  // `expired`: la sesión se cerró a mitad de uso y el acceso lo explica.
+  if (!user)
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ from: `${location.pathname}${location.search}`, expired: sessionExpired }}
+      />
+    );
   return <>{children}</>;
 }
 
@@ -40,8 +63,12 @@ function Protected({ children }: { children: React.ReactNode }) {
 // landing (cuyos CTAs apuntan a /login y /signup) parecía "perder la sesión".
 function GuestOnly({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
-  if (loading) return <div className="p-10 text-sm text-[var(--color-fg-muted)]">Loading…</div>;
-  if (user) return <Navigate to="/app" replace />;
+  const location = useLocation();
+  if (loading) return <Checking />;
+  // Si venía de una página del panel (`from`), vuelve a ella: sin esto, esta redirección le
+  // ganaba a la del formulario y siempre se acababa en el Resumen.
+  const from = (location.state as { from?: string } | null)?.from;
+  if (user) return <Navigate to={from?.startsWith("/app") ? from : "/app"} replace />;
   return <>{children}</>;
 }
 
@@ -54,6 +81,8 @@ function Moved({ to }: { to: string }) {
 
 export default function App() {
   return (
+    <>
+    <ConnectionBanner />
     <Routes>
       <Route path="/login" element={<GuestOnly><Login /></GuestOnly>} />
       <Route path="/signup" element={<GuestOnly><Signup /></GuestOnly>} />
@@ -111,5 +140,6 @@ export default function App() {
       <Route path="/" element={<Navigate to="/app" replace />} />
       <Route path="*" element={<Navigate to="/app" replace />} />
     </Routes>
+    </>
   );
 }

@@ -8,14 +8,15 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { Navigate } from "react-router-dom";
-import { Loader2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Loader2, Lock } from "lucide-react";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api, type Claim } from "@/lib/api";
 import { serviceToName } from "@/lib/serviceNames";
 import { useAuth } from "@/lib/auth";
+import { StateScreen } from "@/components/states/StateScreen";
 import { formatUsd, lamportsToUsd } from "@/lib/format";
 
 const inputClass =
@@ -24,6 +25,7 @@ const inputClass =
 export default function AdminClaims() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const navigate = useNavigate();
   const { data: claims = [], isLoading } = useQuery({
     queryKey: ["admin-claims"],
     queryFn: api.adminClaims,
@@ -31,7 +33,21 @@ export default function AdminClaims() {
     refetchInterval: 30_000,
   });
 
-  if (user && !user.is_admin) return <Navigate to="/app" replace />;
+  // Sin permiso: se explica y se ofrece una salida, en vez de devolver al Resumen sin decir nada.
+  if (user && !user.is_admin)
+    return (
+      <StateScreen
+        icon={<Lock size={26} />}
+        title={t("states.no_access.title")}
+        actions={
+          <Button size="lg" onClick={() => navigate("/app")}>
+            {t("states.no_access.back")}
+          </Button>
+        }
+      >
+        {t("states.no_access.admin_body")}
+      </StateScreen>
+    );
 
   const open = claims.filter((c) => c.status === "open");
   const closed = claims.filter((c) => c.status !== "open");

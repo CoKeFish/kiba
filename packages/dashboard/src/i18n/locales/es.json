@@ -241,7 +241,8 @@
     "limit_zero_note": "Con el límite en 0 no se paga ninguna llamada.",
     "limit_not_enforced": "En este entorno el límite no se está aplicando.",
     "limit_err_invalid": "Escribe un número entre 0 y {{max}}.",
-    "limit_err_load": "No se pudo cargar el límite diario."
+    "limit_err_load": "No se pudo cargar el límite diario.",
+    "limit_err_forbidden": "No tienes permiso para ver o cambiar este límite. Solo la persona dueña de la cuenta puede hacerlo, desde este panel."
   },
   "payments": {
     "breb": {
@@ -1429,6 +1430,35 @@
           ]
         }
       ]
+    }
+  },
+  "states": {
+    "retry": "Reintentar",
+    "retrying": "Reintentando…",
+    "restored": "Conexión restablecida. Actualizando lo que ves.",
+    "offline": {
+      "title": "Sin conexión a internet",
+      "body": "Lo que ves puede no estar al día. Cuando vuelva la conexión, el panel se actualiza solo.",
+      "error": "No hay conexión a internet. Revisa tu red y vuelve a intentarlo."
+    },
+    "unreachable": {
+      "title": "No pudimos conectar con Kiba",
+      "body": "Tu conexión funciona, pero Kiba no responde. Vuelve a intentarlo en un momento.",
+      "error": "No pudimos conectar con Kiba. Vuelve a intentarlo en un momento."
+    },
+    "open_failed": {
+      "title": "No pudimos abrir tu panel",
+      "offline": "No hay conexión a internet. En cuanto vuelva, lo intentamos de nuevo por ti.",
+      "unreachable": "Kiba no responde en este momento. Vuelve a intentarlo en un momento."
+    },
+    "session_expired": {
+      "title": "Tu sesión se cerró",
+      "body": "Pasa cuando lleva mucho tiempo abierta o cuando cierras sesión en otra pestaña. Inicia sesión y sigues donde estabas."
+    },
+    "no_access": {
+      "title": "No tienes permiso para ver esta página",
+      "admin_body": "Reclamos es solo para el equipo que administra Kiba. Tu cuenta funciona con normalidad.",
+      "back": "Volver al Resumen"
     }
   }
 }

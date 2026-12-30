@@ -7,7 +7,10 @@ import { AuthShell } from "@/components/auth/AuthShell";
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from;
+  const state = location.state as { from?: string; expired?: boolean } | null;
+  const from = state?.from;
+  // La sesión se cerró mientras usaba el panel: se le dice por qué está aquí.
+  const expired = state?.expired === true;
   const { t } = useTranslation();
   const { login } = useAuth();
   const [email, setEmail] = useState("");
@@ -42,6 +45,12 @@ export default function Login() {
       mascot="star"
     >
       <form className="auth-form" onSubmit={onSubmit}>
+          {expired && (
+            <div className="auth-notice" role="status">
+              <h2 className="auth-notice__title">{t("states.session_expired.title")}</h2>
+              <p>{t("states.session_expired.body")}</p>
+            </div>
+          )}
           <div className="auth-field">
             <label className="auth-label" htmlFor="email">
               {t("auth.email")}

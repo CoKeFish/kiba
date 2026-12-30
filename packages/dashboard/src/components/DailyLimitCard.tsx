@@ -7,7 +7,7 @@ import { useEffect, useId, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Gauge } from "lucide-react";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, NetworkError } from "@/lib/api";
 import { formatUsd } from "@/lib/format";
 
 /** El gateway acepta hasta 7 decimales (1 USD = 1e7 unidades base). */
@@ -25,8 +25,16 @@ export function DailyLimitCard() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const id = useId();
-  const { data, isError } = useQuery({ queryKey: ["limits"], queryFn: api.limits });
+  const {
+    data,
+    isError,
+    error: loadError,
+    fetchStatus,
+    refetch,
+  } = useQuery({ queryKey: ["limits"], queryFn: api.limits });
   const daily = data?.daily;
+  // Sin red, la consulta queda en pausa: no es «cargando», y se dice.
+  const paused = fetchStatus === "paused";
 
   // Lo que la persona escribió; null = no tocó el campo y se muestra el límite guardado.
   const [draft, setDraft] = useState<string | null>(null);
@@ -54,7 +62,9 @@ export function DailyLimitCard() {
       setError(
         e instanceof ApiError && e.code === "invalid_limit"
           ? t("billing.limit_err_invalid", { max: daily?.max_usd })
-          : e.message,
+          : e instanceof ApiError && e.status === 403
+            ? t("billing.limit_err_forbidden")
+            : e.message,
       );
     },
   });
@@ -69,18 +79,40 @@ export function DailyLimitCard() {
 
   // Sin datos: cargando, o no se pudo cargar. El resto de la pantalla no depende de esta tarjeta.
   if (!daily) {
+    const failed = isError || paused;
+    // Cada causa con su texto: sin conexión, sin permiso, o un fallo al cargar.
+    const reason = paused
+      ? t("states.offline.error")
+      : loadError instanceof NetworkError
+        ? loadError.message
+        : loadError instanceof ApiError && loadError.status === 403
+          ? t("billing.limit_err_forbidden")
+          : t("billing.limit_err_load");
     return (
-      <section className="billing-card billing-limit" aria-labelledby={titleId} aria-busy={!isError}>
+      <section className="billing-card billing-limit" aria-labelledby={titleId} aria-busy={!failed}>
         {title}
-        {isError ? (
-          <div className="billing-alert billing-alert--err" role="alert">
-            <AlertCircle size={16} />
-            {t("billing.limit_err_load")}
-          </div>
+        {failed ? (
+          <>
+            <div className="billing-alert billing-alert--err" role="alert">
+              <AlertCircle size={16} />
+              {reason}
+            </div>
+            <button
+              type="button"
+              className="billing-link"
+              onClick={() => refetch()}
+              disabled={paused}
+              data-kb-event="límite diario: reintentar la carga"
+            >
+              {t("states.retry")}
+            </button>
+          </>
         ) : (
           <>
             <p className="billing-card__desc">{t("billing.limit_body")}</p>
-            <p className="billing-limit__today">—</p>
+            <p className="billing-limit__note" role="status">
+              {t("common.loading")}
+            </p>
           </>
         )}
       </section>
