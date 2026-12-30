@@ -441,7 +441,14 @@ export async function fundHolds(): Promise<number> {
   let funded = 0;
   for (const h of rows) {
     try {
-      const amount = await netOf(h.id);
+      // El monto con que se abre el escrow se fija antes de abrirlo. Si un intento se corta después
+      // de crear el tramo, el reintento abre con el mismo monto: el escrow ya lo tiene, y lo que se
+      // haya devuelto entre tanto queda anotado abajo como pendiente de recuperar al liberar.
+      const planned = Number(h.amount) > 0 ? Number(h.amount) : null;
+      const amount = planned ?? (await netOf(h.id));
+      if (planned == null && amount > 0) {
+        await db.prepare(`UPDATE earning_holds SET amount = ? WHERE id = ? AND status = 'funding'`).run(amount, h.id);
+      }
       if (amount <= 0) {
         // Todo lo del período se devolvió antes de retenerlo: no hay nada que guardar.
         await db.prepare(`UPDATE earning_holds SET status = 'void', amount = 0, released_at = ? WHERE id = ?`).run(nowS(), h.id);
@@ -758,7 +765,8 @@ export interface ResolveClaimHooks {
 /** ¿Hasta cuándo se puede reclamar una llamada? null = ya no (su ganancia se liberó) o nunca. */
 async function claimableUntil(e: EarningRow): Promise<{ ok: boolean; until: number | null }> {
   if (e.settled_at != null) return { ok: false, until: null };
-  if (e.hold_id == null) return { ok: true, until: null };
+  // Con la retención apagada lo que no entró a una retención se liquida por otra vía: no hay nada retenido.
+  if (e.hold_id == null) return { ok: retentionEnabled(), until: null };
   const h = (await db.prepare('SELECT status, release_at FROM earning_holds WHERE id = ?').get(e.hold_id)) as
     | { status: HoldStatus; release_at: number | null }
     | undefined;
@@ -784,6 +792,9 @@ export async function createClaim(
     .get(transactionId, userId)) as EarningRow | undefined;
   if (!e) throw new ClaimError(404, 'not_claimable', 'esa llamada no se puede reclamar');
   if (Number(e.amount_lamports) - Number(e.refunded) <= 0) throw new ClaimError(409, 'already_refunded', 'esa llamada ya se devolvió');
+  if (e.settled_at == null && e.hold_id == null && !retentionEnabled()) {
+    throw new ClaimError(422, 'nothing_held', 'la retención está apagada en este entorno: no hay nada retenido que reclamar');
+  }
   if (!(await claimableUntil(e)).ok) throw new ClaimError(409, 'too_late', 'el plazo para reclamar esta llamada ya pasó');
   const row = await withTransaction(async (tx) => {
     // La ganancia y su retención quedan bloqueadas: el reclamo entra antes de la liberación o no entra.
@@ -792,6 +803,11 @@ export async function createClaim(
       settled_at: number | null;
     };
     if (cur.settled_at != null) throw new ClaimError(409, 'too_late', 'el plazo para reclamar esta llamada ya pasó');
+    // Se reclama lo que está retenido. Con la retención apagada, lo que no entró a una retención
+    // se le liquida al publicador por otra vía, que no descuenta devoluciones.
+    if (cur.hold_id == null && !retentionEnabled()) {
+      throw new ClaimError(422, 'nothing_held', 'la retención está apagada en este entorno: no hay nada retenido que reclamar');
+    }
     if (cur.hold_id != null) {
       const h = (await tx.prepare('SELECT status FROM earning_holds WHERE id = ? FOR UPDATE').get(cur.hold_id)) as { status: HoldStatus } | undefined;
       if (!h || (h.status !== 'funding' && h.status !== 'held')) throw new ClaimError(409, 'too_late', 'el plazo para reclamar esta llamada ya pasó');
@@ -910,7 +926,8 @@ export async function resolveClaim(
   at = nowS(),
 ): Promise<ClaimView> {
   if (args.decision !== 'reject' && args.decision !== 'refund') throw new ClaimError(400, 'invalid_decision', 'decisión inválida');
-  const note = args.note?.trim().slice(0, 2000) || null;
+  // Hasta 2.000 caracteres, contados como caracteres: cortar por unidades partiría un emoji.
+  const note = [...(args.note?.trim() ?? '')].slice(0, 2000).join('') || null;
   const decided = await withTransaction(async (tx): Promise<ClaimRow> => {
     // Tomar el reclamo primero: dos decisiones a la vez no deciden ni devuelven dos veces.
     const claim = (await tx
@@ -926,6 +943,9 @@ export async function resolveClaim(
       if (!Number.isInteger(amount) || amount <= 0) throw new ClaimError(400, 'invalid_amount', 'monto inválido');
       if (amount > left) throw new ClaimError(400, 'amount_over', 'el monto supera lo que queda de esa llamada');
       if (e.settled_at != null) throw new ClaimError(409, 'already_released', 'la ganancia de esa llamada ya se liberó');
+      if (e.hold_id == null && !retentionEnabled()) {
+        throw new ClaimError(409, 'retention_off', 'la retención está apagada en este entorno: no hay de dónde recuperar una devolución');
+      }
       if (e.hold_id != null) {
         const h = (await tx.prepare('SELECT status FROM earning_holds WHERE id = ? FOR UPDATE').get(e.hold_id)) as { status: HoldStatus } | undefined;
         if (!h || (h.status !== 'funding' && h.status !== 'held')) throw new ClaimError(409, 'already_released', 'la ganancia de esa llamada ya se liberó');

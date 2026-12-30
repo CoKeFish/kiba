@@ -59,7 +59,7 @@ import { mountAccountRoutes } from './account-http';
 import { guardAsyncRoutes, routeErrors } from './async-routes';
 import { mountAdminRoutes } from './admin-http';
 import { mountArbitrationRoutes } from './arbitration-http';
-import { runClaimDeadlines } from './arbitration';
+import { runArbitrationJob } from './arbitration';
 import { asksRating, mountCallRoutes } from './calls-http';
 import { mountCredentialRoutes } from './credentials-http';
 import { adminAccountsWarnings, adminEmails } from './admins';
@@ -1746,7 +1746,7 @@ if (mppSellEnabled() && mppSessionsEnabled()) {
 // Reclamos: marca «no respondió» los que agotaron el plazo del publicador y pone a correr el de
 // Kiba. No depende de que la retención esté encendida.
 setInterval(() => {
-  void runClaimDeadlines().catch((err) => console.error('[arbitraje] job de plazos falló:', (err as Error).message));
+  void runArbitrationJob().catch((err) => console.error('[arbitraje] job de plazos falló:', (err as Error).message));
 }, CHANNEL_JOB_INTERVAL_MS);
 
 // Retención de ganancias: cierra períodos, fondea los escrows nuevos y libera los vencidos.

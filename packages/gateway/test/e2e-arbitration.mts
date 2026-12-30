@@ -232,8 +232,8 @@ const buyer = await account('comprador@ejemplo.com');
 const ownerA = await account('publicador-a@ejemplo.com'); // además está en la lista de administradoras
 const ownerB = await account('publicador-b@ejemplo.com');
 const admin = await account('decide@ejemplo.com');
-await db.prepare('INSERT INTO user_agents (user_id, service, created_at) VALUES (?, ?, ?)').run(ownerA.id, 'traductor-e2e', now());
-await db.prepare('INSERT INTO user_agents (user_id, service, created_at) VALUES (?, ?, ?)').run(ownerB.id, 'resumidor-e2e', now());
+await db.prepare('INSERT INTO user_agents (user_id, service, created_at) VALUES (?, ?, ?)').run(ownerA.id, 'traductor-e2e', now() - 400 * 86_400);
+await db.prepare('INSERT INTO user_agents (user_id, service, created_at) VALUES (?, ?, ?)').run(ownerB.id, 'resumidor-e2e', now() - 400 * 86_400);
 
 let seq = 0;
 /** Una llamada pagada con créditos anteayer: su período de retención ya cerró. */

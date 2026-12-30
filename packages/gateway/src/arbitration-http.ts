@@ -40,6 +40,11 @@ export function amountBody(v: unknown): number | undefined {
   if (v !== undefined && v !== null && typeof v !== 'number' && typeof v !== 'string') {
     throw new ClaimError(400, 'invalid_amount', 'monto inválido');
   }
+  // Escrito, solo con cifras y punto decimal: nada de exponentes ni de otras bases. Un campo
+  // vacío no es «todo»: quien quiere devolver todo no manda monto.
+  if (typeof v === 'string' && !/^\d{1,12}(\.\d{1,7})?$/.test(v.trim())) {
+    throw new ClaimError(400, 'invalid_amount', 'monto inválido');
+  }
   try {
     return usdcBody(v);
   } catch {

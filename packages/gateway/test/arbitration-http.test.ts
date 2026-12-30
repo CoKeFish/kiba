@@ -121,7 +121,8 @@ async function http(method: string, path: string, headers: Record<string, string
 // ─── Datos ──────────────────────────────────────────────────────────────────
 
 const publish = (owner: Account, service: string) =>
-  db.prepare('INSERT INTO user_agents (user_id, service, created_at) VALUES (?, ?, ?)').run(owner.id, service, nowS());
+  // Publicado hace tiempo: responde por las llamadas de estas pruebas quien ya lo publicaba al hacerse.
+  db.prepare('INSERT INTO user_agents (user_id, service, created_at) VALUES (?, ?, ?)').run(owner.id, service, nowS() - 400 * 86_400);
 let callSeq = 0;
 /** Una llamada pagada con créditos, con lo que Kiba guardó de ella y la ganancia del publicador. */
 async function paidCall(buyer: Account, service: string, usdc: number) {
@@ -486,7 +487,15 @@ test('212 · mientras corre el plazo del publicador: 409, salvo el rechazo sin m
   const noRefund = await http('POST', url, who, { decision: 'refund', note: WHY, summary: true });
   assert.deepEqual([noRefund.status, noRefund.data.code], [400, 'invalid_decision']);
   assert.equal((await claimRow(s.claimId)).status, 'open');
-  const summary = await http('POST', url, who, { decision: 'reject', note: 'Quinto reclamo sin fundamento de esta cuenta.', summary: true });
+  // Sin más trámite es para reclamos repetidos de una misma cuenta: con uno solo no cabe.
+  const alone = await http('POST', url, who, { decision: 'reject', note: 'Reclamo sin fundamento de esta cuenta.', summary: true });
+  assert.deepEqual([alone.status, alone.data.code], [409, 'summary_not_allowed']);
+  assert.equal((await claimRow(s.claimId)).status, 'open');
+  for (let i = 0; i < 2; i++) {
+    const more = await paidCall(s.buyer, 'traductor', 1);
+    assert.equal((await file(session(s.buyer), more.transactionId)).status, 200);
+  }
+  const summary = await http('POST', url, who, { decision: 'reject', note: 'Tercer reclamo sin fundamento de esta cuenta.', summary: true });
   assert.deepEqual([summary.status, summary.data.status, summary.data.summaryRejection], [200, 'rejected', true]);
   // El publicador ya no puede responder.
   const late = await http('POST', `/v1/publisher/claims/${s.claimId}/respond`, session(s.publisher), { response: 'accept' });
@@ -625,16 +634,19 @@ test('229, 232 y 233 · en el registro: los abiertos no están, lo decidido ante
   assert.equal(new Set(numbers).size, 13, 'entre las páginas no falta ni se repite ninguna');
 });
 
-test('236 · con la retención apagada, las rutas de reclamos responden igual', async () => {
+test('236 · con la retención apagada: las rutas responden, y reclamar lo que no está retenido es un 422 que lo dice', async () => {
+  const s = await scene();
   process.env.RETENTION = '0';
   try {
-    const s = await filed();
+    const r = await file(session(s.buyer), s.transactionId);
+    assert.deepEqual([r.status, r.data.code], [422, 'nothing_held'], r.text);
+    assert.equal(await claimCount(), 0);
+    const info = await http('POST', '/v1/claims/info', session(s.buyer), { transactionIds: [s.transactionId] });
+    assert.deepEqual([info.status, info.data[s.transactionId].claimable], [200, false]);
     assert.equal((await http('GET', '/v1/claims', session(s.buyer))).status, 200);
     assert.equal((await http('GET', '/v1/publisher/claims', session(s.publisher))).status, 200);
     assert.equal((await http('GET', '/v1/admin/claims', session(s.admin))).status, 200);
-    const r = await http('POST', `/v1/publisher/claims/${s.claimId}/respond`, session(s.publisher), { response: 'accept' });
-    assert.deepEqual([r.status, r.data.status], [200, 'refunded']);
-    assert.equal((await http('GET', '/v1/arbitration/decisions')).data.total, 1);
+    assert.equal((await http('GET', '/v1/arbitration/decisions')).data.total, 0);
   } finally {
     delete process.env.RETENTION;
   }
@@ -652,4 +664,55 @@ test('238 · un panel anterior a este cambio: la lista de reclamos conserva todo
   }
   // Y el estado sigue siendo uno de los tres de siempre.
   assert.ok(['open', 'rejected', 'refunded'].includes(mine.data[0].status));
+});
+
+// ─── Lo que salió de las revisiones independientes ──────────────────────────
+
+test('241 · reclamo sobre un servicio propio: va directo a Kiba y su publicador no puede responderlo desde el panel', async () => {
+  const publisher = await account('publicador-y-comprador@ejemplo.com');
+  await publish(publisher, 'traductor');
+  const own = await paidCall(publisher, 'traductor', 2);
+  const before = await creditsOf(publisher);
+  const r = await file(session(publisher), own.transactionId);
+  assert.deepEqual([r.status, r.data.publisherDueAt, typeof r.data.kibaDueAt], [200, null, 'number'], r.text);
+  const inbox = await http('GET', '/v1/publisher/claims', session(publisher));
+  assert.deepEqual([inbox.data[0].id, inbox.data[0].canRespond], [r.data.id, false]);
+  for (const body of [{ response: 'accept' }, { response: 'reject', note: PUB_SAYS }, { response: 'partial', amount: 1, note: PUB_SAYS }]) {
+    const a = await http('POST', `/v1/publisher/claims/${r.data.id}/respond`, session(publisher), body);
+    assert.deepEqual([a.status, a.data.code], [409, 'self_claim'], JSON.stringify(body));
+  }
+  assert.deepEqual([(await claimRow(r.data.id)).status, await creditsOf(publisher)], ['open', before]);
+});
+
+test('242 · con 20 reclamos abiertos, el siguiente es un 409 que lo dice', async () => {
+  const s = await scene();
+  assert.equal((await file(session(s.buyer), s.transactionId)).status, 200);
+  for (let i = 1; i < 20; i++) {
+    const call = await paidCall(s.buyer, 'traductor', 1);
+    assert.equal((await file(session(s.buyer), call.transactionId)).status, 200);
+  }
+  const extra = await paidCall(s.buyer, 'traductor', 1);
+  const r = await file(session(s.buyer), extra.transactionId);
+  assert.deepEqual([r.status, r.data.code], [409, 'too_many_open'], r.text);
+  assert.match(r.data.error, /20 reclamos abiertos/);
+  assert.equal(await claimCount(), 20);
+});
+
+test('247 · un monto o un porcentaje escritos de forma rara son un 400, no una devolución', async () => {
+  const s = await filed();
+  await publisherDeadlinePassed(s.claimId);
+  const who = session(s.admin);
+  const url = `/v1/admin/claims/${s.claimId}/resolve`;
+  const before = await creditsOf(s.buyer);
+  for (const amount of ['0x10', '1e2', '', '   ', '1,5', '-1', '1.12345678', true]) {
+    const r = await http('POST', url, who, { decision: 'refund', amount, note: WHY });
+    assert.deepEqual([r.status, r.data.code], [400, 'invalid_amount'], JSON.stringify(amount));
+  }
+  for (const percent of ['0x32', '1e2', '', '50%', 0]) {
+    const r = await http('POST', url, who, { decision: 'refund', percent, note: WHY });
+    assert.deepEqual([r.status, r.data.code], [400, 'invalid_percent'], JSON.stringify(percent));
+  }
+  assert.deepEqual([(await claimRow(s.claimId)).status, await creditsOf(s.buyer)], ['open', before]);
+  const ok = await http('POST', url, who, { decision: 'refund', amount: '1.5', note: WHY });
+  assert.deepEqual([ok.status, ok.data.refundedBaseUnits], [200, USDC(1.5)]);
 });

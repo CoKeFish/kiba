@@ -47,6 +47,10 @@ export const KIBA_DECISION_HOURS = 72;
 /** Lo que se escribe en un reclamo, en una respuesta o en una decisión: de 10 a 2.000 caracteres. */
 export const CLAIM_TEXT_MIN = 10;
 export const CLAIM_TEXT_MAX = 2000;
+/** Reclamos abiertos que una cuenta puede tener a la vez. */
+export const MAX_OPEN_CLAIMS = 20;
+/** El rechazo sin más trámite es para reclamos repetidos: la cuenta tiene que tener al menos estos otros. */
+export const SUMMARY_MIN_OTHER_CLAIMS = 2;
 
 /** Lo que se le deja ver de la llamada a quien responde o decide: hasta aquí de cada texto. */
 const EVIDENCE_MAX_CHARS = 6000;
@@ -56,15 +60,22 @@ const num = (v: unknown) => (v == null ? null : Number(v));
 
 /**
  * Un texto escrito por una persona, entre `min` y `max` caracteres. Se cuentan caracteres y no
- * unidades de código: un emoji vale uno. Los caracteres de control que no se ven (salvo el salto
- * de línea y la tabulación) se quitan: entre ellos está el que la base de datos no admite.
+ * unidades de código: un emoji vale uno. Se quita lo que no se ve: los caracteres de control
+ * (salvo el salto de línea y la tabulación; entre ellos está el que la base de datos no admite) y
+ * las marcas que cambian el sentido de lectura o no ocupan espacio. Otras personas van a leer
+ * este texto, y no puede traer nada escondido. Un texto que tiene que explicar algo lleva al
+ * menos una letra o un número.
  */
 function writtenText(value: unknown, what: string, min = CLAIM_TEXT_MIN): string {
   if (typeof value !== 'string') throw new ClaimError(400, 'invalid_text', `${what} (entre ${min} y ${CLAIM_TEXT_MAX} caracteres)`);
-  // eslint-disable-next-line no-control-regex
-  const text = value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, '').trim();
+  const text = value
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/g, '')
+    .replace(/[\u00ad\u061c\u180e\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '')
+    .trim();
   const length = [...text].length;
-  if (length < min) throw new ClaimError(400, 'invalid_text', `${what} (al menos ${min} caracteres)`);
+  const says = min <= 1 || /[\p{L}\p{N}]/u.test(text);
+  if (length < min || !says) throw new ClaimError(400, 'invalid_text', `${what} (al menos ${min} caracteres)`);
   if (length > CLAIM_TEXT_MAX) throw new ClaimError(400, 'invalid_text', `${what} (máximo ${CLAIM_TEXT_MAX} caracteres; van ${length})`);
   return text;
 }
@@ -145,14 +156,29 @@ export async function fileClaim(
   const category = input.category;
   const text = writtenText(input.reason, 'cuenta qué pasó');
   await assertClaimableKind(userId, transactionId);
+  /** Por qué no hay etapa del publicador, cuando no la hay. */
+  let why: 'no_publisher_account' | 'publisher_changed' | 'self_claim' | null = null;
   return createClaim(
     userId,
     transactionId,
     text,
     {
       filing: async (tx, e) => {
-        const owner = (await tx.prepare('SELECT user_id FROM user_agents WHERE service = ?').get(e.service)) as { user_id: number } | undefined;
-        if (!owner) {
+        // De a un reclamo por cuenta a la vez: así el tope de abiertos no se pasa con dos pestañas.
+        await tx.prepare('SELECT id FROM users WHERE id = ? FOR UPDATE').get(userId);
+        const open = (await tx.prepare(`SELECT COUNT(*)::int AS n FROM claims WHERE user_id = ? AND status = 'open'`).get(userId)) as { n: number };
+        if (Number(open.n) >= MAX_OPEN_CLAIMS) {
+          throw new ClaimError(409, 'too_many_open', `tienes ${MAX_OPEN_CLAIMS} reclamos abiertos: cuando se decida alguno puedes presentar otro`);
+        }
+        // Responde quien ya publicaba el servicio cuando se hizo la llamada. Si el nombre cambió de
+        // manos después, quien lo tiene hoy no sirvió esa llamada: ni responde por ella ni la ve.
+        const owner = (await tx.prepare('SELECT user_id, created_at FROM user_agents WHERE service = ?').get(e.service)) as
+          | { user_id: number; created_at: number }
+          | undefined;
+        const made = (await tx.prepare('SELECT created_at FROM agent_earnings WHERE id = ?').get(e.id)) as { created_at: number };
+        const publisher = owner && Number(owner.created_at) <= Number(made.created_at) ? Number(owner.user_id) : null;
+        if (publisher == null) {
+          why = owner ? 'publisher_changed' : 'no_publisher_account';
           return {
             category,
             rulesVersion: RULES_VERSION,
@@ -163,10 +189,23 @@ export async function fileClaim(
             kibaDueAt: at + KIBA_DECISION_HOURS * HOUR_S,
           };
         }
+        if (publisher === userId) {
+          // Un reclamo sobre un servicio propio no tiene a quién preguntarle: pasa directo a Kiba.
+          why = 'self_claim';
+          return {
+            category,
+            rulesVersion: RULES_VERSION,
+            publisherId: publisher,
+            publisherDueAt: null,
+            publisherResponse: null,
+            publisherRespondedAt: null,
+            kibaDueAt: at + KIBA_DECISION_HOURS * HOUR_S,
+          };
+        }
         return {
           category,
           rulesVersion: RULES_VERSION,
-          publisherId: Number(owner.user_id),
+          publisherId: publisher,
           publisherDueAt: at + PUBLISHER_RESPONSE_HOURS * HOUR_S,
           publisherResponse: null,
           publisherRespondedAt: null,
@@ -175,7 +214,8 @@ export async function fileClaim(
       },
       filed: async (tx, claim) => {
         await event(tx, Number(claim.id), 'filed', 'user', userId, at, { category });
-        if (claim.publisher_id == null) await event(tx, Number(claim.id), 'publisher_none', 'system', null, at, { why: 'no_publisher_account' });
+        if (why === 'self_claim') await event(tx, Number(claim.id), 'publisher_skipped', 'system', null, at, { why });
+        else if (why) await event(tx, Number(claim.id), 'publisher_none', 'system', null, at, { why });
       },
     },
     at,
@@ -252,20 +292,30 @@ async function evidenceFor(claimIds: number[]): Promise<Map<number, CallEvidence
   const marks = claimIds.map(() => '?').join(',');
   const rows = (await db
     .prepare(
-      `SELECT c.id AS claim_id, r.payload, r.status, r.result, r.error, r.created_at
+      // El recorte lo hace la base: una respuesta de varios megas no llega entera a la memoria del gateway.
+      `SELECT c.id AS claim_id, r.status, r.created_at,
+              LEFT(r.payload, ${EVIDENCE_MAX_CHARS}) AS payload, LEFT(r.result, ${EVIDENCE_MAX_CHARS}) AS result, LEFT(r.error, ${EVIDENCE_MAX_CHARS}) AS error,
+              GREATEST(LENGTH(r.payload), COALESCE(LENGTH(r.result), 0), COALESCE(LENGTH(r.error), 0)) > ${EVIDENCE_MAX_CHARS} AS truncated
        FROM claims c JOIN agent_earnings e ON e.id = c.earning_id JOIN call_results r ON r.id = e.call_id
        WHERE c.id IN (${marks})`,
     )
-    .all(...claimIds)) as Array<{ claim_id: number; payload: string; status: string; result: string | null; error: string | null; created_at: number }>;
+    .all(...claimIds)) as Array<{
+    claim_id: number;
+    payload: string;
+    status: string;
+    result: string | null;
+    error: string | null;
+    created_at: number;
+    truncated: boolean;
+  }>;
   for (const r of rows) {
-    const cut = (s: string | null) => (s == null ? null : s.length > EVIDENCE_MAX_CHARS ? s.slice(0, EVIDENCE_MAX_CHARS) : s);
     out.set(Number(r.claim_id), {
       at: Number(r.created_at),
       status: r.status,
-      request: cut(r.payload) ?? '',
-      response: cut(r.result),
-      error: cut(r.error),
-      truncated: [r.payload, r.result, r.error].some((s) => s != null && s.length > EVIDENCE_MAX_CHARS),
+      request: r.payload ?? '',
+      response: r.result,
+      error: r.error,
+      truncated: !!r.truncated,
     });
   }
   return out;
@@ -316,14 +366,14 @@ export interface PublisherClaimView {
 }
 
 /** Bandeja del publicador: los reclamos de los servicios que publicaba cuando se presentaron. */
-export async function listClaimsForPublisher(publisherId: number, limit = 100, at = nowS()): Promise<PublisherClaimView[]> {
+export async function listClaimsForPublisher(publisherId: number, limit = 100, at = nowS(), onlyClaimId?: number): Promise<PublisherClaimView[]> {
   const rows = (await db
     .prepare(
       `SELECT c.*, tp.status AS anchor_status FROM claims c ${ANCHOR_JOIN}
-       WHERE c.publisher_id = ?
-       ORDER BY (c.status = 'open' AND c.publisher_response IS NULL) DESC, c.id DESC LIMIT ?`,
+       WHERE c.publisher_id = ? AND (?::bigint IS NULL OR c.id = ?)
+       ORDER BY (c.status = 'open' AND c.publisher_response IS NULL AND c.publisher_due_at IS NOT NULL) DESC, c.id DESC LIMIT ?`,
     )
-    .all(publisherId, limit)) as ClaimRowWithAnchor[];
+    .all(publisherId, onlyClaimId ?? null, onlyClaimId ?? null, limit)) as ClaimRowWithAnchor[];
   const evidence = await evidenceFor(rows.map((c) => Number(c.id)));
   return rows.map((c) => {
     const stage = stageOf(c, at);
@@ -377,23 +427,28 @@ export async function listClaimsForAdmin(adminId: number | null = null, limit = 
   const rows = (await db
     .prepare(
       `SELECT c.*, u.email, p.email AS publisher_email, tp.status AS anchor_status,
-              (SELECT ua.user_id FROM user_agents ua WHERE ua.service = c.service) AS owner_now
+              (SELECT ua.user_id FROM user_agents ua WHERE ua.service = c.service) AS owner_now,
+              EXISTS (SELECT 1 FROM agent_earnings e JOIN users w ON w.spend_address = e.pay_to WHERE e.id = c.earning_id AND w.id = ?) AS paid_me
        FROM claims c JOIN users u ON u.id = c.user_id LEFT JOIN users p ON p.id = c.publisher_id ${ANCHOR_JOIN}
        ORDER BY (c.status = 'open') DESC, CASE WHEN c.status = 'open' THEN c.id END ASC, c.id DESC LIMIT ?`,
     )
-    .all(limit)) as Array<ClaimRowWithAnchor & { email: string; publisher_email: string | null; owner_now: number | null }>;
+    .all(adminId, limit)) as Array<ClaimRowWithAnchor & { email: string; publisher_email: string | null; owner_now: number | null; paid_me: boolean }>;
   const evidence = await evidenceFor(rows.filter((c) => c.status === 'open').map((c) => Number(c.id)));
   return rows.map((c) => {
     const stage = stageOf(c, at);
     const publisherId = c.publisher_id ?? c.owner_now;
+    const me = adminId == null ? null : Number(adminId);
+    const youAreParty = me != null && (!!c.paid_me || [c.user_id, c.publisher_id, c.owner_now].some((v) => v != null && Number(v) === me));
     return {
       ...claimView(c),
+      // A quien es parte del caso no se le dice quién es la otra parte: no lo va a decidir.
+      ...(youAreParty ? { userEmail: undefined } : {}),
       stage,
       selfClaim: publisherId != null && Number(publisherId) === Number(c.user_id),
-      youAreParty: adminId != null && (Number(c.user_id) === adminId || (publisherId != null && Number(publisherId) === adminId)),
+      youAreParty,
       canDecide: stage === 'kiba',
       kibaOverdue: stage === 'kiba' && c.kiba_due_at != null && at > Number(c.kiba_due_at),
-      publisherEmail: c.publisher_email ?? null,
+      publisherEmail: youAreParty ? null : (c.publisher_email ?? null),
       decisionTx: decisionTxOf(c),
       decisionTxStuck: !c.decision_tx && c.anchor_status === 'stuck',
       call: evidence.get(Number(c.id)) ?? null,
@@ -453,6 +508,8 @@ export async function respondToClaim(
   const claim = (await db.prepare('SELECT * FROM claims WHERE id = ? AND publisher_id = ?').get(claimId, publisherId)) as ClaimRow | undefined;
   if (!claim) throw new ClaimError(404, 'not_found', 'ese reclamo no existe');
   if (claim.status !== 'open') throw new ClaimError(409, 'not_open', 'ese reclamo ya se decidió');
+  // Quien reclama no puede ser quien acepta la devolución: un reclamo sobre un servicio propio lo decide Kiba.
+  if (Number(claim.user_id) === publisherId) throw new ClaimError(409, 'self_claim', 'es un reclamo sobre un servicio tuyo: lo decide Kiba');
   if (claim.publisher_response === 'none') throw new ClaimError(409, 'deadline_passed', 'el plazo para responder ya pasó');
   if (claim.publisher_response != null) throw new ClaimError(409, 'already_responded', 'ya respondiste este reclamo');
   if (claim.publisher_due_at == null || at >= Number(claim.publisher_due_at)) {
@@ -469,8 +526,10 @@ export async function respondToClaim(
       {
         taken: async (tx, c) => {
           // Con el reclamo ya tomado se vuelve a mirar: otra respuesta pudo entrar entre tanto.
-          if (c.publisher_response != null) throw new ClaimError(409, 'already_responded', 'ya respondiste este reclamo');
-          if (c.publisher_due_at == null || at >= Number(c.publisher_due_at)) throw new ClaimError(409, 'deadline_passed', 'el plazo para responder ya pasó');
+          if (c.publisher_response != null && c.publisher_response !== 'none') throw new ClaimError(409, 'already_responded', 'ya respondiste este reclamo');
+          if (c.publisher_response === 'none' || c.publisher_due_at == null || at >= Number(c.publisher_due_at)) {
+            throw new ClaimError(409, 'deadline_passed', 'el plazo para responder ya pasó');
+          }
           await tx
             .prepare(`UPDATE claims SET publisher_response = 'accepted', publisher_note = ?, publisher_responded_at = ?, decided_by = 'publisher' WHERE id = ?`)
             .run(note, at, claimId);
@@ -502,7 +561,7 @@ export async function respondToClaim(
       await event(tx, claimId, response === 'partial' ? 'publisher_partial' : 'publisher_rejected', 'publisher', publisherId, at, amount == null ? undefined : { amount });
     });
   }
-  const view = (await listClaimsForPublisher(publisherId, 500, at)).find((c) => c.id === claimId);
+  const [view] = await listClaimsForPublisher(publisherId, 1, at, claimId);
   if (!view) throw new ClaimError(404, 'not_found', 'ese reclamo no existe');
   return view;
 }
@@ -523,9 +582,10 @@ export interface DecisionInput {
 
 /** El porcentaje como centésimas enteras (33,33 % → 3333), o lanza. */
 function percentHundredths(v: unknown): number {
-  const p = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+  // Escrito, solo con cifras y punto decimal: nada de exponentes ni de otras bases.
+  const p = typeof v === 'number' ? v : typeof v === 'string' && /^\d{1,3}(\.\d{1,2})?$/.test(v.trim()) ? Number(v.trim()) : NaN;
   const hundredths = Math.round(p * 100);
-  if (!Number.isFinite(p) || p <= 0 || p > 100 || Math.abs(p * 100 - hundredths) > 1e-6) {
+  if (!Number.isFinite(p) || hundredths < 1 || p > 100 || Math.abs(p * 100 - hundredths) > 1e-6) {
     throw new ClaimError(400, 'invalid_percent', 'el porcentaje va de más de 0 a 100, con dos decimales como mucho');
   }
   return hundredths;
@@ -544,7 +604,7 @@ export async function decideClaim(adminId: number, claimId: number, input: Decis
   const note = writtenText(input.note, 'explica la decisión');
   const summary = input.summary === true;
   if (summary && decision !== 'reject') throw new ClaimError(400, 'invalid_decision', 'sin más trámite solo se puede rechazar');
-  const hasPercent = input.percent !== undefined && input.percent !== null && input.percent !== '';
+  const hasPercent = input.percent !== undefined && input.percent !== null;
   if (decision === 'reject' && (hasPercent || input.amount !== undefined)) {
     throw new ClaimError(400, 'invalid_decision', 'un rechazo no lleva monto');
   }
@@ -559,15 +619,26 @@ export async function decideClaim(adminId: number, claimId: number, input: Decis
     { decision, amount: decision === 'refund' ? input.amount : undefined, note },
     {
       taken: async (tx, c) => {
-        // Parte del caso: quien reclama, quien publicaba el servicio cuando se presentó, y quien lo publica hoy.
+        // Parte del caso: quien reclama, quien responde por el servicio, quien lo publica hoy y quien cobró esa llamada.
         const owner = (await tx.prepare('SELECT user_id FROM user_agents WHERE service = ?').get(c.service)) as { user_id: number } | undefined;
         const parties = [c.user_id, c.publisher_id, owner?.user_id].filter((v) => v != null).map(Number);
-        if (parties.includes(adminId)) throw new ClaimError(403, 'party_cannot_decide', 'no puedes decidir un reclamo del que eres parte');
+        const paid = await tx
+          .prepare('SELECT 1 FROM agent_earnings e JOIN users w ON w.spend_address = e.pay_to WHERE e.id = ? AND w.id = ?')
+          .get(c.earning_id, adminId);
+        if (parties.includes(Number(adminId)) || paid) throw new ClaimError(403, 'party_cannot_decide', 'no puedes decidir un reclamo del que eres parte');
+        /** ¿Se decide sin esperar la respuesta del publicador? */
+        let skipped = false;
         if (c.publisher_response == null && c.publisher_due_at != null) {
           if (at < Number(c.publisher_due_at)) {
             if (!summary) {
               throw new ClaimError(409, 'publisher_deadline_running', 'todavía corre el plazo del publicador para responder: no se puede decidir aún');
             }
+            // Sin más trámite es para reclamos repetidos de una misma cuenta (sección 8 de las reglas).
+            const others = (await tx.prepare('SELECT COUNT(*)::int AS n FROM claims WHERE user_id = ? AND id <> ?').get(c.user_id, claimId)) as { n: number };
+            if (Number(others.n) < SUMMARY_MIN_OTHER_CLAIMS) {
+              throw new ClaimError(409, 'summary_not_allowed', 'sin más trámite solo se rechazan reclamos repetidos de una misma cuenta, y esta no tiene otros dos');
+            }
+            skipped = true;
           } else {
             // El plazo ya venció y el trabajo periódico aún no lo había marcado: queda «no respondió».
             await tx
@@ -576,7 +647,7 @@ export async function decideClaim(adminId: number, claimId: number, input: Decis
             await event(tx, claimId, 'publisher_none', 'system', null, at, { dueAt: Number(c.publisher_due_at) });
           }
         }
-        await tx.prepare(`UPDATE claims SET decided_by = 'kiba', summary_rejection = ? WHERE id = ?`).run(summary, claimId);
+        await tx.prepare(`UPDATE claims SET decided_by = 'kiba', summary_rejection = ? WHERE id = ?`).run(skipped, claimId);
       },
       // Proporcional y redondeado hacia arriba: lo que no da un número exacto de unidades se le da al usuario.
       amountOf: hundredths == null ? undefined : (c) => Number((BigInt(c.amount) * BigInt(hundredths) + 9999n) / 10000n),
@@ -621,6 +692,8 @@ export interface PublicRecord {
   category: string | null;
   publisher: PublicPublisherAction;
   decision: PublicDecision;
+  /** ¿Fue un rechazo sin más trámite, sin esperar al publicador? */
+  summary: boolean;
   /** Lo reclamado y lo devuelto, en USDC. */
   claimed: string;
   refunded: string;
@@ -638,8 +711,10 @@ function publicRecordOf(c: ClaimRow): PublicRecord {
     filed: dayUtc(Number(c.created_at)),
     decided: dayUtc(Number(c.resolved_at)),
     category: c.category ?? null,
-    publisher: c.publisher_response ?? 'not_asked',
+    // Sin cuenta a la que preguntarle (o en un reclamo sobre un servicio propio) no hubo etapa del publicador.
+    publisher: c.publisher_id == null ? 'not_asked' : (c.publisher_response ?? 'not_asked'),
     decision: c.status === 'rejected' ? 'rejected' : refunded >= Number(c.amount) ? 'refund_full' : 'refund_partial',
+    summary: !!c.summary_rejection,
     claimed: usdc(Number(c.amount)),
     refunded: usdc(refunded),
     asset: 'USDC',
@@ -678,24 +753,71 @@ onTreasuryPaid(ANCHOR_KIND, async (p) => {
   });
 });
 
-const inFlight = new Set<Promise<void>>();
-/** Manda a la red, sin esperar, la transacción de una decisión. Si no entra, la reintenta el trabajo periódico. */
+const waiting: number[] = [];
+let draining: Promise<void> | null = null;
+/**
+ * Manda a la red, sin esperar, la transacción de una decisión. Si no entra, la reintenta el
+ * trabajo periódico. Salen de a una: por muchas decisiones que haya seguidas, en la cola de la
+ * tesorería nunca hay más de una de estas, y lo demás que firma la tesorería no espera detrás.
+ */
 function dispatchAnchor(claimId: number): void {
   if (!decisionAnchorsEnabled()) return;
-  const job = (async () => {
+  waiting.push(claimId);
+  draining ??= (async () => {
     try {
-      const p = await getTreasuryPayment(ANCHOR_KIND, String(claimId));
-      if (p) await sendTreasuryPayment(p.id);
-    } catch (err) {
-      console.error(`[arbitraje] transacción de la decisión del reclamo ${claimId}:`, (err as Error).message);
+      while (waiting.length > 0) {
+        const id = waiting.shift()!;
+        try {
+          const p = await getTreasuryPayment(ANCHOR_KIND, String(id));
+          if (p) await sendTreasuryPayment(p.id);
+        } catch (err) {
+          console.error(`[arbitraje] transacción de la decisión del reclamo ${id}:`, (err as Error).message);
+        }
+      }
+    } finally {
+      draining = null;
     }
   })();
-  inFlight.add(job);
-  void job.finally(() => inFlight.delete(job));
 }
 /** Espera a que terminen los envíos en curso (pruebas y apagado ordenado). */
 export async function decisionAnchorsIdle(): Promise<void> {
-  while (inFlight.size > 0) await Promise.all([...inFlight]);
+  while (draining) await draining;
+}
+
+/** Cada cuánto se vuelve a intentar una transacción de decisión que agotó sus intentos. */
+const ANCHOR_RETRY_S = 3600;
+/**
+ * Repara las transacciones de decisión que quedaron sin terminar:
+ *   - La transacción entró pero el aviso se perdió (el proceso cayó en medio): el hash está en
+ *     el pago y se copia al reclamo.
+ *   - Agotó sus intentos porque la red estuvo caída un rato: se vuelve a intentar cada hora. Un
+ *     pago en ese estado no tiene nada suyo en la red, así que rearmarlo no duplica nada.
+ */
+export async function mendDecisionAnchors(at = nowS()): Promise<{ recovered: number; rearmed: number }> {
+  const recovered = await withTransaction(async (tx) => {
+    const rows = (await tx
+      .prepare(
+        `UPDATE claims c SET decision_tx = COALESCE(p.tx_hash, p.hash)
+         FROM treasury_payments p
+         WHERE p.kind = ? AND p.ref = c.id::text AND p.status = 'done' AND p.updated_at <= ?
+           AND COALESCE(p.tx_hash, p.hash) IS NOT NULL AND c.decision_tx IS NULL
+         RETURNING c.id, c.decision_tx`,
+      )
+      // Con un par de minutos de margen: el aviso normal de un pago recién hecho llega solo.
+      .all(ANCHOR_KIND, at - 120)) as Array<{ id: number; decision_tx: string }>;
+    for (const r of rows) await event(tx, Number(r.id), 'anchored', 'system', null, at, { tx: r.decision_tx, recovered: true });
+    return rows.length;
+  });
+  const rearmed = (await db
+    .prepare(`UPDATE treasury_payments SET status = 'failed', attempts = 0, updated_at = ? WHERE kind = ? AND status = 'stuck' AND updated_at <= ? RETURNING id`)
+    .all(at, ANCHOR_KIND, at - ANCHOR_RETRY_S)) as unknown[];
+  return { recovered, rearmed: rearmed.length };
+}
+
+/** Trabajo periódico del arbitraje: los plazos y las transacciones de decisión sin terminar. */
+export async function runArbitrationJob(at = nowS()): Promise<void> {
+  await runClaimDeadlines(at);
+  await mendDecisionAnchors(at);
 }
 
 // ─── Registro público ───────────────────────────────────────────────────────
@@ -722,6 +844,7 @@ export interface PublicDecisionRow {
   /** null en una decisión anterior al arbitraje: no hubo etapa del publicador. */
   publisher: PublicPublisherAction | null;
   decision: PublicDecision;
+  summary: boolean;
   claimed: string;
   refunded: string;
   asset: 'USDC';
@@ -775,7 +898,7 @@ export async function publicDecisions(opts: { page?: number; pageSize?: number }
        LEFT JOIN agent_earnings e ON e.id = c.earning_id
        LEFT JOIN earning_holds h ON h.id = e.hold_id
        WHERE c.status <> 'open'
-       ORDER BY c.resolved_at DESC NULLS LAST, c.id DESC LIMIT ? OFFSET ?`,
+       ORDER BY c.resolved_at DESC, c.id DESC LIMIT ? OFFSET ?`,
     )
     .all(pageSize, (page - 1) * pageSize)) as Array<
     ClaimRowWithAnchor & {
@@ -806,6 +929,7 @@ export async function publicDecisions(opts: { page?: number; pageSize?: number }
       category: r.category,
       publisher: fixed ? r.publisher : null,
       decision: r.decision,
+      summary: !!r.summary,
       claimed: r.claimed,
       refunded: r.refunded,
       asset: 'USDC',

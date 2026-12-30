@@ -11,6 +11,7 @@ import { db, initDb, pool } from '../src/db';
 import { recordEarning } from '../src/settlement';
 import { setSpendChain, type SpendChain } from '../src/spend';
 import { runTreasuryPayments, treasuryAddress } from '../src/treasury-pay';
+import { chainQueuePending } from '../src/treasury-queue';
 import {
   ClaimError,
   RETENTION_PERIOD_DAYS,
@@ -25,9 +26,11 @@ import {
 import {
   CLAIM_CATEGORIES,
   KIBA_DECISION_HOURS,
+  MAX_OPEN_CLAIMS,
   PUBLISHER_ACCEPTED_NOTE,
   PUBLISHER_RESPONSE_HOURS,
   RULES_VERSION,
+  SUMMARY_MIN_OTHER_CLAIMS,
   claimInfo,
   decideClaim,
   decisionAnchorsIdle,
@@ -35,6 +38,7 @@ import {
   listClaimsForAdmin,
   listClaimsForPublisher,
   listClaimsOfUser,
+  mendDecisionAnchors,
   publicDecisions,
   recordHashOf,
   respondToClaim,
@@ -167,8 +171,9 @@ async function createUser(email: string, credits = 0): Promise<number> {
   return Number(r.lastInsertRowid);
 }
 /** Un servicio publicado por `ownerId`. */
-const publish = (ownerId: number, service: string) =>
-  db.prepare('INSERT INTO user_agents (user_id, service, created_at) VALUES (?, ?, ?)').run(ownerId, service, now());
+/** Publicado hace tiempo, salvo que se diga: responde por una llamada quien ya publicaba el servicio al hacerse. */
+const publish = (ownerId: number, service: string, daysAgo = 400) =>
+  db.prepare('INSERT INTO user_agents (user_id, service, created_at) VALUES (?, ?, ?)').run(ownerId, service, now() - daysAgo * DAY);
 
 let callSeq = 0;
 /** Una llamada pagada con créditos: su fila en el historial, lo que Kiba guardó de ella y la ganancia del publicador. */
@@ -303,13 +308,19 @@ test('184 · el texto va de 10 a 2.000 caracteres: 9 y 2.001 se rechazan, 10 y 2
   }
   assert.equal((await file('1234567890')).reason, '1234567890');
   assert.equal((await file('a'.repeat(2000))).reason.length, 2000);
-  // Se cuentan caracteres, no unidades de código: 2.000 emojis son 2.000 caracteres.
-  assert.equal([...(await file('🙂'.repeat(2000))).reason].length, 2000);
-  await assert.rejects(file('🙂'.repeat(2001)), fails(400, 'invalid_text'));
+  // Se cuentan caracteres, no unidades de código: una letra y 1.999 emojis son 2.000 caracteres.
+  assert.equal([...(await file(`a${'🙂'.repeat(1999)}`)).reason].length, 2000);
+  await assert.rejects(file(`a${'🙂'.repeat(2000)}`), fails(400, 'invalid_text'));
   // Nueve emojis no son diez caracteres, aunque ocupen dieciocho unidades.
   await assert.rejects(file('🙂'.repeat(9)), fails(400, 'invalid_text'));
   // Un carácter nulo (la base de datos no lo admite) y otros de control se quitan; el salto de línea se queda.
   assert.equal((await file('No llegó\u0000 nada.\nSolo un error.\u0007')).reason, 'No llegó nada.\nSolo un error.');
+  // Lo que no se ve tampoco se guarda: marcas que invierten el sentido de lectura, espacios sin anchura y controles.
+  assert.equal((await file('No lleg\u202eó nada\u200b\u200b, solo un error\u0085.\ufeff')).reason, 'No llegó nada, solo un error.');
+  // Y un texto sin nada que leer no es un reclamo, por largo que sea.
+  for (const empty of ['\u200b'.repeat(40), `\u202e${'\u200f'.repeat(30)}`, 'corto\u200b\u200b\u200b\u200b\u200b\u200b', '🙂'.repeat(30), '.'.repeat(30)]) {
+    await assert.rejects(file(empty), fails(400, 'invalid_text'), `debía rechazar un texto sin nada que leer (${empty.length} unidades)`);
+  }
 });
 
 test('186 · segundo reclamo por la misma llamada: rechazado, y el primero queda como estaba', async () => {
@@ -781,7 +792,17 @@ test('212 · mientras corre el plazo del publicador no se decide; solo cabe el r
   const [q] = await listClaimsForAdmin(s.admin, 100, during);
   assert.deepEqual([q.stage, q.canDecide], ['publisher', false]);
 
-  const d = await decideClaim(s.admin, s.claim.id, { decision: 'reject', note: 'Cuarto reclamo sin fundamento de esta cuenta este mes.', summary: true }, during);
+  // Sin más trámite es para reclamos repetidos de una misma cuenta: con uno o dos reclamos no cabe.
+  const summary = { decision: 'reject', note: 'Tercer reclamo sin fundamento de esta cuenta este mes.', summary: true } as const;
+  await assert.rejects(decideClaim(s.admin, s.claim.id, summary, during), fails(409, 'summary_not_allowed'));
+  const one = await paidCall(s.buyer, 'traductor', 1);
+  await fileClaim(s.buyer, { transactionId: one.transactionId, category: 'not_delivered', reason: TEXT }, s.at);
+  await assert.rejects(decideClaim(s.admin, s.claim.id, summary, during), fails(409, 'summary_not_allowed'));
+  assert.deepEqual([(await claimRow(s.claim.id)).status, (await claimRow(s.claim.id)).summary_rejection], ['open', false], 'y el reclamo sigue abierto');
+  const two = await paidCall(s.buyer, 'traductor', 1);
+  await fileClaim(s.buyer, { transactionId: two.transactionId, category: 'not_delivered', reason: TEXT }, s.at);
+
+  const d = await decideClaim(s.admin, s.claim.id, summary, during);
   assert.deepEqual([d.status, d.summaryRejection, d.decidedBy, d.publisherResponse], ['rejected', true, 'kiba', null]);
   await decisionAnchorsIdle();
   assert.deepEqual(await eventsOf(s.claim.id), ['filed', 'decided_reject', 'anchored']);
@@ -938,6 +959,8 @@ test('217 · devuelta entera antes de que cierre el período: el registro dice q
   // Y una rechazada cuya ganancia todavía no entra a un escrow: está por entrar.
   const b = await paidCall(s.buyer, 'traductor', 1);
   const c2 = await fileClaim(s.buyer, { transactionId: b.transactionId, category: 'not_delivered', reason: TEXT }, s.at);
+  const extra = await paidCall(s.buyer, 'traductor', 1);
+  await fileClaim(s.buyer, { transactionId: extra.transactionId, category: 'not_delivered', reason: TEXT }, s.at);
   await decideClaim(s.admin, c2.id, { decision: 'reject', note: WHY, summary: true }, s.at + 2 * HOUR);
   assert.deepEqual((await publicDecisions()).decisions.find((d) => d.number === c2.id)!.escrow, { status: 'pending' });
 });
@@ -1100,6 +1123,7 @@ test('224 · quien recalcula la huella con los datos del registro obtiene la que
     category: 'not_delivered',
     publisher: 'partial',
     decision: 'refund_partial',
+    summary: false,
     claimed: '3.0000000',
     refunded: '1.2500000',
     asset: 'USDC',
@@ -1179,7 +1203,7 @@ test('227 a 230 · el registro público: qué trae, qué no puede traer, solo lo
   const d = pub.decisions[0];
   assert.deepEqual(
     Object.keys(d).sort(),
-    ['asset', 'category', 'claimed', 'decided', 'decision', 'decisionTx', 'escrow', 'filed', 'number', 'publisher', 'record', 'recordHash', 'refunded', 'rules', 'service'].sort(),
+    ['asset', 'category', 'claimed', 'decided', 'decision', 'decisionTx', 'escrow', 'filed', 'number', 'publisher', 'record', 'recordHash', 'refunded', 'rules', 'service', 'summary'].sort(),
   );
   assert.deepEqual(
     [d.number, d.service, d.category, d.publisher, d.decision, d.claimed, d.refunded, d.asset, d.rules],
@@ -1323,17 +1347,47 @@ test('235 · arrancar dos veces sobre una base con datos: sin errores y sin perd
   assert.equal((await decideClaim(s.admin, legacy.id, { decision: 'reject', note: WHY })).status, 'rejected');
 });
 
-test('236 · con la retención apagada: se reclama, se responde y se decide igual, y el trabajo de plazos no falla', async () => {
+test('236 · con la retención apagada: lo que no está retenido no se reclama; lo que ya lo está se reclama y se decide igual', async () => {
+  const buyer = await createUser(BUYER);
+  const admin = await createUser(DECIDER);
+  await publish(await createUser(PUBLISHER), 'traductor');
+  // Una llamada que entró a un escrow cuando la retención estaba encendida, y otra de hoy.
+  const held = await paidCall(buyer, 'traductor', 3, { daysAgo: lastPeriod });
+  await closePeriods();
+  await fundHolds();
+  const loose = await paidCall(buyer, 'traductor', 2);
   process.env.RETENTION = '0';
   try {
-    const s = await filed();
-    assert.equal(await runClaimDeadlines(s.at + PUB_H), 1);
-    assert.equal((await listClaimsForAdmin(s.admin, 100, s.at + PUB_H)).length, 1);
-    const d = await decideClaim(s.admin, s.claim.id, { decision: 'refund', note: WHY }, s.at + PUB_H + 60);
+    const at = now();
+    // La de hoy se le paga al publicador por otra vía, que no descuenta devoluciones: no hay nada retenido.
+    await assert.rejects(fileClaim(buyer, { transactionId: loose.transactionId, category: 'not_delivered', reason: TEXT }, at), fails(422, 'nothing_held'));
+    const info = await claimInfo(buyer, [loose.transactionId, held.transactionId]);
+    assert.deepEqual([info[loose.transactionId].claimable, info[held.transactionId].claimable], [false, true]);
+    assert.equal(await count('SELECT COUNT(*)::int AS n FROM claims'), 0);
+    // La que está en el escrow sí se reclama, y todo lo demás funciona igual.
+    const c = await fileClaim(buyer, { transactionId: held.transactionId, category: 'not_delivered', reason: TEXT }, at);
+    assert.equal(await runClaimDeadlines(at + PUB_H), 1);
+    assert.equal((await listClaimsForAdmin(admin, 100, at + PUB_H)).length, 1);
+    const d = await decideClaim(admin, c.id, { decision: 'refund', note: WHY }, at + PUB_H + 60);
     assert.equal(d.status, 'refunded');
-    assert.equal(await credits(s.buyer), USDC(3));
+    assert.equal(await credits(buyer), USDC(3));
     assert.equal((await publicDecisions()).total, 1);
     assert.equal(await runClaimDeadlines(), 0);
+  } finally {
+    delete process.env.RETENTION;
+  }
+});
+
+test('236 · un reclamo presentado antes de apagar la retención: ya no se devuelve lo que no quedó retenido, pero se puede rechazar', async () => {
+  const s = await filed();
+  process.env.RETENTION = '0';
+  try {
+    await assert.rejects(respondToClaim(s.publisher, s.claim.id, { response: 'accept' }, s.at + HOUR), fails(409, 'retention_off'));
+    await assert.rejects(decideClaim(s.admin, s.claim.id, { decision: 'refund', note: WHY }, s.at + PUB_H + 60), fails(409, 'retention_off'));
+    const row = await claimRow(s.claim.id);
+    assert.deepEqual([row.status, row.publisher_response, Number(row.refund_amount)], ['open', null, 0], 'los intentos no dejaron nada a medias');
+    assert.equal(await credits(s.buyer), 0);
+    assert.equal((await decideClaim(s.admin, s.claim.id, { decision: 'reject', note: WHY }, s.at + PUB_H + 60)).status, 'rejected');
   } finally {
     delete process.env.RETENTION;
   }
@@ -1374,4 +1428,317 @@ test('la cola de administración: primero los abiertos del más antiguo al más 
   assert.deepEqual(queue.map((q) => [q.id, q.status]), [[s.claim.id, 'open'], [c3.id, 'open'], [c2.id, 'rejected']]);
   assert.deepEqual([queue[0].userEmail, queue[0].publisherEmail, queue[0].youAreParty, queue[0].selfClaim], [BUYER, PUBLISHER, false, false]);
   assert.deepEqual([queue[2].summaryRejection, queue[2].stage, queue[2].canDecide], [true, 'decided', false]);
+});
+
+// ─── Lo que salió de las revisiones independientes ──────────────────────────
+
+test('239 · el servicio cambió de manos entre la llamada y el reclamo: quien lo tiene hoy ni responde ni ve esa llamada', async () => {
+  const buyer = await createUser(BUYER);
+  const first = await createUser(PUBLISHER);
+  const second = await createUser('otro-publicador@ejemplo.com');
+  const admin = await createUser(DECIDER);
+  await publish(first, 'traductor');
+  const call = await paidCall(buyer, 'traductor', 3, { daysAgo: 2 });
+  // Quien lo publicaba lo da de baja y otra cuenta registra el mismo nombre, ayer.
+  await db.prepare('DELETE FROM user_agents WHERE service = ?').run('traductor');
+  await publish(second, 'traductor', 1);
+  const at = now();
+  const c = await fileClaim(buyer, { transactionId: call.transactionId, category: 'not_delivered', reason: TEXT }, at);
+  const row = await claimRow(c.id);
+  assert.deepEqual([row.publisher_id, row.publisher_due_at, row.publisher_response, Number(row.kiba_due_at)], [null, null, 'none', at + KIBA_H]);
+  assert.deepEqual(await eventsOf(c.id), ['filed', 'publisher_none']);
+  // No está en la bandeja de ninguno de los dos, y quien lo tiene hoy no puede aceptar una devolución que saldría de la ganancia de otro.
+  assert.equal((await listClaimsForPublisher(second, 100, at)).length, 0);
+  assert.equal((await listClaimsForPublisher(first, 100, at)).length, 0);
+  for (const response of ['accept', 'reject', 'partial'] as const) {
+    await assert.rejects(respondToClaim(second, c.id, { response, amount: USDC(1), note: PUB_SAYS }, at + 60), fails(404, 'not_found'));
+  }
+  assert.deepEqual([(await claimRow(c.id)).status, await credits(buyer)], ['open', 0]);
+  // Quien lo publica hoy tampoco lo decide; otra cuenta sí, y sin esperar 48 horas.
+  await assert.rejects(decideClaim(second, c.id, { decision: 'reject', note: WHY }, at + 60), fails(403, 'party_cannot_decide'));
+  assert.equal((await decideClaim(admin, c.id, { decision: 'refund', note: WHY }, at + 60)).status, 'refunded');
+  // En el registro no dice «no respondió»: a nadie se le preguntó.
+  assert.equal((await publicDecisions()).decisions[0].publisher, 'not_asked');
+  // Las llamadas hechas después del cambio sí son de quien lo publica hoy.
+  const later = await paidCall(buyer, 'traductor', 1);
+  const c2 = await fileClaim(buyer, { transactionId: later.transactionId, category: 'not_delivered', reason: TEXT }, at);
+  assert.deepEqual([Number((await claimRow(c2.id)).publisher_id), c2.publisherDueAt], [second, at + PUB_H]);
+});
+
+test('240 · un servicio sin cuenta que responda: pasa directo a Kiba y el registro dice que no se le preguntó a nadie', async () => {
+  const buyer = await createUser(BUYER);
+  const admin = await createUser(DECIDER);
+  const call = await paidCall(buyer, 'sin-cuenta', 2);
+  const at = now();
+  const c = await fileClaim(buyer, { transactionId: call.transactionId, category: 'not_delivered', reason: TEXT }, at);
+  await decideClaim(admin, c.id, { decision: 'reject', note: WHY }, at + 60);
+  const [d] = (await publicDecisions()).decisions;
+  assert.deepEqual([d.publisher, d.decision, d.summary], ['not_asked', 'rejected', false]);
+  assert.equal(JSON.parse(d.record!).publisher, 'not_asked');
+});
+
+test('241 · reclamo sobre un servicio propio: no hay a quién preguntarle, pasa a Kiba y quien reclama no se acepta su propia devolución', async () => {
+  const both = await createUser(PUBLISHER);
+  const admin = await createUser(DECIDER);
+  await publish(both, 'traductor');
+  const call = await paidCall(both, 'traductor', 3);
+  const at = now();
+  const c = await fileClaim(both, { transactionId: call.transactionId, category: 'not_delivered', reason: TEXT }, at);
+  assert.deepEqual([c.publisherDueAt, c.publisherResponse, c.kibaDueAt], [null, null, at + KIBA_H], 'el plazo que corre es el de Kiba');
+  assert.deepEqual(await eventsOf(c.id), ['filed', 'publisher_skipped']);
+  assert.equal((await listClaimsOfUser(both, 50, at))[0].stage, 'kiba');
+  // En su bandeja de publicador lo ve, pero no puede responderlo.
+  const [mine] = await listClaimsForPublisher(both, 100, at);
+  assert.deepEqual([mine.id, mine.canRespond, mine.stage], [c.id, false, 'kiba']);
+  for (const response of ['accept', 'partial', 'reject'] as const) {
+    await assert.rejects(respondToClaim(both, c.id, { response, amount: USDC(1), note: PUB_SAYS }, at + 60), fails(409, 'self_claim'));
+  }
+  assert.deepEqual([(await claimRow(c.id)).status, await credits(both)], ['open', 0], 'ni se decidió ni se devolvió nada');
+  // No hay plazo del publicador que venza.
+  assert.equal(await runClaimDeadlines(at + PUB_H + 60), 0);
+  // No lo decide quien es parte; sí otra cuenta, y sin esperar 48 horas.
+  await assert.rejects(decideClaim(both, c.id, { decision: 'refund', note: WHY }, at + 60), fails(403, 'party_cannot_decide'));
+  const [q] = await listClaimsForAdmin(admin, 100, at + 60);
+  assert.deepEqual([q.selfClaim, q.canDecide, q.stage], [true, true, 'kiba']);
+  const d = await decideClaim(admin, c.id, { decision: 'reject', note: WHY }, at + 60);
+  assert.deepEqual([d.status, d.decidedBy, d.summaryRejection], ['rejected', 'kiba', false]);
+  assert.equal((await publicDecisions()).decisions[0].publisher, 'not_asked');
+});
+
+test('242 · una cuenta tiene hasta 20 reclamos abiertos a la vez: el siguiente espera a que se decida alguno', async () => {
+  const buyer = await createUser(BUYER);
+  const other = await createUser('otra-compradora@ejemplo.com');
+  const admin = await createUser(DECIDER);
+  await publish(await createUser(PUBLISHER), 'traductor');
+  const at = now();
+  const fileOne = async (who: number) =>
+    fileClaim(who, { transactionId: (await paidCall(who, 'traductor', 1)).transactionId, category: 'not_delivered', reason: TEXT }, at);
+  assert.equal(MAX_OPEN_CLAIMS, 20);
+  const claims = [];
+  for (let i = 0; i < MAX_OPEN_CLAIMS - 1; i++) claims.push(await fileOne(buyer));
+  // El último cupo, pedido dos veces a la vez (dos pestañas): entra uno solo.
+  const calls = [await paidCall(buyer, 'traductor', 1), await paidCall(buyer, 'traductor', 1)];
+  const race = await Promise.allSettled(
+    calls.map((c) => fileClaim(buyer, { transactionId: c.transactionId, category: 'not_delivered', reason: TEXT }, at)),
+  );
+  assert.deepEqual(race.map((r) => r.status).sort(), ['fulfilled', 'rejected']);
+  fails(409, 'too_many_open')((race.find((r) => r.status === 'rejected') as PromiseRejectedResult).reason);
+  assert.equal(await count(`SELECT COUNT(*)::int AS n FROM claims WHERE status = 'open'`), MAX_OPEN_CLAIMS);
+  await assert.rejects(fileOne(buyer), fails(409, 'too_many_open'));
+  // El tope es por cuenta: otra persona reclama sin problema.
+  assert.equal((await fileOne(other)).status, 'open');
+  // Se decide uno y vuelve a haber cupo para uno más.
+  await decideClaim(admin, claims[0].id, { decision: 'reject', note: WHY }, at + PUB_H + 60);
+  assert.equal((await fileOne(buyer)).status, 'open');
+  await assert.rejects(fileOne(buyer), fails(409, 'too_many_open'));
+});
+
+test('243 · «sin más trámite» pedido cuando el publicador ya respondió: se decide normal y no queda marcado así', async () => {
+  const s = await filed();
+  await respondToClaim(s.publisher, s.claim.id, { response: 'reject', note: PUB_SAYS }, s.at + HOUR);
+  const d = await decideClaim(s.admin, s.claim.id, { decision: 'reject', note: WHY, summary: true }, s.at + 2 * HOUR);
+  assert.deepEqual([d.status, d.summaryRejection], ['rejected', false]);
+  const [pub] = (await publicDecisions()).decisions;
+  assert.deepEqual([pub.publisher, pub.summary, JSON.parse(pub.record!).summary], ['rejected', false, false]);
+});
+
+test('243 · un rechazo sin más trámite queda dicho en el registro público y entra en la huella', async () => {
+  const s = await filed();
+  assert.equal(SUMMARY_MIN_OTHER_CLAIMS, 2);
+  for (let i = 0; i < SUMMARY_MIN_OTHER_CLAIMS; i++) {
+    const extra = await paidCall(s.buyer, 'traductor', 1);
+    await fileClaim(s.buyer, { transactionId: extra.transactionId, category: 'not_delivered', reason: TEXT }, s.at);
+  }
+  // Los reclamos de otra cuenta no cuentan como «repetidos» de esta.
+  const d = await decideClaim(s.admin, s.claim.id, { decision: 'reject', note: 'Tercer reclamo sin fundamento de esta cuenta.', summary: true }, s.at + HOUR);
+  assert.equal(d.summaryRejection, true);
+  await decisionAnchorsIdle();
+  const [pub] = (await publicDecisions()).decisions;
+  assert.deepEqual([pub.publisher, pub.decision, pub.summary], ['not_asked', 'rejected', true]);
+  assert.equal(JSON.parse(pub.record!).summary, true);
+  assert.equal(recordHashOf(pub.record!), pub.recordHash);
+  assert.equal([...landed.values()][0].memo, pub.recordHash);
+});
+
+test('244 · la explicación de una decisión se guarda entera aunque lleve emojis: 2.000 caracteres son 2.000', async () => {
+  const s = await filed();
+  const note = `${'a'.repeat(1000)}${'🙂'.repeat(1000)}`;
+  const d = await decideClaim(s.admin, s.claim.id, { decision: 'reject', note }, s.at + PUB_H + 60);
+  assert.equal(d.note, note);
+  assert.equal([...(await claimRow(s.claim.id)).note].length, 2000);
+  // Un emoji justo en el borde no queda partido por la mitad.
+  const call = await paidCall(s.buyer, 'traductor', 1);
+  const c2 = await fileClaim(s.buyer, { transactionId: call.transactionId, category: 'not_delivered', reason: TEXT }, s.at);
+  const edge = `${'a'.repeat(1999)}🙂`;
+  assert.equal((await decideClaim(s.admin, c2.id, { decision: 'reject', note: edge }, s.at + PUB_H + 60)).note, edge);
+});
+
+test('245 · una respuesta enorme del servicio llega recortada desde la base de datos, sin partir caracteres', async () => {
+  const s = await filed();
+  const huge = '🙂'.repeat(4000) + 'x'.repeat(60_000);
+  await db.prepare('UPDATE call_results SET result = ? WHERE id = ?').run(huge, s.callId);
+  const [p] = await listClaimsForPublisher(s.publisher, 100, s.at);
+  assert.equal(p.call!.truncated, true);
+  assert.equal([...p.call!.response!].length, 6000);
+  assert.ok(p.call!.response!.startsWith('🙂'.repeat(4000)) && !p.call!.response!.includes('\ufffd'));
+  const [q] = await listClaimsForAdmin(s.admin, 100, s.at);
+  assert.deepEqual([[...q.call!.response!].length, q.call!.truncated], [6000, true]);
+  // Una respuesta corta llega entera y sin la marca de recorte.
+  await db.prepare('UPDATE call_results SET result = ? WHERE id = ?').run('{"output":""}', s.callId);
+  const [again] = await listClaimsForPublisher(s.publisher, 100, s.at);
+  assert.deepEqual([again.call!.response, again.call!.truncated], ['{"output":""}', false]);
+});
+
+test('246 · la bandeja trae un reclamo concreto aunque haya muchos por delante, y solo si es de esa cuenta', async () => {
+  const s = await filed();
+  for (let i = 0; i < 3; i++) {
+    const call = await paidCall(s.buyer, 'traductor', 1);
+    await fileClaim(s.buyer, { transactionId: call.transactionId, category: 'not_delivered', reason: TEXT }, s.at);
+  }
+  const [only] = await listClaimsForPublisher(s.publisher, 1, s.at, s.claim.id);
+  assert.equal(only.id, s.claim.id);
+  assert.deepEqual(await listClaimsForPublisher(s.publisher, 1, s.at, 999_999), []);
+  assert.deepEqual(await listClaimsForPublisher(s.admin, 1, s.at, s.claim.id), [], 'de otra cuenta no se trae, aunque se pida por su número');
+  // Al responder el más antiguo se devuelve ese, no el primero de la lista.
+  const view = await respondToClaim(s.publisher, s.claim.id, { response: 'reject', note: PUB_SAYS }, s.at + HOUR);
+  assert.deepEqual([view.id, view.publisherResponse], [s.claim.id, 'rejected']);
+});
+
+test('247 · un porcentaje escrito de forma rara no se interpreta: se rechaza', async () => {
+  const s = await filed();
+  const at = s.at + PUB_H + 60;
+  for (const percent of ['0x32', '1e2', '50%', '50,5', '', '   ', '-5', '0', 0, 0.001, 100.01, '100.001', '1000', true, [50], {}]) {
+    await assert.rejects(
+      decideClaim(s.admin, s.claim.id, { decision: 'refund', percent: percent as never, note: WHY }, at),
+      fails(400, 'invalid_percent'),
+      `debía rechazar ${JSON.stringify(percent)}`,
+    );
+  }
+  assert.equal((await claimRow(s.claim.id)).status, 'open');
+  const d = await decideClaim(s.admin, s.claim.id, { decision: 'refund', percent: ' 33.33 ' as never, note: WHY }, at);
+  assert.equal(d.refundedBaseUnits, 9_999_000);
+});
+
+test('248 · quien cobró esa llamada también es parte: no decide ese reclamo ni se le dice quién reclama', async () => {
+  const s = await scene();
+  // Una cuenta que decide reclamos y cuya wallet es la que cobró esa llamada.
+  await db.prepare('UPDATE users SET spend_address = ? WHERE id = ?').run('GPUB', s.admin);
+  const other = await createUser('otra-que-decide@ejemplo.com');
+  const at = now();
+  const c = await fileClaim(s.buyer, { transactionId: s.transactionId, category: 'not_delivered', reason: TEXT }, at);
+  await assert.rejects(decideClaim(s.admin, c.id, { decision: 'reject', note: WHY }, at + PUB_H + 60), fails(403, 'party_cannot_decide'));
+  const [mine] = await listClaimsForAdmin(s.admin, 100, at);
+  assert.deepEqual([mine.youAreParty, mine.userEmail, mine.publisherEmail], [true, undefined, null]);
+  const [theirs] = await listClaimsForAdmin(other, 100, at);
+  assert.deepEqual([theirs.youAreParty, theirs.userEmail, theirs.publisherEmail], [false, BUYER, PUBLISHER]);
+  assert.equal((await decideClaim(other, c.id, { decision: 'reject', note: WHY }, at + PUB_H + 60)).status, 'rejected');
+});
+
+const anchorPayment = async () =>
+  (await db.prepare(`SELECT status, attempts FROM treasury_payments WHERE kind = 'claim-decision'`).get()) as { status: string; attempts: number };
+
+test('249 · la red estuvo caída un rato y la transacción de una decisión agotó sus intentos: se vuelve a intentar sola pasada una hora', async () => {
+  const s = await filed();
+  mode = 'down';
+  await decideClaim(s.admin, s.claim.id, { decision: 'refund', note: WHY }, s.at + PUB_H + 60);
+  await decisionAnchorsIdle();
+  for (let i = 0; i < 6; i++) await runTreasuryPayments();
+  assert.equal((await anchorPayment()).status, 'stuck');
+  mode = 'ok';
+  await runTreasuryPayments();
+  assert.equal(landed.size, 0, 'agotados los intentos, el trabajo de la tesorería ya no la toca');
+  assert.equal((await listClaimsForAdmin(s.admin))[0].decisionTxStuck, true);
+  // Antes de una hora no se rearma; pasada la hora, sí.
+  assert.deepEqual(await mendDecisionAnchors(now() + 600), { recovered: 0, rearmed: 0 });
+  assert.deepEqual(await mendDecisionAnchors(now() + 3700), { recovered: 0, rearmed: 1 });
+  const rearmed = await anchorPayment();
+  assert.deepEqual([rearmed.status, Number(rearmed.attempts)], ['failed', 0]);
+  await runTreasuryPayments();
+  assert.equal(landed.size, 1);
+  const [d] = (await publicDecisions()).decisions;
+  assert.deepEqual([d.decisionTx.status, [...landed.values()][0].memo], ['anchored', d.recordHash]);
+  assert.equal(await credits(s.buyer), USDC(3), 'la devolución se hizo una sola vez');
+});
+
+test('250 · la transacción entró pero su aviso se perdió: el registro la recupera del pago', async () => {
+  const s = await filed();
+  await decideClaim(s.admin, s.claim.id, { decision: 'reject', note: WHY }, s.at + PUB_H + 60);
+  await decisionAnchorsIdle();
+  const tx = (await claimRow(s.claim.id)).decision_tx as string;
+  assert.ok(tx);
+  // Como si el gateway se hubiera caído justo antes de anotarla en el reclamo.
+  await db.prepare('UPDATE claims SET decision_tx = NULL WHERE id = ?').run(s.claim.id);
+  await db.prepare(`DELETE FROM claim_events WHERE claim_id = ? AND kind = 'anchored'`).run(s.claim.id);
+  await runTreasuryPayments();
+  assert.equal((await claimRow(s.claim.id)).decision_tx, null, 'la tesorería ya la dio por avisada');
+  assert.equal((await publicDecisions()).decisions[0].decisionTx.status, 'pending');
+  // Recién hecha no se toca (el aviso normal puede venir en camino); pasado un par de minutos, sí.
+  assert.deepEqual(await mendDecisionAnchors(now()), { recovered: 0, rearmed: 0 });
+  assert.deepEqual(await mendDecisionAnchors(now() + 300), { recovered: 1, rearmed: 0 });
+  assert.equal((await claimRow(s.claim.id)).decision_tx, tx);
+  assert.deepEqual(await eventsOf(s.claim.id), ['filed', 'publisher_none', 'decided_reject', 'anchored']);
+  assert.deepEqual(await mendDecisionAnchors(now() + 600), { recovered: 0, rearmed: 0 });
+  assert.equal((await publicDecisions()).decisions[0].decisionTx.status, 'anchored');
+});
+
+test('251 · muchas decisiones seguidas: sus transacciones salen de a una y no hacen cola delante de lo demás que firma la tesorería', async () => {
+  const buyer = await createUser(BUYER);
+  const admin = await createUser(DECIDER);
+  await publish(await createUser(PUBLISHER), 'traductor');
+  const at = now();
+  const ids: number[] = [];
+  for (let i = 0; i < 8; i++) {
+    const call = await paidCall(buyer, 'traductor', 1);
+    ids.push((await fileClaim(buyer, { transactionId: call.transactionId, category: 'not_delivered', reason: TEXT }, at)).id);
+  }
+  let most = 0;
+  const watch = setInterval(() => {
+    most = Math.max(most, chainQueuePending());
+  }, 1);
+  try {
+    await Promise.all(ids.map((id) => decideClaim(admin, id, { decision: 'reject', note: WHY }, at + PUB_H + 60)));
+    most = Math.max(most, chainQueuePending());
+    await decisionAnchorsIdle();
+  } finally {
+    clearInterval(watch);
+  }
+  assert.ok(most <= 1, `nunca hubo más de una en la cola de la tesorería (hubo ${most})`);
+  assert.equal(landed.size, 8);
+  assert.equal(await count('SELECT COUNT(*)::int AS n FROM claims WHERE decision_tx IS NOT NULL'), 8);
+});
+
+test('252 · el fondeo de la retención se corta después de crear el escrow y entre tanto se devuelve una parte: el reintento no pierde la devolución', async () => {
+  const buyer = await createUser(BUYER);
+  const admin = await createUser(DECIDER);
+  await publish(await createUser(PUBLISHER), 'traductor');
+  const call = await paidCall(buyer, 'traductor', 3, { daysAgo: lastPeriod });
+  await paidCall(buyer, 'traductor', 2, { daysAgo: lastPeriod });
+  await closePeriods();
+  // El escrow se crea con 5 USDC, pero la respuesta se pierde: la retención sigue «por fondear».
+  const open = escrows.open.bind(escrows);
+  let cut = true;
+  escrows.open = async (a) => {
+    const r = await open(a);
+    if (cut) {
+      cut = false;
+      throw new Error('se cortó la conexión');
+    }
+    return r;
+  };
+  assert.equal(await fundHolds(), 0);
+  let [h] = await holdsOf('traductor');
+  assert.equal(h.status, 'funding');
+  // Entre tanto se decide devolver 1,5 USDC.
+  const at = now();
+  const c = await fileClaim(buyer, { transactionId: call.transactionId, category: 'incomplete_or_damaged', reason: TEXT }, at);
+  await decideClaim(admin, c.id, { decision: 'refund', percent: 50, note: WHY }, at + PUB_H + 60);
+  assert.equal(await credits(buyer), USDC(1.5));
+  // El reintento encuentra el escrow ya creado con los 5: lo anota así, con 1,5 por recuperar.
+  assert.equal(await fundHolds(), 1);
+  [h] = await holdsOf('traductor');
+  assert.deepEqual([h.status, Number(h.amount), Number(h.refund_due)], ['held', USDC(5), USDC(1.5)]);
+  assert.equal([...escrows.escrows.values()][0].balance, USDC(5));
+  await age(Number(h.id), 400);
+  assert.equal(await releaseDue(), 1);
+  assert.deepEqual([escrows.paidToReceiver.get('GPUB'), escrows.backToTreasury], [USDC(3.5), USDC(1.5)], 'el publicador cobra lo suyo y Kiba recupera lo devuelto');
 });

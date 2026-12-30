@@ -611,6 +611,9 @@ async function runInit(): Promise<void> {
   }
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_claims_publisher ON claims(publisher_id, id)`);
   await pool.query(`CREATE INDEX IF NOT EXISTS idx_claims_decided ON claims(resolved_at, id) WHERE status <> 'open'`);
+  await pool.query(
+    `CREATE INDEX IF NOT EXISTS idx_claims_publisher_due ON claims(publisher_due_at) WHERE status = 'open' AND publisher_response IS NULL AND publisher_due_at IS NOT NULL`,
+  );
   // Lo que le fue pasando a cada reclamo, en orden: quién hizo qué y cuándo.
   await pool.query(`
     CREATE TABLE IF NOT EXISTS claim_events (
