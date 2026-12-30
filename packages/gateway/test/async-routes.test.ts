@@ -3,9 +3,12 @@
 // Escenarios, todos sacados de cómo se usa el gateway:
 //   1. Una ruta asíncrona falla después de un `await`: la petición recibe un 500 y el servidor
 //      sigue atendiendo.
-//   2. La base rechaza un dato por su forma (letras donde va un número): 400, y el servidor sigue.
-//   3. La base rechaza un dato por su tamaño: 400.
-//   4. Un fallo de la base que no es de forma (una fila repetida): 500.
+//   2. La base rechaza un texto que no admite (lo escribe quien llama, como el nombre de una API
+//      key): 400, y el servidor sigue.
+//   3. La base rechaza un identificador con otra forma (letras donde va un número): 400.
+//   4. Lo mismo, de verdad contra Postgres: crear una API key con un nombre que la base no admite
+//      responde 400. Registrar un asistente con ese nombre ya no llega a fallar: el registro lo
+//      limpia antes de guardarlo (oauth.ts), y se comprueba que queda guardado limpio.
 //   5. Un manejador que no es asíncrono lanza: 500.
 //   6. Falla el paso previo de una ruta (el que comprueba quién llama): 500 y el manejador de la
 //      ruta no corre.
@@ -32,6 +35,9 @@ import type { Server } from 'node:http';
 import path from 'node:path';
 import express from 'express';
 import { guardAsyncRoutes, routeErrors } from '../src/async-routes';
+import { db, initDb, pool } from '../src/db';
+import { createApiKey } from '../src/api-keys';
+import { registerOAuthClient } from '../src/oauth';
 
 const tick = () => new Promise((r) => setTimeout(r, 5));
 /** Un fallo con la forma de los que devuelve Postgres. */
@@ -39,9 +45,16 @@ const pgError = (code: string, text: string) => Object.assign(new Error(text), {
 
 let server: Server;
 let base: string;
+let userId: number;
 const ran: string[] = [];
 
 before(async () => {
+  await initDb();
+  const r = await db
+    .prepare(`INSERT INTO users (email, password_hash, balance_lamports, created_at) VALUES (?, 'x', 0, ?) RETURNING id`)
+    .run(`rutas-${Date.now()}@kiba.test`, Math.floor(Date.now() / 1000));
+  userId = Number(r.lastInsertRowid);
+
   const app = express();
   guardAsyncRoutes(app);
   app.set('etag', false);
@@ -55,9 +68,9 @@ before(async () => {
     await tick();
     throw new Error('detalle interno que no debe salir: tabla users, columna password_hash');
   });
-  app.get('/largo', async () => {
+  app.get('/texto', async () => {
     await tick();
-    throw pgError('22001', 'value too long for type character varying(64)');
+    throw pgError('22021', 'invalid byte sequence for encoding "UTF8": 0x00');
   });
   app.get('/numero', async () => {
     await tick();
@@ -66,6 +79,13 @@ before(async () => {
   app.get('/unico', async () => {
     await tick();
     throw pgError('23505', 'duplicate key value violates unique constraint');
+  });
+  app.post('/asistentes', async (req, res) => {
+    const c = await registerOAuthClient({ client_name: req.body?.client_name, redirect_uris: ['http://localhost:9/cb'] });
+    res.status(201).json({ client_id: c.client_id });
+  });
+  app.post('/claves', async (req, res) => {
+    res.json(await createApiKey(userId, String(req.body?.name ?? '')));
   });
   app.get('/sincrono', () => {
     throw new Error('lanza sin await');
@@ -118,6 +138,9 @@ before(async () => {
 
 after(async () => {
   await new Promise((r) => server.close(r));
+  await db.prepare('DELETE FROM api_keys WHERE user_id = ?').run(userId);
+  await db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+  await pool.end();
 });
 
 const get = (p: string) => fetch(base + p);
@@ -133,26 +156,49 @@ test('una ruta asíncrona que falla responde 500 y el servidor sigue atendiendo'
 });
 
 test('la respuesta de error no cuenta qué falló por dentro', async () => {
-  for (const p of ['/falla', '/largo', '/numero', '/unico', '/sincrono']) {
+  for (const p of ['/falla', '/texto', '/numero', '/unico', '/sincrono']) {
     const text = await (await get(p)).text();
-    assert.doesNotMatch(text, /password_hash|users|bigint|varying|constraint|lanza|at .*\.ts/i, `${p} deja ver un detalle interno: ${text}`);
+    assert.doesNotMatch(text, /password_hash|users|bigint|UTF8|constraint|lanza|at .*\.ts/i, `${p} deja ver un detalle interno: ${text}`);
   }
 });
 
-test('un dato que la base rechaza por su forma es culpa de la petición: 400', async () => {
-  const r = await get('/numero');
+test('un texto que la base no admite es culpa de la petición: 400', async () => {
+  const r = await get('/texto');
   assert.equal(r.status, 400);
   assert.deepEqual(await r.json(), { error: 'invalid request' });
   await alive();
 });
 
-test('un dato que la base rechaza por su tamaño también: 400', async () => {
-  assert.equal((await get('/largo')).status, 400);
+test('un identificador con otra forma también: 400', async () => {
+  assert.equal((await get('/numero')).status, 400);
   await alive();
 });
 
 test('un fallo de la base que no es de forma (una fila repetida) es un 500', async () => {
   assert.equal((await get('/unico')).status, 500);
+  await alive();
+});
+
+test('de verdad contra Postgres: un asistente cuyo nombre trae un carácter que la base no admite se registra con el nombre limpio', async () => {
+  // El registro limpia el nombre antes de guardarlo, así que la base ya no lo rechaza.
+  const r = await post('/asistentes', JSON.stringify({ client_name: 'Claude\u0000Desktop' }));
+  assert.equal(r.status, 201);
+  const { client_id } = (await r.json()) as { client_id: string };
+  const saved = (await db.prepare('SELECT client_name FROM oauth_clients WHERE client_id = ?').get(client_id)) as { client_name: string };
+  assert.equal(saved.client_name, 'Claude Desktop', 'el nombre quedó guardado sin el carácter que la base no admite');
+  // Y el mismo registro, con un nombre normal, sigue funcionando.
+  const ok = await post('/asistentes', JSON.stringify({ client_name: 'Claude Desktop' }));
+  assert.equal(ok.status, 201);
+  await alive();
+});
+
+test('de verdad contra Postgres: crear una API key con un nombre que la base no admite responde 400', async () => {
+  const r = await post('/claves', JSON.stringify({ name: 'script\u0000de precios' }));
+  assert.equal(r.status, 400);
+  const n = (await db.prepare('SELECT COUNT(*)::int AS n FROM api_keys WHERE user_id = ?').get(userId)) as { n: number };
+  assert.equal(n.n, 0, 'no se creó ninguna clave');
+  const ok = await post('/claves', JSON.stringify({ name: 'script de precios' }));
+  assert.equal(ok.status, 200);
   await alive();
 });
 
