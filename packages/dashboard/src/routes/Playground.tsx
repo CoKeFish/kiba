@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, type Agent, type LicenseSummary, type X402Trace } from "@/lib/api";
+import { api, NetworkError, type Agent, type LicenseSummary, type X402Trace } from "@/lib/api";
+import { describeError } from "@/lib/errors";
 import { ResponseSummary } from "@/components/results/ResponseSummary";
+import { ErrorState } from "@/components/states/ErrorState";
+import { LoadingState } from "@/components/states/LoadingState";
 import { formatKibix, formatUsd, usdToKibix, KIBIX_LABEL } from "@/lib/format";
 import { chain } from "@/lib/chain";
 import { solToUsd } from "@/components/AgentManager";
@@ -172,11 +175,17 @@ export default function Playground() {
   const [params, setParams] = useSearchParams();
   const initialService = params.get("service") || "";
 
-  const { data: liveAgents = [] } = useQuery({
+  const agentsQuery = useQuery({
     queryKey: ["agents-list-pg"],
     queryFn: api.agents,
   });
-  const agents = liveAgents.length > 0 ? liveAgents : DEMO_AGENTS;
+  const liveAgents = agentsQuery.data;
+  // Sin respuesta todavía (cargando o falló) no hay servicios que ofrecer. Los de ejemplo son
+  // solo para cuando el catálogo responde vacío (entorno local sin servicios indexados).
+  const agents = useMemo(
+    () => (!liveAgents ? [] : liveAgents.length > 0 ? liveAgents : DEMO_AGENTS),
+    [liveAgents],
+  );
 
   const [service, setService] = useState(initialService);
   // `?payload=` llega desde el catálogo de medios (p.ej. { "assetId": "…" }) ya rellenado.
@@ -186,7 +195,11 @@ export default function Playground() {
   );
   const [running, setRunning] = useState(false);
   const [latest, setLatest] = useState<CallEntry | null>(null);
+  // El payload no es JSON válido: se avisa junto al campo y se quita al corregirlo.
+  const [payloadError, setPayloadError] = useState<string | null>(null);
   const counterRef = useRef(1);
+
+  useEffect(() => setPayloadError(null), [payloadText]);
 
   useEffect(() => {
     if (!service && agents.length > 0) {
@@ -217,7 +230,7 @@ export default function Playground() {
       return undefined;
     }
   }, [payloadText]);
-  const { data: assetHit } = useQuery({
+  const assetQuery = useQuery({
     queryKey: ["playground-asset-price", service, assetId],
     enabled: !!service && !!assetId,
     staleTime: 60_000,
@@ -226,10 +239,18 @@ export default function Playground() {
         (i) => i.service === service && i.assetId === assetId,
       ) ?? null,
   });
-  const estUsd = assetHit ? assetHit.priceUsd : selected ? solToUsd(selected.pricePerCall) : 0;
+  const assetHit = assetQuery.data;
   // Compra de un ítem de catálogo: los prompts de ejemplo (resumir, riesgos…) no aplican y el
   // precio es el del ítem, no escala con el payload.
   const isPurchase = !!assetId;
+  // El precio del ítem todavía no se sabe: se está consultando o no se pudo consultar.
+  const assetPriceUnknown = isPurchase && !!service && assetHit === undefined;
+  // null = no hay precio que mostrar todavía (mejor un guion que un $0 que no es verdad).
+  const estUsd = assetHit
+    ? assetHit.priceUsd
+    : selected && !assetPriceUnknown
+      ? solToUsd(selected.pricePerCall)
+      : null;
   const agentMascot = service ? mascotFor(service) : "/agents/circulo.png";
   const flowSteps = buildFlowSteps(t, latest?.trace, latest?.service ?? service, latest?.cost?.usd);
 
@@ -239,7 +260,7 @@ export default function Playground() {
     try {
       payload = JSON.parse(payloadText);
     } catch (err) {
-      alert(t("playground.invalid_json", { message: (err as Error).message }));
+      setPayloadError(t("playground.invalid_json", { message: (err as Error).message }));
       return;
     }
 
@@ -262,11 +283,18 @@ export default function Playground() {
       qc.invalidateQueries({ queryKey: ["balance"] });
       qc.invalidateQueries({ queryKey: ["transactions"] });
     } catch (err) {
+      // El motivo, en el idioma del panel (límite diario, sin permiso, fallo de Kiba…).
+      let message = describeError(err, t, t("playground.err_call"));
+      // La petición salió pero no volvió respuesta: la llamada pudo hacerse igual. Se avisa antes
+      // de que la persona la repita.
+      if (err instanceof NetworkError && !err.offline) {
+        message += `\n\n${t("playground.err_call_unconfirmed")}`;
+      }
       setLatest({
         id: counterRef.current,
         service,
         ok: false,
-        error: (err as Error).message,
+        error: message,
         durationMs: performance.now() - t0,
       });
     } finally {
@@ -301,12 +329,26 @@ export default function Playground() {
               <option value="" disabled>
                 {t("playground.select_agent")}
               </option>
+              {/* El servicio elegido sigue a la vista aunque el catálogo no haya llegado. */}
+              {service && !selected && <option value={service}>{serviceToName(service)}</option>}
               {agents.map((a: Agent) => (
                 <option key={a.service} value={a.service}>
                   {serviceToName(a.service)}
                 </option>
               ))}
             </select>
+            {!liveAgents &&
+              (agentsQuery.isError ? (
+                <ErrorState
+                  compact
+                  error={agentsQuery.error}
+                  onRetry={() => agentsQuery.refetch()}
+                  retrying={agentsQuery.isFetching}
+                  title={t("playground.err_catalog")}
+                />
+              ) : (
+                <LoadingState compact />
+              ))}
 
             <div className="playground-tip">
               <p>
@@ -348,13 +390,26 @@ export default function Playground() {
               value={payloadText}
               onChange={(e) => setPayloadText(e.target.value)}
               spellCheck={false}
+              aria-invalid={payloadError ? true : undefined}
+              aria-describedby={payloadError ? "pg-payload-error" : undefined}
             />
+            {payloadError && (
+              <p id="pg-payload-error" className="playground-field-error" role="alert">
+                {payloadError}
+              </p>
+            )}
 
             <div className="playground-cost">
-              {t("playground.estimated_cost")} <strong>{formatUsd(estUsd, 4)}</strong>
+              {t("playground.estimated_cost")} <strong>{estUsd != null ? formatUsd(estUsd, 4) : "—"}</strong>
               <span style={{ color: "var(--color-fg-muted)" }}>
                 {" · "}
-                {isPurchase && assetHit ? t("playground.amount_fixed") : t("playground.amount_scales")}
+                {assetPriceUnknown
+                  ? assetQuery.isError
+                    ? t("playground.price_unavailable")
+                    : t("common.loading")
+                  : isPurchase && assetHit
+                    ? t("playground.amount_fixed")
+                    : t("playground.amount_scales")}
               </span>
             </div>
 
@@ -410,7 +465,7 @@ export default function Playground() {
               {latest?.ok ? (
                 <ResponseSummary result={latest.result} license={latest.license} resultId={latest.resultId} />
               ) : latest?.error ? (
-                <pre className="playground-json" style={{ color: "var(--color-danger)" }}>
+                <pre className="playground-json" style={{ color: "var(--color-danger)" }} role="alert">
                   {latest.error}
                 </pre>
               ) : (

@@ -10,6 +10,7 @@ import { ArrowRight, BookOpen, Images, Play, Search } from "lucide-react";
 import { DEMO_AGENTS, DEMO_AGENT_TAGS } from "@/lib/demoAgents";
 import { mascotFor } from "@/lib/agentMascots";
 import { TrustChips } from "@/components/TrustChips";
+import { ErrorState } from "@/components/states/ErrorState";
 import { useTranslation } from "react-i18next";
 import "./agents.css";
 import "./media.css";
@@ -41,7 +42,7 @@ export default function Agents() {
 
   const hasQuery = debouncedQuery.length > 0;
 
-  const { data, isFetching } = useQuery({
+  const { data, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["agents-list", debouncedQuery, mode],
     queryFn: async () =>
       hasQuery ? (await api.searchAgents(debouncedQuery, mode, 50)).results : await api.agents(),
@@ -77,8 +78,11 @@ export default function Agents() {
   }, [qc]);
 
   const agents = useMemo(() => {
-    const live = (data ?? []) as (Agent | AgentSearchHit)[];
+    // Sin respuesta todavía (cargando o falló) no hay nada que listar: ni servicios de ejemplo.
+    if (!data) return [];
+    const live = data as (Agent | AgentSearchHit)[];
     if (live.length > 0 || hasQuery) return live;
+    // El catálogo respondió vacío (entorno local sin servicios indexados): los de ejemplo.
     return DEMO_AGENTS;
   }, [data, hasQuery]);
   const myServices = useMemo(
@@ -122,7 +126,13 @@ export default function Agents() {
         </div>
       </div>
 
-      {agents.length === 0 ? (
+      {!data && isError ? (
+        <ErrorState error={error} onRetry={() => refetch()} retrying={isFetching} />
+      ) : !data ? (
+        <div className="agents-empty" role="status">
+          {t("agents.loading")}
+        </div>
+      ) : agents.length === 0 ? (
         <div className="agents-empty">
           {isFetching
             ? t("agents.loading")

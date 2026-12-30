@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { formatUsd } from "@/lib/format";
 import { chain } from "@/lib/chain";
 import { solToUsd } from "@/components/AgentManager";
+import { ErrorState } from "@/components/states/ErrorState";
 import { serviceToName } from "@/lib/serviceNames";
 import { Activity, Bot, Coins, ExternalLink, Plus, Wallet } from "lucide-react";
 import "./publisher.css";
@@ -13,7 +14,7 @@ const MASCOT = "/agents/triangulo.png";
 
 export default function PublisherOverview() {
   const { t } = useTranslation();
-  const { data, isLoading } = useQuery({
+  const { data, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["publisher-overview"],
     queryFn: api.publisherOverview,
     refetchInterval: 20_000,
@@ -22,22 +23,37 @@ export default function PublisherOverview() {
   const feePct = data?.fee.pct ?? 5;
   const netPct = 100 - feePct;
 
+  const head = (
+    <header className="pub-head">
+      <div className="pub-head__copy">
+        <h1 className="pub-title">{t("publisher.overview.title")}</h1>
+        <p className="pub-subtitle">
+          {t("publisher.overview.subtitle", { netPct, network: chain.networkLabel })}
+        </p>
+      </div>
+      <div className="pub-actions">
+        <Link to="/app/publisher/publish" className="pub-btn pub-btn--primary pub-btn--sm" data-kb-event="publicador: publicar desde ingresos">
+          <Plus size={16} />
+          {t("publisher.overview.publish_agent")}
+        </Link>
+      </div>
+    </header>
+  );
+
+  // Falló la carga y no hay nada guardado: se dice, en vez de mostrar ingresos en cero.
+  // Si ya había datos y falla un refresco, se siguen viendo los últimos.
+  if (isError && !data) {
+    return (
+      <div className="pub-page">
+        {head}
+        <ErrorState error={error} onRetry={() => refetch()} retrying={isFetching} />
+      </div>
+    );
+  }
+
   return (
     <div className="pub-page">
-      <header className="pub-head">
-        <div className="pub-head__copy">
-          <h1 className="pub-title">{t("publisher.overview.title")}</h1>
-          <p className="pub-subtitle">
-            {t("publisher.overview.subtitle", { netPct, network: chain.networkLabel })}
-          </p>
-        </div>
-        <div className="pub-actions">
-          <Link to="/app/publisher/publish" className="pub-btn pub-btn--primary pub-btn--sm" data-kb-event="publicador: publicar desde ingresos">
-            <Plus size={16} />
-            {t("publisher.overview.publish_agent")}
-          </Link>
-        </div>
-      </header>
+      {head}
 
       <section className="pub-card pub-hero">
         <div className="pub-hero__label-row">
@@ -45,7 +61,7 @@ export default function PublisherOverview() {
           <span className="pub-live">{t("publisher.overview.live")}</span>
         </div>
         <p className="pub-hero__value pub-hero__value--success">
-          {isLoading ? "—" : formatUsd(data?.totals.earned_usd ?? 0)}
+          {!data ? "—" : formatUsd(data.totals.earned_usd ?? 0)}
         </p>
         <p className="pub-hero__hint">
           {data
@@ -64,7 +80,7 @@ export default function PublisherOverview() {
             <div>
               <p className="pub-kpi__label">{t("publisher.overview.kpi_calls")}</p>
               <p className="pub-kpi__value">
-                {isLoading ? "—" : (data?.totals.calls ?? 0).toLocaleString()}
+                {!data ? "—" : (data.totals.calls ?? 0).toLocaleString()}
               </p>
               <p className="pub-kpi__hint">{t("publisher.overview.kpi_calls_hint")}</p>
             </div>
@@ -77,7 +93,7 @@ export default function PublisherOverview() {
           <div className="pub-kpi__row">
             <div>
               <p className="pub-kpi__label">{t("publisher.overview.kpi_agents")}</p>
-              <p className="pub-kpi__value">{isLoading ? "—" : String(data?.totals.agents ?? 0)}</p>
+              <p className="pub-kpi__value">{!data ? "—" : String(data.totals.agents ?? 0)}</p>
               <p className="pub-kpi__hint">{t("publisher.overview.kpi_agents_hint")}</p>
             </div>
             <div className="pub-kpi__icon" style={{ background: "color-mix(in srgb, var(--c-purple) 14%, transparent)", color: "var(--c-purple)" }}>
@@ -90,7 +106,7 @@ export default function PublisherOverview() {
             <div>
               <p className="pub-kpi__label">{t("publisher.overview.kpi_net")}</p>
               <p className="pub-kpi__value pub-kpi__value--ok">
-                {isLoading ? "—" : formatUsd(data?.totals.earned_usd ?? 0)}
+                {!data ? "—" : formatUsd(data.totals.earned_usd ?? 0)}
               </p>
               <p className="pub-kpi__hint">{t("publisher.overview.kpi_net_hint", { netPct })}</p>
             </div>
@@ -104,7 +120,7 @@ export default function PublisherOverview() {
             <div>
               <p className="pub-kpi__label">{t("publisher.overview.kpi_wallet")}</p>
               <p className="pub-kpi__value">
-                {isLoading ? "—" : formatUsd(data?.payout?.total_usd ?? data?.wallet.usd ?? 0)}
+                {!data ? "—" : formatUsd(data.payout?.total_usd ?? data.wallet.usd ?? 0)}
               </p>
               <p className="pub-kpi__hint">
                 {data ? `${(data.payout?.total_asset_amount ?? data.wallet.asset_amount ?? 0).toFixed(4)} ${data.asset}` : t("publisher.overview.kpi_wallet_hint_empty")}
@@ -127,9 +143,10 @@ export default function PublisherOverview() {
           </div>
         </div>
         <div className="pub-card__body pub-card__body--flush-top">
-          {isLoading ? (
+          {!data ? (
+            // Sin datos todavía (cargando, o en pausa por falta de red): nunca el «vacío».
             <p className="pub-loading">{t("publisher.overview.loading_activity")}</p>
-          ) : !data || data.agents.length === 0 ? (
+          ) : data.agents.length === 0 ? (
             <div className="pub-empty">
               <img src="/agents/cuadrado.png" alt="" aria-hidden className="pub-empty__mascot" />
               <p className="pub-empty__title">{t("publisher.overview.empty_title")}</p>

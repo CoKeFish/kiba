@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { MyAgentsSection, RegisterAgentForm } from "@/components/AgentManager";
+import { ErrorState } from "@/components/states/ErrorState";
 import { serviceToName } from "@/lib/serviceNames";
 import { Plus, X } from "lucide-react";
 import "./publisher.css";
@@ -12,10 +13,12 @@ export default function PublisherAgents() {
   const { t } = useTranslation();
   const [showRegister, setShowRegister] = useState(false);
   const [query, setQuery] = useState("");
-  const { data: myAgents, isLoading } = useQuery({
+  const { data: myAgents, isPending, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["my-agents"],
     queryFn: () => api.myAgents(),
   });
+  // Falló la carga y no hay lista guardada: se dice, en vez de mostrar «no tienes servicios».
+  const loadFailed = isError && !myAgents;
 
   const filtered = useMemo(() => {
     const list = myAgents ?? [];
@@ -66,7 +69,9 @@ export default function PublisherAgents() {
 
       {showRegister && <RegisterAgentForm onSuccess={() => setShowRegister(false)} />}
 
-      {isLoading ? (
+      {loadFailed ? (
+        <ErrorState error={error} onRetry={() => refetch()} retrying={isFetching} />
+      ) : isPending ? (
         <p className="pub-loading">{t("publisher.agents.loading")}</p>
       ) : (
         <MyAgentsSection

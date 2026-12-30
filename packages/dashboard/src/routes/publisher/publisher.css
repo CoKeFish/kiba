@@ -1022,3 +1022,8 @@
     bottom: 4px;
   }
 }
+
+/* Error de carga puesto directamente en la página: se alinea con las tarjetas, sin margen propio. */
+.pub-page > .kb-error {
+  margin: 0;
+}

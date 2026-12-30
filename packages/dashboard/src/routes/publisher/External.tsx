@@ -8,6 +8,8 @@ import { useTranslation } from "react-i18next";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { api, type ExternalParam, type ExternalService } from "@/lib/api";
 import { formatUsd } from "@/lib/format";
+import { describeError } from "@/lib/errors";
+import { ErrorState } from "@/components/states/ErrorState";
 import "./publisher.css";
 
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
@@ -24,7 +26,16 @@ const slugify = (s: string) =>
 export default function PublisherExternal() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const { data: services = [], isLoading } = useQuery({ queryKey: ["my-external"], queryFn: api.myExternal });
+  const {
+    data: loaded,
+    isError,
+    error,
+    refetch,
+    isFetching,
+  } = useQuery({ queryKey: ["my-external"], queryFn: api.myExternal });
+  const services = loaded ?? [];
+  // Falló la carga y no hay lista guardada: se dice, en vez de mostrar «no has listado ninguno».
+  const loadFailed = isError && !loaded;
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -81,7 +92,9 @@ export default function PublisherExternal() {
           </div>
         </div>
         <div className="pub-card__body">
-          {isLoading ? (
+          {loadFailed ? (
+            <ErrorState compact error={error} onRetry={() => refetch()} retrying={isFetching} />
+          ) : !loaded ? (
             <p className="pub-loading">{t("external.loading")}</p>
           ) : services.length === 0 ? (
             <p className="pub-settle-msg" style={{ color: "var(--color-fg-muted)" }}>
@@ -136,8 +149,8 @@ export default function PublisherExternal() {
             </div>
           )}
           {remove.isError && (
-            <p className="pub-settle-msg" style={{ color: "var(--color-danger, #ef4444)" }}>
-              {(remove.error as Error).message}
+            <p className="pub-settle-msg" role="alert" style={{ color: "var(--color-danger, #ef4444)" }}>
+              {describeError(remove.error, t, t("external.remove_error"))}
             </p>
           )}
         </div>
@@ -306,8 +319,8 @@ export default function PublisherExternal() {
             )}
           </button>
           {create.isError && (
-            <p className="pub-settle-msg" style={{ color: "var(--color-danger, #ef4444)" }}>
-              {(create.error as Error).message}
+            <p className="pub-settle-msg" role="alert" style={{ color: "var(--color-danger, #ef4444)" }}>
+              {describeError(create.error, t, t("external.create_error"))}
             </p>
           )}
           {create.isSuccess && (

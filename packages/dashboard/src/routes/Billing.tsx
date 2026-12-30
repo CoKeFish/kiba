@@ -28,6 +28,9 @@ import {
 import { BrebTopup } from "@/components/BrebTopup";
 import { DailyLimitCard } from "@/components/DailyLimitCard";
 import { RechargeWalletKit } from "@/components/RechargeWalletKit";
+import { ErrorState } from "@/components/states/ErrorState";
+import { LoadingState } from "@/components/states/LoadingState";
+import { describeError } from "@/lib/errors";
 import { useAuth } from "@/lib/auth";
 
 import "./billing.css";
@@ -43,14 +46,18 @@ const MASCOTS = {
 export default function Billing() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const { data: balance } = useQuery({ queryKey: ["balance"], queryFn: api.balance });
-  const { data: spend } = useQuery({ queryKey: ["spend"], queryFn: api.spend });
+  const balanceQuery = useQuery({ queryKey: ["balance"], queryFn: api.balance });
+  const balance = balanceQuery.data;
+  const spendQuery = useQuery({ queryKey: ["spend"], queryFn: api.spend });
+  const spend = spendQuery.data;
   const { user } = useAuth();
-  const { data: txs = [] } = useQuery({
+  const txsQuery = useQuery({
     queryKey: ["transactions", "billing"],
     queryFn: () => api.transactions(200),
   });
-  const topups = txs.filter((t) => t.type === "topup");
+  // Sin datos: cargando o no se pudo cargar (no es «aún no hay recargas»).
+  const txs = txsQuery.data;
+  const topups = (txs ?? []).filter((t) => t.type === "topup");
 
   const [amount, setAmount] = useState<number>(10);
   const [error, setError] = useState<string | null>(null);
@@ -73,12 +80,13 @@ export default function Billing() {
       setTimeout(() => setSuccess(null), 4000);
     },
     onError: (e: Error) => {
-      setError(e.message);
-      setTimeout(() => setError(null), 4000);
+      // El motivo, en el idioma del panel. Se queda a la vista hasta el próximo intento.
+      setError(describeError(e, t, t("billing.err_topup")));
     },
   });
 
   function submit(n: number) {
+    setError(null);
     if (!Number.isFinite(n) || n <= 0) {
       setError(t("billing.err_amount_positive"));
       return;
@@ -104,7 +112,19 @@ export default function Billing() {
               <div>
                 <p className="billing-balance__label">{t("billing.available_balance")}</p>
                 {/* Un solo saldo: lo regalado + la wallet de pagos, ya descontado lo usado. */}
-                <p className="billing-balance__value">{balance ? formatBalance(balance.total_usd) : "—"}</p>
+                {balance ? (
+                  <p className="billing-balance__value">{formatBalance(balance.total_usd)}</p>
+                ) : balanceQuery.isError ? (
+                  <ErrorState
+                    compact
+                    error={balanceQuery.error}
+                    onRetry={() => balanceQuery.refetch()}
+                    retrying={balanceQuery.isFetching}
+                    title={t("billing.err_balance")}
+                  />
+                ) : (
+                  <LoadingState compact />
+                )}
                 <p className="billing-balance__hint">{t("billing.balance_hint_total")}</p>
                 {balance?.credit && (
                   <p className="billing-balance__hint">
@@ -143,6 +163,16 @@ export default function Billing() {
               qc.invalidateQueries({ queryKey: ["balance"] });
               qc.invalidateQueries({ queryKey: ["spend"] });
             }}
+          />
+        )}
+        {/* Sin la wallet no se puede ofrecer la recarga con USDC: se dice, en vez de no mostrar nada. */}
+        {!spend && spendQuery.isError && (
+          <ErrorState
+            compact
+            error={spendQuery.error}
+            onRetry={() => spendQuery.refetch()}
+            retrying={spendQuery.isFetching}
+            title={t("billing.err_wallet")}
           />
         )}
       </div>
@@ -193,12 +223,16 @@ export default function Billing() {
         )}
 
         {error && (
-          <div className="billing-alert billing-alert--err">
+          <div className="billing-alert billing-alert--err" role="alert">
             <AlertCircle size={16} />
             {error}
           </div>
         )}
-        {success && <div className="billing-alert billing-alert--ok">{success}</div>}
+        {success && (
+          <div className="billing-alert billing-alert--ok" role="status">
+            {success}
+          </div>
+        )}
 
         <button
           type="button"
@@ -226,15 +260,27 @@ export default function Billing() {
               <FileText size={18} strokeWidth={2.25} />
               {t("billing.invoices_title")}
             </h2>
-            <p className="billing-card__desc" style={{ marginBottom: 0 }}>
-              {topups.length === 0
-                ? t("billing.no_topups")
-                : t("billing.topup_count", { count: topups.length })}
-            </p>
+            {/* El conteo solo se dice cuando se conoce. */}
+            {txs && (
+              <p className="billing-card__desc" style={{ marginBottom: 0 }}>
+                {topups.length === 0
+                  ? t("billing.no_topups")
+                  : t("billing.topup_count", { count: topups.length })}
+              </p>
+            )}
           </div>
         </div>
         <div className="billing-invoices__body">
-          {topups.length === 0 ? (
+          {!txs && txsQuery.isError ? (
+            <ErrorState
+              compact
+              error={txsQuery.error}
+              onRetry={() => txsQuery.refetch()}
+              retrying={txsQuery.isFetching}
+            />
+          ) : !txs ? (
+            <LoadingState compact />
+          ) : topups.length === 0 ? (
             <div className="billing-empty">
               <img src={MASCOTS.morado} alt="" aria-hidden className="billing-empty__mascot" />
               <p className="billing-empty__text">{t("billing.empty_text")}</p>

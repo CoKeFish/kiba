@@ -24,9 +24,20 @@ interface ErrorStateProps {
   fallback?: string;
   compact?: boolean;
   className?: string;
+  /** Nombre del evento de métricas del botón de reintentar (data-kb-event). */
+  retryEvent?: string;
 }
 
-export function ErrorState({ error, onRetry, retrying, title, fallback, compact, className }: ErrorStateProps) {
+export function ErrorState({
+  error,
+  onRetry,
+  retrying,
+  title,
+  fallback,
+  compact,
+  className,
+  retryEvent,
+}: ErrorStateProps) {
   const { t } = useTranslation();
   const forbidden = isForbidden(error);
   const Icon = forbidden ? Lock : isNetworkProblem(error) ? WifiOff : AlertCircle;
@@ -42,7 +53,13 @@ export function ErrorState({ error, onRetry, retrying, title, fallback, compact,
         <span className="kb-error__body">{describeError(error, t, fallback)}</span>
       </div>
       {onRetry && !forbidden && (
-        <button type="button" className="kb-conn__btn kb-error__btn" onClick={onRetry} disabled={retrying}>
+        <button
+          type="button"
+          className="kb-conn__btn kb-error__btn"
+          onClick={onRetry}
+          disabled={retrying}
+          data-kb-event={retryEvent}
+        >
           {retrying ? t("states.retrying") : t("states.retry")}
         </button>
       )}

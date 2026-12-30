@@ -13,11 +13,16 @@ import { Loader2, Lock } from "lucide-react";
 import { Card, CardBody, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { api, type Claim } from "@/lib/api";
+import { api, NetworkError, type Claim } from "@/lib/api";
+import { describeError } from "@/lib/errors";
 import { serviceToName } from "@/lib/serviceNames";
 import { useAuth } from "@/lib/auth";
 import { StateScreen } from "@/components/states/StateScreen";
+import { ErrorState } from "@/components/states/ErrorState";
 import { formatUsd, lamportsToUsd } from "@/lib/format";
+
+// Lista vacía fija, para no confundir «todavía no hay datos» con «no hay reclamos».
+const NO_CLAIMS: Claim[] = [];
 
 const inputClass =
   "rounded-md border border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-2 py-1.5 text-sm focus:outline-none focus:border-[var(--color-primary)]";
@@ -26,12 +31,18 @@ export default function AdminClaims() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { data: claims = [], isLoading } = useQuery({
+  const { data, isError, error, refetch, isFetching, fetchStatus } = useQuery({
     queryKey: ["admin-claims"],
     queryFn: api.adminClaims,
     enabled: Boolean(user?.is_admin),
     refetchInterval: 30_000,
   });
+  const claims = data ?? NO_CLAIMS;
+  // Sin datos: o está cargando, o la carga falló, o no hay red y la consulta quedó en pausa.
+  // Ninguno es «no hay reclamos». Con datos en caché se siguen viendo aunque el refresco falle.
+  const loaded = data !== undefined;
+  const offline = !loaded && fetchStatus === "paused";
+  const failed = !loaded && (isError || offline);
 
   // Sin permiso: se explica y se ofrece una salida, en vez de devolver al Resumen sin decir nada.
   if (user && !user.is_admin)
@@ -62,12 +73,21 @@ export default function AdminClaims() {
       <Card>
         <CardHeader>
           <CardTitle>{t("admin_claims.open_title")}</CardTitle>
-          <CardDescription>{t("admin_claims.open_count", { count: open.length })}</CardDescription>
+          {/* El conteo solo con datos: «0 reclamos abiertos» sería falso si la carga falló. */}
+          {loaded && <CardDescription>{t("admin_claims.open_count", { count: open.length })}</CardDescription>}
         </CardHeader>
         <CardBody className="space-y-4">
-          {isLoading && <p className="text-sm text-[var(--color-fg-muted)]">{t("admin_claims.loading")}</p>}
-          {!isLoading && open.length === 0 && (
-            <p className="text-sm text-[var(--color-fg-muted)]">{t("admin_claims.empty")}</p>
+          {failed ? (
+            <ErrorState
+              compact
+              error={offline ? new NetworkError(true) : error}
+              onRetry={offline ? undefined : () => refetch()}
+              retrying={isFetching}
+            />
+          ) : !loaded ? (
+            <p className="text-sm text-[var(--color-fg-muted)]">{t("admin_claims.loading")}</p>
+          ) : (
+            open.length === 0 && <p className="text-sm text-[var(--color-fg-muted)]">{t("admin_claims.empty")}</p>
           )}
           {open.map((c) => (
             <OpenClaim key={c.id} claim={c} />
@@ -166,7 +186,11 @@ function OpenClaim({ claim }: { claim: Claim }) {
         </Button>
       </div>
       {invalid && <p className="text-xs text-[var(--color-danger)]">{t("admin_claims.amount_invalid", { amount: full })}</p>}
-      {resolve.isError && <p className="text-xs text-[var(--color-danger)]">{(resolve.error as Error).message}</p>}
+      {resolve.isError && (
+        <p className="text-xs text-[var(--color-danger)]" role="alert">
+          {describeError(resolve.error, t, t("admin_claims.err_resolve"))}
+        </p>
+      )}
     </article>
   );
 }

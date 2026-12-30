@@ -7,6 +7,7 @@ import { api, type MediaHit, type MediaType } from "@/lib/api";
 import { formatUsd } from "@/lib/format";
 import { useFontFace } from "@/lib/useFontFace";
 import { serviceToName } from "@/lib/serviceNames";
+import { ErrorState } from "@/components/states/ErrorState";
 import "./agents.css";
 import "./media.css";
 
@@ -42,7 +43,7 @@ export default function MediaCatalog() {
     return () => window.clearTimeout(timer.current);
   }, [query]);
 
-  const { data, isFetching, error } = useQuery({
+  const { data, isFetching, isError, error, refetch } = useQuery({
     queryKey: ["media-search", debounced, type],
     queryFn: () => api.mediaSearch({ q: debounced, type: type === "all" ? undefined : type }),
   });
@@ -91,8 +92,13 @@ export default function MediaCatalog() {
         </div>
       </div>
 
-      {error ? (
-        <div className="agents-empty">{t("media.error")}</div>
+      {/* Sin respuesta: falló (con reintento) o sigue cargando. Con datos guardados, se muestran. */}
+      {!data && isError ? (
+        <ErrorState error={error} onRetry={() => refetch()} retrying={isFetching} fallback={t("media.error")} />
+      ) : !data ? (
+        <div className="agents-empty" role="status">
+          {t("agents.loading")}
+        </div>
       ) : items.length === 0 ? (
         <div className="agents-empty">
           {isFetching

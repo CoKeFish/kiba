@@ -15,8 +15,9 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { api } from "@/lib/api";
+import { api, NetworkError, type Transaction } from "@/lib/api";
 import { serviceToName } from "@/lib/serviceNames";
+import { ErrorState } from "@/components/states/ErrorState";
 import {
   formatUsd,
   lamportsToUsd,
@@ -45,6 +46,9 @@ const PARADE = [
 
 const PALETTE = ["#9945FF", "#14F195", "#FFA500", "#5cf", "#ff7766", "#ff79c6"];
 
+// Lista vacía fija, para no confundir «todavía no hay datos» con «no hay llamadas».
+const NO_TXS: Transaction[] = [];
+
 function dayKey(ts: number): string {
   const d = new Date(ts * 1000);
   return `${d.getMonth() + 1}/${d.getDate()}`;
@@ -52,10 +56,18 @@ function dayKey(ts: number): string {
 
 export default function Usage() {
   const { t, i18n } = useTranslation();
-  const { data: txs = [], isLoading } = useQuery({
+  const { data, isError, error, refetch, isFetching, fetchStatus } = useQuery({
     queryKey: ["transactions", "usage"],
     queryFn: () => api.transactions(500),
   });
+  const txs = data ?? NO_TXS;
+  // Sin datos no se muestran ceros ni «aún no hay uso»: o está cargando, o la carga falló, o no
+  // hay red y la consulta quedó en pausa. Con datos en caché se siguen viendo.
+  const loaded = data !== undefined;
+  const offline = !loaded && fetchStatus === "paused";
+  const failed = !loaded && (isError || offline);
+  // Lo que se lee donde irían los datos: el aviso con la causa y el reintento va arriba.
+  const noDataText = failed ? t("usage.err_short") : t("usage.loading");
 
   const calls = useMemo(() => txs.filter((t) => t.type === "call"), [txs]);
 
@@ -123,6 +135,16 @@ export default function Usage() {
         <p className="usage-subtitle">{t("usage.subtitle")}</p>
       </header>
 
+      {failed && (
+        <ErrorState
+          compact
+          title={t("usage.err_load_title")}
+          error={offline ? new NetworkError(true) : error}
+          onRetry={offline ? undefined : () => refetch()}
+          retrying={isFetching}
+        />
+      )}
+
       <div className="usage-kpis">
         <article className="usage-kpi">
           <div className="usage-kpi__row">
@@ -148,10 +170,10 @@ export default function Usage() {
             <div>
               <p className="usage-kpi__label">{t("usage.total_spent")}</p>
               <p className="usage-kpi__value usage-kpi__value--normal">
-                {formatKibixLabel(usdToKibix(stats.totalSpent))}
+                {loaded ? formatKibixLabel(usdToKibix(stats.totalSpent)) : "—"}
               </p>
               <p className="usage-kpi__hint">
-                {t("usage.approx_usd", { usd: formatUsd(stats.totalSpent) })}
+                {loaded ? t("usage.approx_usd", { usd: formatUsd(stats.totalSpent) }) : noDataText}
               </p>
             </div>
             <div
@@ -170,7 +192,7 @@ export default function Usage() {
           <div className="usage-kpi__row">
             <div>
               <p className="usage-kpi__label">{t("usage.calls_made")}</p>
-              <p className="usage-kpi__value usage-kpi__value--normal">{calls.length}</p>
+              <p className="usage-kpi__value usage-kpi__value--normal">{loaded ? calls.length : "—"}</p>
               <p className="usage-kpi__hint">{t("usage.calls_made_hint")}</p>
             </div>
             <div
@@ -217,9 +239,11 @@ export default function Usage() {
           <div className="usage-chart-card__head">
             <h2 className="usage-chart-card__title">{t("usage.spend_by_agent")}</h2>
             <p className="usage-chart-card__desc">
-              {byAgent.length === 0
-                ? t("usage.no_calls_yet")
-                : t("usage.agent_count", { count: byAgent.length })}
+              {!loaded
+                ? noDataText
+                : byAgent.length === 0
+                  ? t("usage.no_calls_yet")
+                  : t("usage.agent_count", { count: byAgent.length })}
             </p>
           </div>
           <div
@@ -234,7 +258,7 @@ export default function Usage() {
                   className="usage-empty__mascot usage-empty__mascot--sitting"
                 />
                 <p className="usage-empty__text">
-                  {isLoading ? t("usage.loading") : t("usage.no_agent_usage")}
+                  {failed ? t("usage.err_chart") : !loaded ? t("usage.loading") : t("usage.no_agent_usage")}
                 </p>
               </div>
             ) : (
@@ -279,9 +303,11 @@ export default function Usage() {
           <div className="usage-chart-card__head">
             <h2 className="usage-chart-card__title">{t("usage.daily_spend", { label: KIBIX_LABEL })}</h2>
             <p className="usage-chart-card__desc">
-              {dailySpend.length === 0
-                ? t("usage.no_calls_yet")
-                : t("usage.last_days", { count: dailySpend.length })}
+              {!loaded
+                ? noDataText
+                : dailySpend.length === 0
+                  ? t("usage.no_calls_yet")
+                  : t("usage.last_days", { count: dailySpend.length })}
             </p>
           </div>
           <div
@@ -296,7 +322,7 @@ export default function Usage() {
                   className="usage-empty__mascot usage-empty__mascot--wave"
                 />
                 <p className="usage-empty__text">
-                  {isLoading ? t("usage.loading") : t("usage.no_spend_data")}
+                  {failed ? t("usage.err_chart") : !loaded ? t("usage.loading") : t("usage.no_spend_data")}
                 </p>
               </div>
             ) : (

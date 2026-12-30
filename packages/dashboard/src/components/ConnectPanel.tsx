@@ -68,39 +68,60 @@ const CHATGPT_STEPS = [
 
 function useCopy() {
   const [copied, setCopied] = useState(false);
-  const copy = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+  const [failed, setFailed] = useState(false);
+  const copy = async (text: string) => {
+    // Solo se dice «Copiado» si de verdad se copió: el navegador puede negar el portapapeles.
+    try {
+      await navigator.clipboard.writeText(text);
+      setFailed(false);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setFailed(true);
+    }
   };
-  return { copied, copy };
+  return { copied, failed, copy };
 }
 
 function CopyableUrl() {
   const { t } = useTranslation();
-  const { copied, copy } = useCopy();
+  const { copied, failed, copy } = useCopy();
   return (
-    <div className="connect-url-row">
-      <code className="connect-url-code">{MCP_URL}</code>
-      <button type="button" className="connect-copy-btn" onClick={() => copy(MCP_URL)} aria-label={t("connect.panel.copy_url_aria")} data-kb-event="conectar: copiar url del mcp">
-        {copied ? <Check size={15} /> : <Copy size={15} />}
-        {copied ? t("connect.panel.copied") : t("connect.panel.copy")}
-      </button>
-    </div>
+    <>
+      <div className="connect-url-row">
+        <code className="connect-url-code">{MCP_URL}</code>
+        <button type="button" className="connect-copy-btn" onClick={() => copy(MCP_URL)} aria-label={t("connect.panel.copy_url_aria")} data-kb-event="conectar: copiar url del mcp">
+          {copied ? <Check size={15} /> : <Copy size={15} />}
+          {copied ? t("connect.panel.copied") : t("connect.panel.copy")}
+        </button>
+      </div>
+      {failed && (
+        <p className="connect-download-note" role="alert">
+          {t("connect.panel.copy_failed")}
+        </p>
+      )}
+    </>
   );
 }
 
 function CopyableConfig() {
   const { t } = useTranslation();
-  const { copied, copy } = useCopy();
+  const { copied, failed, copy } = useCopy();
   return (
-    <div className="connect-code">
-      <button type="button" className="connect-code__copy" onClick={() => copy(INSTALL_CONFIG)} aria-label={t("connect.panel.copy_config_aria")} data-kb-event="conectar: copiar configuración">
-        {copied ? <Check size={14} /> : <Copy size={14} />}
-        {copied ? t("connect.panel.copied") : t("connect.panel.copy")}
-      </button>
-      <pre className="connect-code__pre">{INSTALL_CONFIG}</pre>
-    </div>
+    <>
+      <div className="connect-code">
+        <button type="button" className="connect-code__copy" onClick={() => copy(INSTALL_CONFIG)} aria-label={t("connect.panel.copy_config_aria")} data-kb-event="conectar: copiar configuración">
+          {copied ? <Check size={14} /> : <Copy size={14} />}
+          {copied ? t("connect.panel.copied") : t("connect.panel.copy")}
+        </button>
+        <pre className="connect-code__pre">{INSTALL_CONFIG}</pre>
+      </div>
+      {failed && (
+        <p className="connect-download-note" role="alert">
+          {t("connect.panel.copy_failed")}
+        </p>
+      )}
+    </>
   );
 }
 

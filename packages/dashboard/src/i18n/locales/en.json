@@ -194,7 +194,11 @@
       "show_json": "View technical response (JSON)",
       "hide_json": "Hide technical response",
       "open_result": "Open in Requests"
-    }
+    },
+    "err_catalog": "We couldn't load the list of services",
+    "err_call": "We couldn't complete the call. Try again.",
+    "err_call_unconfirmed": "The call may have gone through anyway. Before you repeat it, check Requests and your balance.",
+    "price_unavailable": "we couldn't look up this item's price"
   },
   "billing": {
     "title": "Billing",
@@ -242,7 +246,11 @@
     "limit_not_enforced": "The limit isn't being applied in this environment.",
     "limit_err_invalid": "Enter a number between 0 and {{max}}.",
     "limit_err_load": "Couldn't load the daily limit.",
-    "limit_err_forbidden": "You don't have permission to view or change this limit. Only the account owner can do it, from this dashboard."
+    "limit_err_forbidden": "You don't have permission to view or change this limit. Only the account owner can do it, from this dashboard.",
+    "err_balance": "We couldn't load your balance",
+    "err_wallet": "We couldn't load the top-up from your wallet",
+    "err_topup": "We couldn't complete the top-up. Try again.",
+    "limit_err_save": "We couldn't save the limit. Try again."
   },
   "payments": {
     "breb": {
@@ -279,7 +287,17 @@
       "redirecting": "Redirecting…",
       "generating": "Generating…",
       "pay_with": "Pay with {{label}}",
-      "checkout_fallback": "checkout"
+      "checkout_fallback": "checkout",
+      "auto_stopped": "We stopped looking for the deposit on our own. Once you've sent it, press “I already sent it · Verify”.",
+      "searching": "Looking for your deposit on the Stellar network. We keep going until {{time}}.",
+      "verify_failed_title": "We couldn't check your deposit",
+      "check_network": "You sent it over the {{network}} network (not another one, like Ethereum or Solana).",
+      "check_asset": "You sent {{asset}}, not XLM or another currency.",
+      "check_amount": "The amount was at least {{amount}} {{asset}}. With less it isn't credited.",
+      "check_memo": "You typed the memo {{memo}} exactly, as a text memo.",
+      "check_address": "The destination address is exactly the one above.",
+      "qr_stopped": "We stopped checking this charge.",
+      "qr_resume": "Check again"
     },
     "wallet": {
       "connect_error": "Could not connect the wallet.",
@@ -296,7 +314,22 @@
       "change": "change",
       "amount_aria": "Amount in USDC",
       "sending": "Sending…",
-      "send_button": "Send {{amount}} USDC"
+      "send_button": "Send {{amount}} USDC",
+      "err_load": "Could not load your external wallet.",
+      "err_not_activated": "Your external wallet isn't activated on the network (it needs a little XLM).",
+      "err_no_trustline": "Your Kiba wallet can't receive USDC yet: it's missing the USDC trustline. The USDC didn't leave your external wallet.",
+      "err_underfunded": "You don't have enough USDC in your external wallet.",
+      "err_line_full": "Your Kiba wallet can't receive more USDC: it reached its limit.",
+      "err_no_xlm": "Your external wallet doesn't have enough XLM for the network fee.",
+      "err_too_late": "The transaction expired before it was sent (more than 3 minutes passed). The USDC didn't leave your wallet: try again.",
+      "step_sign": "Waiting for your signature: check your wallet's window.",
+      "step_submit": "Signed. Sending to the Stellar network… It can take up to a minute; don't close this page.",
+      "rejected_body": "You didn't sign in your wallet, so no USDC was sent. The amount is still here: you can try again whenever you want.",
+      "confirmed_body": "The Stellar network confirmed your transfer.",
+      "arrival_watching": "The Stellar network confirmed your transfer. Checking that your Kiba balance shows it…",
+      "arrival_done": "It now shows in Kiba: your wallet has {{balance}} USDC.",
+      "late_title": "Your Kiba balance doesn't show it yet",
+      "late_body": "The Stellar network already confirmed your transfer (you can see it in the link above), but the balance you see in Kiba hasn't gone up yet. It usually catches up in under a minute."
     }
   },
   "overview": {
@@ -309,10 +342,10 @@
     "kpi_balance_label": "Balance",
     "kpi_balance_hint": "= {{usd}} · spendable {{label}}",
     "kpi_balance_hint_empty": "Spendable {{label}}",
-    "kpi_calls_label": "Calls (last 5)",
+    "kpi_calls_label": "Calls (last 7 days)",
     "kpi_calls_hint_active": "Recent activity logged",
     "kpi_calls_hint_empty": "No calls yet",
-    "kpi_spend_label": "Spend (last 5 calls)",
+    "kpi_spend_label": "Spend (last 7 days)",
     "kpi_spend_hint": "= {{usd}} on recent calls",
     "tx_title": "Recent transactions",
     "tx_desc": "Latest 5 calls, top-ups and refunds.",
@@ -328,7 +361,10 @@
     "kpi_avg_label": "Average cost",
     "kpi_avg_hint": "Per call",
     "kpi_channel_label": "Main channel",
-    "kpi_channel_hint": "Most used integration path"
+    "kpi_channel_hint": "Most used integration path",
+    "err_load_title": "We couldn't load part of your overview",
+    "err_kpi_hint": "Couldn't load",
+    "err_tx": "We couldn't load your recent transactions."
   },
   "connect": {
     "title": "Get started",
@@ -366,7 +402,8 @@
       "config_desc_2": "or your IDE), then restart. On first use your browser opens to sign in to Kiba.",
       "foot_1": "Authorized apps show up under",
       "foot_link": "Credentials → Connected apps",
-      "foot_2": ", where you can revoke them anytime."
+      "foot_2": ", where you can revoke them anytime.",
+      "copy_failed": "We couldn't copy it. Select the text and copy it by hand."
     }
   },
   "publisher": {
@@ -475,7 +512,8 @@
       "th_link": "Link",
       "badge_paid": "Paid",
       "badge_pending": "Pending",
-      "badge_failed": "Failed"
+      "badge_failed": "Failed",
+      "auto_settle_error": "We couldn't change automatic settlement. Try again."
     },
     "pricing": {
       "title": "Pricing",
@@ -545,7 +583,8 @@
       "custom_label": "Custom (USD)",
       "base_units": "base units",
       "registering": "Registering on-chain…",
-      "submit": "Register service"
+      "submit": "Register service",
+      "error": "We couldn't register the service. Check the details and try again."
     },
     "my_agents": {
       "title": "My services",
@@ -560,7 +599,8 @@
       "owner_link": "owner",
       "edit": "Edit",
       "confirm": "Confirm",
-      "delete": "Delete"
+      "delete": "Delete",
+      "delete_error": "We couldn't delete the service. Try again."
     },
     "edit": {
       "title": "Editing {{name}}",
@@ -569,7 +609,8 @@
       "price_label": "Floor price (USD)",
       "cancel": "Cancel",
       "save": "Save",
-      "saving": "Saving…"
+      "saving": "Saving…",
+      "error": "We couldn't save your changes. Try again."
     },
     "listing": {
       "listed": "In the catalog.",
@@ -590,7 +631,8 @@
       "check_probe": "entry check",
       "check_identity": "Stellar 8004 identity",
       "check_wallet": "linked wallet",
-      "check_kiba": "Kiba verification"
+      "check_kiba": "Kiba verification",
+      "probe_error": "We couldn't run the entry check again. Try again in a moment."
     }
   },
   "publisher_gate": {
@@ -609,7 +651,8 @@
     "name_hint": "Shown next to your services. You can change it later in Settings.",
     "foot_hint": "Free · instant · no separate account",
     "activating": "Activating…",
-    "activate": "Become a publisher"
+    "activate": "Become a publisher",
+    "activate_error": "We couldn't turn on publisher mode. Try again."
   },
   "demo_fab": {
     "title": "Demo tools",
@@ -687,7 +730,11 @@
     "th_app": "App",
     "th_scope": "Scope",
     "th_connected": "Connected",
-    "revoke": "Revoke"
+    "revoke": "Revoke",
+    "err_create": "We couldn't create the key",
+    "err_copy": "We couldn't copy the key. Select it and copy it by hand before you leave this page.",
+    "err_revoke_key": "We couldn't revoke the key \"{{name}}\"",
+    "err_revoke_app": "We couldn't revoke access for \"{{name}}\""
   },
   "platform": {
     "title": "Platform Revenue",
@@ -742,7 +789,10 @@
     "last_days_other": "Last {{count}} days",
     "no_spend_data": "No spend data yet.",
     "cta_text": "Start exploring services to see usage insights.",
-    "cta_button": "Try a service"
+    "cta_button": "Try a service",
+    "err_load_title": "We couldn't load your usage",
+    "err_short": "Couldn't load",
+    "err_chart": "We couldn't load this data."
   },
   "transactions": {
     "title": "Transactions",
@@ -779,7 +829,9 @@
       "success": "Success",
       "failed": "Failed",
       "pending": "Pending"
-    }
+    },
+    "claims_err_title": "We couldn't check which calls you can claim",
+    "claims_err_body": "Your transactions are complete; the only thing missing is which ones you can claim. Try again."
   },
   "service_names": {
     "translator-pro": "Translator",
@@ -898,7 +950,8 @@
       "verify": "Verify",
       "fingerprint": "Document fingerprint",
       "document": "License document (JSON)"
-    }
+    },
+    "failed": "This request failed and left no result. You can ask your assistant for it again."
   },
   "paywallet": {
     "title": "Your wallet",
@@ -923,14 +976,18 @@
     "view_tx": "view transaction",
     "step": {
       "withdraw": "Sign the transfer…",
-      "migrate": "Moving your balance…"
+      "migrate": "Moving your balance…",
+      "sending": "Signed. Sending to the Stellar network…"
     },
     "withdrawn": "You sent {{amount}} USDC.",
     "err_generic": "Could not complete. Please try again.",
     "err_amount": "Invalid amount.",
     "err_login": "Could not sign in to the wallet ({{code}}).",
     "err_not_ready": "The wallet is still loading. Try again in a few seconds.",
-    "err_other_privy": "You signed in with a different email than your payments wallet. Sign out of the wallet and sign in with the email you created it with."
+    "err_other_privy": "You signed in with a different email than your payments wallet. Sign out of the wallet and sign in with the email you created it with.",
+    "step_sending_hint": "It can take up to a minute. Don't close this page.",
+    "rejected_body": "You didn't sign in your wallet, so no USDC was sent. The address and the amount are still here: you can try again.",
+    "sent_confirmed": "The transfer is now recorded on Stellar."
   },
   "deposit": {
     "title": "Deposit from your wallet",
@@ -992,7 +1049,11 @@
     "liquidated": "{{amount}} USDC went back to your wallet. Kiba charged {{paid}} USDC.",
     "exit_started": "Withdrawal requested.",
     "refunded": "You withdrew {{amount}} USDC.",
-    "err_amount": "Invalid amount."
+    "err_amount": "Invalid amount.",
+    "rejected_body": "You didn't sign in your wallet, so this operation wasn't sent and your USDC is where it was. What you typed is still here.",
+    "confirmed_trustline": "Your wallet now accepts USDC. The deposit is still missing: continue to sign it.",
+    "confirmed_continue": "Continue with the deposit",
+    "fund_arrived": "You can now press “Deposit”."
   },
   "verify": {
     "title": "License verification",
@@ -1068,7 +1129,8 @@
       "open": "Under review",
       "rejected": "Not accepted",
       "refunded": "Refunded"
-    }
+    },
+    "err_send": "We couldn't send your claim. What you wrote is still here: try again."
   },
   "admin_claims": {
     "title": "Claims",
@@ -1087,7 +1149,8 @@
     "refund_all": "Refund all",
     "refund_partial": "Refund that amount",
     "reject": "Reject",
-    "amount_invalid": "The amount must be between 0 and {{amount}} USDC."
+    "amount_invalid": "The amount must be between 0 and {{amount}} USDC.",
+    "err_resolve": "We couldn't finish resolving this claim. Before trying again, check what state it ended up in."
   },
   "holds": {
     "title": "Held earnings",
@@ -1109,7 +1172,8 @@
     "view_escrow": "view escrow",
     "payouts_subtitle": "You keep {{netPct}}% of each paid call. Earnings are held for a period and then released to your wallet.",
     "kpi_hint": "from today; held when the day closes",
-    "wallet_desc": "Your earnings arrive here when each hold is released."
+    "wallet_desc": "Your earnings arrive here when each hold is released.",
+    "load_error_title": "We couldn't check your held earnings"
   },
   "external": {
     "title": "External services",
@@ -1154,7 +1218,9 @@
     },
     "checking": "Asking for a quote…",
     "submit": "List service",
-    "created": "Done. It now appears in the assistants' catalog."
+    "created": "Done. It now appears in the assistants' catalog.",
+    "create_error": "We couldn't list this API. Check the URL and the details, then try again.",
+    "remove_error": "We couldn't remove the service. Try again."
   },
   "wallet_sign": {
     "other_wallet": "You connected a different wallet. This service is signed with {{address}}."
@@ -1205,7 +1271,9 @@
       "expired": "This rating expired without being signed. Rate the service again.",
       "in_flight": "Your previous signature is still being sent. Wait a moment and try again.",
       "fee_too_high": "The network is asking for a higher fee than usual. Try again later.",
-      "submit_failed": "Your signature couldn't be sent. Try again: a new transaction will be prepared. (Details: {{detail}})"
+      "submit_failed": "Your signature couldn't be sent. Try again: a new transaction will be prepared. (Details: {{detail}})",
+      "signature_rejected": "You didn't sign, so your rating wasn't published. It's still saved unsigned.",
+      "unconfirmed": "The connection dropped while sending your signature and we don't know if it arrived. Check your connection and sign again: before asking for your signature, Kiba checks whether the previous one already got in."
     },
     "page": {
       "title": "Sign your rating",
@@ -1220,7 +1288,11 @@
         "confirmed": "Published",
         "expired": "Expired"
       }
-    }
+    },
+    "rejected_body": "You didn't sign in your wallet, so your rating wasn't published. It's saved unsigned: you can sign it whenever you want, before it expires.",
+    "unconfirmed_title": "Signature sent, not confirmed yet",
+    "unconfirmed_body": "The Stellar network hasn't confirmed your rating yet. It can take a few minutes. You can check again now or sign it again.",
+    "sign_again": "Sign again"
   },
   "trust": {
     "score": "Trust {{percent}}%",
@@ -1478,5 +1550,62 @@
     "crash_title": "Something broke while showing this page",
     "crash_body": "It's not something you did. Reload the page; if it happens again, go back to Overview.",
     "crash_reload": "Reload the page"
+  },
+  "stellar_states": {
+    "retry": "Try again",
+    "close": "Dismiss",
+    "check": "Check again",
+    "checking": "Checking…",
+    "check_failed": "We couldn't check. Review your connection and try again.",
+    "view_tx": "View the transaction in the Stellar explorer",
+    "view_account": "View the wallet's latest activity in the Stellar explorer",
+    "rejected": {
+      "title": "You didn't sign: the operation wasn't sent",
+      "body": "You closed or rejected your wallet's window. What you were about to sign wasn't sent to the network and your money is where it was. What you typed is still here."
+    },
+    "tracking": {
+      "title": "Sent. Waiting for the network to confirm…",
+      "title_connection": "Checking whether the transaction reached the network…",
+      "hint": "We ask the Stellar network every few seconds, for one minute. Don't close this page."
+    },
+    "unconfirmed": {
+      "title": "Sent, not confirmed yet",
+      "body": "The Stellar network hasn't confirmed this transaction yet. It can take a few minutes.",
+      "title_connection": "We don't know if it was sent",
+      "body_connection": "The connection dropped right as it was being sent, so we don't know if it reached the network.",
+      "no_duplicate": "Don't repeat it yet: if this one confirms, the money would move twice.",
+      "valid_until": "This transaction can only enter the network until {{time}}. After that we check again: if it didn't get in, it no longer can and you'll be able to repeat it.",
+      "checked_at": "Last checked at {{time}}: it's not on the network yet."
+    },
+    "confirmed": {
+      "title": "The network confirmed the transaction",
+      "body": "It's now recorded on Stellar.",
+      "panel_note": "The dashboard can take a few minutes to show it. If it doesn't, write to us at <a>{{email}}</a> with the transaction link."
+    },
+    "failed": {
+      "title": "The network rejected the transaction",
+      "body": "No USDC was moved. You can try again."
+    },
+    "expired": {
+      "title": "The transaction didn't enter the network",
+      "body": "Its time window has passed and the network didn't record it, so nothing was moved. You can try again."
+    },
+    "deposit": {
+      "sent_check": "I already sent it · Check",
+      "searching": "Looking for your deposit on the Stellar network…",
+      "searching_hint": "We look at this address's balance every few seconds, for two minutes.",
+      "arrived": "{{amount}} USDC arrived in this wallet",
+      "check_another": "Check another transfer",
+      "not_seen_title": "We don't see your deposit yet",
+      "not_seen_body": "It can take a few minutes, especially if you sent it from an exchange. Meanwhile, check that:",
+      "check_cannot_receive": "This wallet can't receive USDC on Stellar yet: it isn't active on the network or it's missing the USDC trustline. The network rejects USDC sent to it.",
+      "check_network": "You sent it over the Stellar network (not another one, like Ethereum or Solana).",
+      "check_asset": "You sent USDC, not XLM or another currency.",
+      "check_address": "The destination address is the one shown above. It starts and ends like this:",
+      "check_no_memo": "This address doesn't need a memo.",
+      "checked_at": "Last checked at {{time}}: it hasn't arrived yet.",
+      "support": "If everything looks right and more than 15 minutes have passed, write to us at <a>{{email}}</a> with the transaction link.",
+      "view_account": "View what has arrived at this address in the Stellar explorer"
+    }
   }
 }

@@ -194,7 +194,11 @@
       "show_json": "Ver respuesta técnica (JSON)",
       "hide_json": "Ocultar respuesta técnica",
       "open_result": "Abrir en Pedidos"
-    }
+    },
+    "err_catalog": "No pudimos cargar la lista de servicios",
+    "err_call": "No pudimos completar la llamada. Vuelve a intentarlo.",
+    "err_call_unconfirmed": "Puede que la llamada sí se haya hecho. Antes de repetirla, revisa Pedidos y tu saldo.",
+    "price_unavailable": "no pudimos consultar el precio de este ítem"
   },
   "billing": {
     "title": "Facturación",
@@ -242,7 +246,11 @@
     "limit_not_enforced": "En este entorno el límite no se está aplicando.",
     "limit_err_invalid": "Escribe un número entre 0 y {{max}}.",
     "limit_err_load": "No se pudo cargar el límite diario.",
-    "limit_err_forbidden": "No tienes permiso para ver o cambiar este límite. Solo la persona dueña de la cuenta puede hacerlo, desde este panel."
+    "limit_err_forbidden": "No tienes permiso para ver o cambiar este límite. Solo la persona dueña de la cuenta puede hacerlo, desde este panel.",
+    "err_balance": "No pudimos cargar tu saldo",
+    "err_wallet": "No pudimos cargar la recarga desde tu wallet",
+    "err_topup": "No pudimos hacer la recarga. Vuelve a intentarlo.",
+    "limit_err_save": "No pudimos guardar el límite. Vuelve a intentarlo."
   },
   "payments": {
     "breb": {
@@ -279,7 +287,17 @@
       "redirecting": "Redirigiendo…",
       "generating": "Generando…",
       "pay_with": "Pagar con {{label}}",
-      "checkout_fallback": "el checkout"
+      "checkout_fallback": "el checkout",
+      "auto_stopped": "Dejamos de buscar el depósito por nuestra cuenta. Cuando lo hayas enviado, pulsa «Ya lo envié · Verificar».",
+      "searching": "Buscando tu depósito en la red de Stellar. Seguimos hasta las {{time}}.",
+      "verify_failed_title": "No pudimos comprobar tu depósito",
+      "check_network": "Lo enviaste por la red {{network}} (no por otra, como Ethereum o Solana).",
+      "check_asset": "Enviaste {{asset}}, no XLM ni otra moneda.",
+      "check_amount": "El monto fue de al menos {{amount}} {{asset}}. Con menos no se acredita.",
+      "check_memo": "Escribiste el memo {{memo}} tal cual, como memo de texto.",
+      "check_address": "La dirección de destino es exactamente la de arriba.",
+      "qr_stopped": "Dejamos de consultar este cobro.",
+      "qr_resume": "Volver a consultar"
     },
     "wallet": {
       "connect_error": "No se pudo conectar la wallet.",
@@ -296,7 +314,22 @@
       "change": "cambiar",
       "amount_aria": "Monto en USDC",
       "sending": "Enviando…",
-      "send_button": "Enviar {{amount}} USDC"
+      "send_button": "Enviar {{amount}} USDC",
+      "err_load": "No se pudo cargar tu wallet externa.",
+      "err_not_activated": "Tu wallet externa no está activada en la red (necesita un poco de XLM).",
+      "err_no_trustline": "Tu wallet de Kiba todavía no puede recibir USDC: le falta la línea de confianza de USDC. El USDC no salió de tu wallet externa.",
+      "err_underfunded": "No tienes suficiente USDC en tu wallet externa.",
+      "err_line_full": "Tu wallet de Kiba no puede recibir más USDC: llegó a su límite.",
+      "err_no_xlm": "Tu wallet externa no tiene XLM suficiente para la comisión de la red.",
+      "err_too_late": "La transacción venció antes de enviarse (pasaron más de 3 minutos). El USDC no salió de tu wallet: vuelve a intentarlo.",
+      "step_sign": "Esperando tu firma: revisa la ventana de tu wallet.",
+      "step_submit": "Firmada. Enviando a la red de Stellar… Puede tardar hasta un minuto; no cierres esta página.",
+      "rejected_body": "No firmaste en tu wallet, así que no se envió USDC. El monto sigue aquí: puedes volver a intentarlo cuando quieras.",
+      "confirmed_body": "La red de Stellar confirmó tu envío.",
+      "arrival_watching": "La red de Stellar confirmó tu envío. Comprobando que tu saldo en Kiba ya lo muestre…",
+      "arrival_done": "Ya se ve en Kiba: tu wallet tiene ahora {{balance}} USDC.",
+      "late_title": "Tu saldo en Kiba todavía no lo muestra",
+      "late_body": "La red de Stellar ya confirmó tu envío (puedes verlo en el enlace de arriba), pero el saldo que ves en Kiba aún no subió. Suele ponerse al día en menos de un minuto."
     }
   },
   "overview": {
@@ -309,10 +342,10 @@
     "kpi_balance_label": "Saldo",
     "kpi_balance_hint": "= {{usd}} · {{label}} disponible",
     "kpi_balance_hint_empty": "{{label}} disponible",
-    "kpi_calls_label": "Llamadas (últimas 5)",
+    "kpi_calls_label": "Llamadas (últimos 7 días)",
     "kpi_calls_hint_active": "Actividad reciente registrada",
     "kpi_calls_hint_empty": "Aún no hay llamadas",
-    "kpi_spend_label": "Gasto (últimas 5 llamadas)",
+    "kpi_spend_label": "Gasto (últimos 7 días)",
     "kpi_spend_hint": "= {{usd}} en llamadas recientes",
     "tx_title": "Transacciones recientes",
     "tx_desc": "Últimas 5 llamadas, recargas y reembolsos.",
@@ -328,7 +361,10 @@
     "kpi_avg_label": "Costo promedio",
     "kpi_avg_hint": "Por llamada",
     "kpi_channel_label": "Canal principal",
-    "kpi_channel_hint": "Vía de integración más usada"
+    "kpi_channel_hint": "Vía de integración más usada",
+    "err_load_title": "No pudimos cargar parte de tu resumen",
+    "err_kpi_hint": "No se pudo cargar",
+    "err_tx": "No pudimos cargar tus transacciones recientes."
   },
   "connect": {
     "title": "Empezar",
@@ -366,7 +402,8 @@
       "config_desc_2": "o tu IDE), luego reinicia. La primera vez tu navegador se abrirá para iniciar sesión en Kiba.",
       "foot_1": "Las apps autorizadas aparecen en",
       "foot_link": "Credenciales → Apps conectadas",
-      "foot_2": ", donde puedes revocarlas en cualquier momento."
+      "foot_2": ", donde puedes revocarlas en cualquier momento.",
+      "copy_failed": "No pudimos copiarlo. Selecciona el texto y cópialo a mano."
     }
   },
   "publisher": {
@@ -475,7 +512,8 @@
       "th_link": "Enlace",
       "badge_paid": "Pagado",
       "badge_pending": "Pendiente",
-      "badge_failed": "Fallido"
+      "badge_failed": "Fallido",
+      "auto_settle_error": "No pudimos cambiar la liquidación automática. Vuelve a intentarlo."
     },
     "pricing": {
       "title": "Precios",
@@ -545,7 +583,8 @@
       "custom_label": "Personalizado (USD)",
       "base_units": "unidades base",
       "registering": "Registrando on-chain…",
-      "submit": "Registrar servicio"
+      "submit": "Registrar servicio",
+      "error": "No pudimos registrar el servicio. Revisa los datos y vuelve a intentarlo."
     },
     "my_agents": {
       "title": "Mis servicios",
@@ -560,7 +599,8 @@
       "owner_link": "propietario",
       "edit": "Editar",
       "confirm": "Confirmar",
-      "delete": "Eliminar"
+      "delete": "Eliminar",
+      "delete_error": "No pudimos eliminar el servicio. Vuelve a intentarlo."
     },
     "edit": {
       "title": "Editando {{name}}",
@@ -569,7 +609,8 @@
       "price_label": "Precio mínimo (USD)",
       "cancel": "Cancelar",
       "save": "Guardar",
-      "saving": "Guardando…"
+      "saving": "Guardando…",
+      "error": "No pudimos guardar los cambios. Vuelve a intentarlo."
     },
     "listing": {
       "listed": "En el catálogo.",
@@ -590,7 +631,8 @@
       "check_probe": "prueba de entrada",
       "check_identity": "identidad en Stellar 8004",
       "check_wallet": "wallet vinculada",
-      "check_kiba": "verificación de Kiba"
+      "check_kiba": "verificación de Kiba",
+      "probe_error": "No pudimos repetir la prueba de entrada. Vuelve a intentarlo en un momento."
     }
   },
   "publisher_gate": {
@@ -609,7 +651,8 @@
     "name_hint": "Se muestra junto a tus servicios. Puedes cambiarlo más tarde en Configuración.",
     "foot_hint": "Gratis · instantáneo · sin cuenta aparte",
     "activating": "Activando…",
-    "activate": "Conviértete en publicador"
+    "activate": "Conviértete en publicador",
+    "activate_error": "No pudimos activar el modo publicador. Vuelve a intentarlo."
   },
   "demo_fab": {
     "title": "Herramientas de demo",
@@ -687,7 +730,11 @@
     "th_app": "App",
     "th_scope": "Alcance",
     "th_connected": "Conectada",
-    "revoke": "Revocar"
+    "revoke": "Revocar",
+    "err_create": "No pudimos crear la clave",
+    "err_copy": "No pudimos copiar la clave. Selecciónala y cópiala a mano antes de salir de esta página.",
+    "err_revoke_key": "No pudimos revocar la clave \"{{name}}\"",
+    "err_revoke_app": "No pudimos revocar el acceso de \"{{name}}\""
   },
   "platform": {
     "title": "Ingresos de la plataforma",
@@ -742,7 +789,10 @@
     "last_days_other": "Últimos {{count}} días",
     "no_spend_data": "Aún no hay datos de gasto.",
     "cta_text": "Empieza a explorar servicios para ver estadísticas de uso.",
-    "cta_button": "Probar un servicio"
+    "cta_button": "Probar un servicio",
+    "err_load_title": "No pudimos cargar tu uso",
+    "err_short": "No se pudo cargar",
+    "err_chart": "No pudimos cargar estos datos."
   },
   "transactions": {
     "title": "Transacciones",
@@ -779,7 +829,9 @@
       "success": "Correcto",
       "failed": "Fallido",
       "pending": "Pendiente"
-    }
+    },
+    "claims_err_title": "No pudimos comprobar qué llamadas puedes reclamar",
+    "claims_err_body": "Tus transacciones están completas; solo falta saber cuáles puedes reclamar. Vuelve a intentarlo."
   },
   "service_names": {
     "translator-pro": "Traductor",
@@ -898,7 +950,8 @@
       "verify": "Verificar",
       "fingerprint": "Huella del documento",
       "document": "Documento de licencia (JSON)"
-    }
+    },
+    "failed": "Este pedido falló y no dejó un resultado. Puedes pedírselo de nuevo a tu asistente."
   },
   "paywallet": {
     "title": "Tu wallet",
@@ -923,14 +976,18 @@
     "view_tx": "ver transacción",
     "step": {
       "withdraw": "Firma el envío…",
-      "migrate": "Moviendo tu saldo…"
+      "migrate": "Moviendo tu saldo…",
+      "sending": "Firmada. Enviando a la red de Stellar…"
     },
     "withdrawn": "Enviaste {{amount}} USDC.",
     "err_generic": "No se pudo completar. Inténtalo de nuevo.",
     "err_amount": "Monto inválido.",
     "err_login": "No se pudo iniciar sesión en la wallet ({{code}}).",
     "err_not_ready": "La wallet todavía está cargando. Inténtalo en unos segundos.",
-    "err_other_privy": "Entraste con un correo distinto al de tu wallet de pagos. Cierra sesión de la wallet y entra con el correo con el que la creaste."
+    "err_other_privy": "Entraste con un correo distinto al de tu wallet de pagos. Cierra sesión de la wallet y entra con el correo con el que la creaste.",
+    "step_sending_hint": "Puede tardar hasta un minuto. No cierres esta página.",
+    "rejected_body": "No firmaste en tu wallet, así que no se envió USDC. La dirección y el monto siguen aquí: puedes volver a intentarlo.",
+    "sent_confirmed": "El envío ya quedó registrado en Stellar."
   },
   "deposit": {
     "title": "Depósito desde tu wallet",
@@ -992,7 +1049,11 @@
     "liquidated": "Volvieron {{amount}} USDC a tu wallet. Kiba cobró {{paid}} USDC.",
     "exit_started": "Retiro pedido.",
     "refunded": "Retiraste {{amount}} USDC.",
-    "err_amount": "Monto inválido."
+    "err_amount": "Monto inválido.",
+    "rejected_body": "No firmaste en tu wallet, así que esta operación no se envió y tu USDC sigue donde estaba. Lo que escribiste sigue aquí.",
+    "confirmed_trustline": "Tu wallet ya acepta USDC. Falta el depósito: continúa para firmarlo.",
+    "confirmed_continue": "Continuar con el depósito",
+    "fund_arrived": "Ya puedes pulsar «Depositar»."
   },
   "verify": {
     "title": "Verificación de licencia",
@@ -1068,7 +1129,8 @@
       "open": "En revisión",
       "rejected": "No procede",
       "refunded": "Devuelto"
-    }
+    },
+    "err_send": "No pudimos enviar tu reclamo. Lo que escribiste sigue aquí: vuelve a intentarlo."
   },
   "admin_claims": {
     "title": "Reclamos",
@@ -1087,7 +1149,8 @@
     "refund_all": "Devolver todo",
     "refund_partial": "Devolver ese monto",
     "reject": "Rechazar",
-    "amount_invalid": "El monto debe estar entre 0 y {{amount}} USDC."
+    "amount_invalid": "El monto debe estar entre 0 y {{amount}} USDC.",
+    "err_resolve": "No pudimos completar la resolución de este reclamo. Antes de volver a intentarlo, revisa en qué estado quedó."
   },
   "holds": {
     "title": "Ganancias retenidas",
@@ -1109,7 +1172,8 @@
     "view_escrow": "ver escrow",
     "payouts_subtitle": "Te quedas con el {{netPct}}% de cada llamada pagada. Lo ganado se retiene un plazo y después se libera a tu wallet.",
     "kpi_hint": "de hoy; se retiene al cerrar el día",
-    "wallet_desc": "Aquí llegan tus ganancias cuando se libera cada retención."
+    "wallet_desc": "Aquí llegan tus ganancias cuando se libera cada retención.",
+    "load_error_title": "No pudimos comprobar tus ganancias retenidas"
   },
   "external": {
     "title": "Servicios externos",
@@ -1154,7 +1218,9 @@
     },
     "checking": "Pidiendo cotización…",
     "submit": "Listar servicio",
-    "created": "Listo. Ya aparece en el catálogo de los asistentes."
+    "created": "Listo. Ya aparece en el catálogo de los asistentes.",
+    "create_error": "No pudimos listar esta API. Revisa la URL y los datos, y vuelve a intentarlo.",
+    "remove_error": "No pudimos quitar el servicio. Vuelve a intentarlo."
   },
   "wallet_sign": {
     "other_wallet": "Conectaste otra wallet. Este servicio se firma con {{address}}."
@@ -1205,7 +1271,9 @@
       "expired": "Esta calificación venció sin firmarse. Vuelve a calificar el servicio.",
       "in_flight": "Tu firma anterior todavía se está enviando. Espera un momento y vuelve a intentarlo.",
       "fee_too_high": "La red está pidiendo una comisión más alta de lo normal. Intenta de nuevo más tarde.",
-      "submit_failed": "No se pudo enviar tu firma. Inténtalo de nuevo: se prepara una transacción nueva. (Detalle: {{detail}})"
+      "submit_failed": "No se pudo enviar tu firma. Inténtalo de nuevo: se prepara una transacción nueva. (Detalle: {{detail}})",
+      "signature_rejected": "No firmaste, así que tu calificación no se publicó. Sigue guardada sin firmar.",
+      "unconfirmed": "Se cortó la conexión al enviar tu firma y no sabemos si llegó. Revisa tu conexión y vuelve a firmar: antes de pedirte la firma, Kiba comprueba si la anterior ya entró."
     },
     "page": {
       "title": "Firma tu calificación",
@@ -1220,7 +1288,11 @@
         "confirmed": "Publicada",
         "expired": "Vencida"
       }
-    }
+    },
+    "rejected_body": "No firmaste en tu wallet, así que tu calificación no se publicó. Quedó guardada sin firmar: puedes firmarla cuando quieras, antes de que venza.",
+    "unconfirmed_title": "Firma enviada, todavía sin confirmar",
+    "unconfirmed_body": "La red de Stellar aún no confirma tu calificación. Puede tardar unos minutos. Puedes volver a comprobar ahora o firmarla de nuevo.",
+    "sign_again": "Firmar de nuevo"
   },
   "trust": {
     "score": "Confianza {{percent}}%",
@@ -1478,5 +1550,62 @@
     "crash_title": "Algo se rompió al mostrar esta página",
     "crash_body": "No es algo que hayas hecho tú. Recarga la página; si vuelve a pasar, vuelve al Resumen.",
     "crash_reload": "Recargar la página"
+  },
+  "stellar_states": {
+    "retry": "Volver a intentar",
+    "close": "Cerrar aviso",
+    "check": "Volver a comprobar",
+    "checking": "Comprobando…",
+    "check_failed": "No pudimos comprobarlo. Revisa tu conexión y vuelve a intentarlo.",
+    "view_tx": "Ver la transacción en el explorador de Stellar",
+    "view_account": "Ver los últimos movimientos de la wallet en el explorador de Stellar",
+    "rejected": {
+      "title": "No firmaste: la operación no se envió",
+      "body": "Cerraste o rechazaste la ventana de tu wallet. Lo que ibas a firmar no se envió a la red y tu dinero quedó como estaba. Lo que escribiste sigue aquí."
+    },
+    "tracking": {
+      "title": "Enviada. Esperando la confirmación de la red…",
+      "title_connection": "Comprobando si la transacción llegó a la red…",
+      "hint": "Preguntamos a la red de Stellar cada pocos segundos, durante un minuto. No cierres esta página."
+    },
+    "unconfirmed": {
+      "title": "Enviada, todavía sin confirmar",
+      "body": "La red de Stellar aún no confirma esta transacción. Puede tardar unos minutos.",
+      "title_connection": "No sabemos si se envió",
+      "body_connection": "Se cortó la conexión justo al enviarla, así que no sabemos si llegó a la red.",
+      "no_duplicate": "No la repitas todavía: si esta se confirma, el dinero se movería dos veces.",
+      "valid_until": "Esta transacción solo puede entrar en la red hasta las {{time}}. Pasada esa hora volvemos a comprobar: si no entró, ya no puede entrar y podrás repetirla.",
+      "checked_at": "Última comprobación a las {{time}}: todavía no aparece en la red."
+    },
+    "confirmed": {
+      "title": "La red confirmó la transacción",
+      "body": "Ya quedó registrada en Stellar.",
+      "panel_note": "El panel puede tardar unos minutos en mostrarlo. Si no lo muestra, escríbenos a <a>{{email}}</a> con el enlace de la transacción."
+    },
+    "failed": {
+      "title": "La red rechazó la transacción",
+      "body": "No se movió USDC. Puedes volver a intentarlo."
+    },
+    "expired": {
+      "title": "La transacción no entró en la red",
+      "body": "Su plazo ya venció y la red no la registró, así que no se movió nada. Puedes volver a intentarlo."
+    },
+    "deposit": {
+      "sent_check": "Ya lo envié · Comprobar",
+      "searching": "Buscando tu depósito en la red de Stellar…",
+      "searching_hint": "Miramos el saldo de esta dirección cada pocos segundos, durante dos minutos.",
+      "arrived": "Llegaron {{amount}} USDC a esta wallet",
+      "check_another": "Comprobar otro envío",
+      "not_seen_title": "Todavía no vemos tu depósito",
+      "not_seen_body": "Puede tardar unos minutos, sobre todo si lo enviaste desde un exchange. Mientras tanto, revisa que:",
+      "check_cannot_receive": "Esta wallet todavía no puede recibir USDC en Stellar: no está activa en la red o le falta la línea de confianza de USDC. La red rechaza los envíos de USDC que le lleguen.",
+      "check_network": "Lo enviaste por la red Stellar (no por otra, como Ethereum o Solana).",
+      "check_asset": "Enviaste USDC, no XLM ni otra moneda.",
+      "check_address": "La dirección de destino es la que aparece arriba. Empieza y termina así:",
+      "check_no_memo": "Esta dirección no necesita memo.",
+      "checked_at": "Última comprobación a las {{time}}: todavía no ha llegado.",
+      "support": "Si todo está bien y pasaron más de 15 minutos, escríbenos a <a>{{email}}</a> con el enlace de la transacción.",
+      "view_account": "Ver lo que ha llegado a esta dirección en el explorador de Stellar"
+    }
   }
 }

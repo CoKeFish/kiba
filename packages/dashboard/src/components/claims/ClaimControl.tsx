@@ -12,6 +12,7 @@ import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { api, type ClaimInfo } from "@/lib/api";
+import { describeError } from "@/lib/errors";
 import { formatUsd, lamportsToUsd } from "@/lib/format";
 
 export function ClaimControl({ transactionId, info }: { transactionId: number; info: ClaimInfo | undefined }) {
@@ -86,11 +87,23 @@ export function ClaimControl({ transactionId, info }: { transactionId: number; i
           {send.isPending && <Loader2 size={14} className="animate-spin" />}
           {t("claims.send")}
         </Button>
-        <button type="button" className="text-xs underline" onClick={() => setOpen(false)}>
+        <button
+          type="button"
+          className="text-xs underline"
+          onClick={() => {
+            setOpen(false);
+            // Al cancelar se quita el aviso: si se vuelve a abrir, no debe verse un error viejo.
+            send.reset();
+          }}
+        >
           {t("claims.cancel")}
         </button>
       </div>
-      {send.isError && <p className="text-xs text-[var(--color-danger)]">{(send.error as Error).message}</p>}
+      {send.isError && (
+        <p className="text-xs text-[var(--color-danger)] max-w-56" role="alert">
+          {describeError(send.error, t, t("claims.err_send"))}
+        </p>
+      )}
     </form>
   );
 }

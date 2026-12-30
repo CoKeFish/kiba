@@ -210,6 +210,7 @@
 /* ── Error de una consulta, con reintento ── */
 .kb-error {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 14px;
   padding: 20px;
@@ -234,8 +235,10 @@
   color: var(--color-danger);
 }
 
+/* Con una base mínima: en una tarjeta estrecha el texto ocupa su propia fila y el botón baja,
+   en vez de aplastarse letra a letra. */
 .kb-error__text {
-  flex: 1;
+  flex: 1 1 150px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -318,7 +321,6 @@
 
 @media (max-width: 480px) {
   .kb-error {
-    flex-wrap: wrap;
     margin: 12px;
   }
 
@@ -326,7 +328,4 @@
     margin: 0;
   }
 
-  .kb-error__text {
-    flex-basis: calc(100% - 40px);
-  }
 }

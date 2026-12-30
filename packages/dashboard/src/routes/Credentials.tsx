@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { ErrorState } from "@/components/states/ErrorState";
 import { format } from "date-fns";
 import { BookOpen, Check, Copy, Trash2 } from "lucide-react";
 import "./credentials.css";
@@ -53,26 +54,36 @@ export default function Credentials() {
 function ApiKeysSection() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const { data: keys = [], isLoading } = useQuery({
+  const { data, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["api-keys"],
     queryFn: api.apiKeys,
   });
+  // Sin datos: cargando o no se pudo cargar (no es «no hay claves»).
+  const keys = data ?? [];
   const [name, setName] = useState("");
   const [newSecret, setNewSecret] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   const createMut = useMutation({
     mutationFn: (n: string) => api.createApiKey(n),
     onSuccess: (data) => {
       setNewSecret(data.secret);
+      setCopyFailed(false);
       setName("");
       qc.invalidateQueries({ queryKey: ["api-keys"] });
     },
+    // Si la respuesta se perdió, la clave pudo crearse igual: la lista lo dirá.
+    onError: () => qc.invalidateQueries({ queryKey: ["api-keys"] }),
   });
   const revokeMut = useMutation({
     mutationFn: (id: string) => api.revokeApiKey(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["api-keys"] }),
+    // También si falla se vuelve a pedir la lista: es la que dice qué claves siguen activas.
+    onSettled: () => qc.invalidateQueries({ queryKey: ["api-keys"] }),
   });
+  // La clave que no se pudo revocar, para nombrarla en el aviso. Si ya no está en la lista, la
+  // revocación sí llegó y no hay nada que avisar.
+  const revokeFailed = revokeMut.isError ? keys.find((k) => k.id === revokeMut.variables) : undefined;
 
   const onCreate = (e: FormEvent) => {
     e.preventDefault();
@@ -80,11 +91,17 @@ function ApiKeysSection() {
     createMut.mutate(name.trim());
   };
 
-  const copy = () => {
+  const copy = async () => {
     if (!newSecret) return;
-    navigator.clipboard.writeText(newSecret);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
+    // La clave se muestra una sola vez: solo se marca «copiada» si de verdad se copió.
+    try {
+      await navigator.clipboard.writeText(newSecret);
+      setCopyFailed(false);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopyFailed(true);
+    }
   };
 
   return (
@@ -117,6 +134,15 @@ function ApiKeysSection() {
           </div>
         </form>
 
+        {createMut.isError && (
+          <ErrorState
+            compact
+            className="cred-alert"
+            error={createMut.error}
+            title={t("credentials.err_create")}
+          />
+        )}
+
         {newSecret && (
           <div className="cred-secret">
             <p className="cred-secret__hint">{t("credentials.secret_hint")}</p>
@@ -132,11 +158,27 @@ function ApiKeysSection() {
                 {copied ? <Check size={16} /> : <Copy size={16} />}
               </button>
             </div>
+            {copyFailed && (
+              <p className="cred-secret__error" role="alert">
+                {t("credentials.err_copy")}
+              </p>
+            )}
           </div>
         )}
 
-        {isLoading ? (
-          <p className="cred-empty__text">{t("credentials.loading")}</p>
+        {revokeFailed && (
+          <ErrorState
+            compact
+            className="cred-alert"
+            error={revokeMut.error}
+            title={t("credentials.err_revoke_key", { name: revokeFailed.name })}
+          />
+        )}
+
+        {!data && isError ? (
+          <ErrorState compact error={error} onRetry={() => refetch()} retrying={isFetching} />
+        ) : !data ? (
+          <p className="cred-empty__text" role="status">{t("credentials.loading")}</p>
         ) : keys.length === 0 ? (
           <div className="cred-empty">
             <img src={MASCOTS.estrella} alt="" aria-hidden className="cred-empty__mascot" />
@@ -195,14 +237,20 @@ function ApiKeysSection() {
 function OAuthSection() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const { data: conns = [], isLoading } = useQuery({
+  const { data, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["oauth-connections"],
     queryFn: api.oauthConnections,
   });
+  // Sin datos: cargando o no se pudo cargar (no es «no hay apps conectadas»).
+  const conns = data ?? [];
   const revokeMut = useMutation({
     mutationFn: (id: string) => api.revokeOAuth(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["oauth-connections"] }),
+    // También si falla se vuelve a pedir la lista: es la que dice qué apps siguen conectadas.
+    onSettled: () => qc.invalidateQueries({ queryKey: ["oauth-connections"] }),
   });
+  // La app que no se pudo revocar, para nombrarla en el aviso. Si ya no está en la lista, la
+  // revocación sí llegó y no hay nada que avisar.
+  const revokeFailed = revokeMut.isError ? conns.find((c) => c.id === revokeMut.variables) : undefined;
 
   return (
     <section className="cred-card">
@@ -211,8 +259,19 @@ function OAuthSection() {
         <p className="cred-card__desc">{t("credentials.connected_apps_desc")}</p>
       </div>
       <div className="cred-card__body">
-        {isLoading ? (
-          <p className="cred-empty__text">{t("credentials.loading")}</p>
+        {revokeFailed && (
+          <ErrorState
+            compact
+            className="cred-alert"
+            error={revokeMut.error}
+            title={t("credentials.err_revoke_app", { name: revokeFailed.client_name })}
+          />
+        )}
+
+        {!data && isError ? (
+          <ErrorState compact error={error} onRetry={() => refetch()} retrying={isFetching} />
+        ) : !data ? (
+          <p className="cred-empty__text" role="status">{t("credentials.loading")}</p>
         ) : conns.length === 0 ? (
           <div className="cred-empty">
             <img

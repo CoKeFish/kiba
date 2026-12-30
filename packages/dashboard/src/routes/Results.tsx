@@ -6,6 +6,7 @@ import { serviceToName } from "@/lib/serviceNames";
 import { Card, CardBody, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Table, Tbody, Td, Th, Thead, Tr } from "@/components/ui/table";
+import { ErrorState } from "@/components/states/ErrorState";
 import { formatKibix, baseUnitsToKibix, KIBIX_LABEL } from "@/lib/format";
 import { format } from "date-fns";
 
@@ -15,12 +16,15 @@ export function statusTone(status: CallResult["status"]) {
 
 export default function Results() {
   const { t } = useTranslation();
-  const { data: results = [], isLoading } = useQuery({
+  const { data, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["results"],
     queryFn: () => api.results(100),
     // Mientras haya llamadas en curso, refresca para que pasen a "listo" solas.
     refetchInterval: (q) => (q.state.data?.some((r) => r.status === "pending") ? 5000 : false),
   });
+  // Sin datos todavía: se está cargando o no se pudo cargar, que no es lo mismo que «no hay
+  // pedidos». Si ya hay datos y un refresco falla, se siguen mostrando.
+  const results = data ?? [];
 
   return (
     <div className="space-y-6">
@@ -32,11 +36,14 @@ export default function Results() {
       <Card>
         <CardHeader>
           <CardTitle>{t("results.card_title")}</CardTitle>
-          <CardDescription>{t("results.entries", { count: results.length })}</CardDescription>
+          {/* El conteo solo se dice cuando se conoce; mientras tanto se guarda su hueco. */}
+          <CardDescription>{data ? t("results.entries", { count: results.length }) : "\u00A0"}</CardDescription>
         </CardHeader>
         <CardBody className="p-0">
-          {isLoading ? (
-            <p className="p-6 text-sm text-[var(--color-fg-muted)]">{t("results.loading")}</p>
+          {!data && isError ? (
+            <ErrorState error={error} onRetry={() => refetch()} retrying={isFetching} />
+          ) : !data ? (
+            <p className="p-6 text-sm text-[var(--color-fg-muted)]" role="status">{t("results.loading")}</p>
           ) : results.length === 0 ? (
             <p className="p-10 text-sm text-[var(--color-fg-muted)] text-center">
               {t("results.empty")}

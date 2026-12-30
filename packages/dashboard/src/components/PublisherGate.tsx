@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useMutation } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { describeError } from "@/lib/errors";
 import { BarChart3, Coins, Rocket, Store } from "lucide-react";
 import "../routes/publisher/publisher.css";
 
@@ -70,7 +71,9 @@ export function PublisherGate({ children }: { children: ReactNode }) {
         </div>
 
         {activate.isError && (
-          <p className="pub-error">{(activate.error as Error).message}</p>
+          <p className="pub-error" role="alert">
+            {describeError(activate.error, t, t("publisher_gate.activate_error"))}
+          </p>
         )}
 
         <div className="pub-onboard__foot">

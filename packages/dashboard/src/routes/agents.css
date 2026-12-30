@@ -351,3 +351,8 @@
     align-items: flex-start;
   }
 }
+
+/* Error al cargar el catálogo: alineado con las demás tarjetas de la página. */
+.agents-page > .kb-error {
+  margin: 0;
+}

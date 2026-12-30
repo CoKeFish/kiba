@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
 import { serviceToName } from "@/lib/serviceNames";
+import { ErrorState } from "@/components/states/ErrorState";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ResultPreview, latestState } from "@/components/results/ResultPreview";
@@ -17,11 +18,15 @@ import { statusTone } from "@/routes/Results";
 export default function ResultDetail() {
   const { id = "" } = useParams();
   const { t } = useTranslation();
-  const { data: r, isLoading, error } = useQuery({
+  const { data: r, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["result", id],
     queryFn: () => api.result(id),
     refetchInterval: (q) => (q.state.data?.status === "pending" ? 5000 : false),
+    // Un pedido que no existe no va a aparecer por reintentar: se dice de una vez.
+    retry: (failures, err) => !(err instanceof ApiError && err.status === 404) && failures < 1,
   });
+  // «No existe» es una respuesta del gateway (404); cualquier otro fallo es un error con reintento.
+  const notFound = error instanceof ApiError && error.status === 404;
 
   const latest = r ? latestState(r) : undefined;
   const history = r?.related?.length
@@ -37,9 +42,11 @@ export default function ResultDetail() {
         <ArrowLeft className="w-4 h-4" /> {t("results.back")}
       </Link>
 
-      {isLoading ? (
-        <p className="text-sm text-[var(--color-fg-muted)]">{t("results.loading")}</p>
-      ) : error || !r || !latest ? (
+      {!r && isError && !notFound ? (
+        <ErrorState error={error} onRetry={() => refetch()} retrying={isFetching} className="m-0!" />
+      ) : !r && !isError ? (
+        <p className="text-sm text-[var(--color-fg-muted)]" role="status">{t("results.loading")}</p>
+      ) : !r || !latest ? (
         <p className="text-sm text-[var(--color-fg-muted)]">{t("results.not_found")}</p>
       ) : (
         <>
@@ -75,7 +82,12 @@ export default function ResultDetail() {
           ) : latest.status === "error" ? (
             <Card>
               <CardBody>
-                <p className="text-sm text-[var(--color-danger)]">{latest.error}</p>
+                {/* Qué pasó, en el idioma del panel; el texto que guardó el gateway va como detalle. */}
+                <p className="text-sm text-[var(--color-danger)]">
+                  {latest.error
+                    ? t("errors.with_detail", { message: t("results.failed"), detail: latest.error })
+                    : t("results.failed")}
+                </p>
               </CardBody>
             </Card>
           ) : (

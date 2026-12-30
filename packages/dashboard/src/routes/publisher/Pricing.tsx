@@ -2,15 +2,18 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
 import { MyAgentsSection } from "@/components/AgentManager";
+import { ErrorState } from "@/components/states/ErrorState";
 import { Coins, Info, Zap } from "lucide-react";
 import "./publisher.css";
 
 export default function PublisherPricing() {
   const { t } = useTranslation();
-  const { data: myAgents, isLoading } = useQuery({
+  const { data: myAgents, isPending, isError, error, refetch, isFetching } = useQuery({
     queryKey: ["my-agents"],
     queryFn: () => api.myAgents(),
   });
+  // Falló la carga y no hay lista guardada: se dice, en vez de mostrar «no tienes servicios».
+  const loadFailed = isError && !myAgents;
 
   const { data: overview } = useQuery({
     queryKey: ["publisher-overview"],
@@ -61,7 +64,9 @@ export default function PublisherPricing() {
         </div>
       </section>
 
-      {isLoading ? (
+      {loadFailed ? (
+        <ErrorState error={error} onRetry={() => refetch()} retrying={isFetching} />
+      ) : isPending ? (
         <p className="pub-loading">{t("publisher.pricing.loading")}</p>
       ) : (
         <MyAgentsSection

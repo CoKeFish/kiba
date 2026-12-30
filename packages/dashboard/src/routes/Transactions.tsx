@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { api, type Transaction } from "@/lib/api";
+import { api, NetworkError, type ClaimInfo, type Transaction } from "@/lib/api";
 import { movementToName } from "@/lib/serviceNames";
 import { Card, CardBody, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -19,25 +19,41 @@ import {
 import { format } from "date-fns";
 import { ExternalLink } from "lucide-react";
 import { ClaimControl } from "@/components/claims/ClaimControl";
+import { ErrorState } from "@/components/states/ErrorState";
+
+// Listas vacías fijas, para no confundir «todavía no hay datos» con «no hay nada».
+const NO_TXS: Transaction[] = [];
+const NO_CLAIM_INFO: Record<string, ClaimInfo> = {};
 
 type Filter = "all" | "call" | "topup" | "refund";
 
 export default function Transactions() {
   const { t } = useTranslation();
   const [filter, setFilter] = useState<Filter>("all");
-  const { data: txs = [], isLoading } = useQuery({
+  const { data, isError, error, refetch, isFetching, fetchStatus } = useQuery({
     queryKey: ["transactions", "all"],
     queryFn: () => api.transactions(200),
   });
+  const txs = data ?? NO_TXS;
+  // Sin datos: o está cargando, o la carga falló, o no hay red y la consulta quedó en pausa.
+  // Ninguno de los tres es «vacío». Con datos en caché se siguen viendo aunque el refresco falle.
+  const loaded = data !== undefined;
+  const offline = !loaded && fetchStatus === "paused";
+  const failed = !loaded && (isError || offline);
 
   const filtered = txs.filter((tx: Transaction) => filter === "all" || tx.type === filter);
   // Qué llamadas se pueden reclamar todavía y cuáles ya tienen reclamo.
   const callIds = txs.filter((tx) => tx.type === "call").map((tx) => Number(tx.id));
-  const { data: claimInfo = {} } = useQuery({
+  const claims = useQuery({
     queryKey: ["claims-info", callIds.join(",")],
     queryFn: () => api.claimsInfo(callIds),
     enabled: callIds.length > 0,
   });
+  const claimInfo = claims.data ?? NO_CLAIM_INFO;
+  // Si falla solo esto, la tabla se ve igual y un aviso explica por qué no se puede reclamar.
+  const claimsOffline = claims.data === undefined && claims.fetchStatus === "paused";
+  const claimsFailed = claims.data === undefined && (claims.isError || claimsOffline);
+  const showsCalls = filtered.some((tx) => tx.type === "call");
 
   return (
     <div className="space-y-6">
@@ -52,7 +68,8 @@ export default function Transactions() {
         <CardHeader className="flex items-center justify-between flex-row flex-wrap gap-3">
           <div>
             <CardTitle>{t("transactions.card_title")}</CardTitle>
-            <CardDescription>{t("transactions.entries", { count: filtered.length })}</CardDescription>
+            {/* El conteo solo con datos: «0 entradas» sería falso mientras carga o si la carga falló. */}
+            {loaded && <CardDescription>{t("transactions.entries", { count: filtered.length })}</CardDescription>}
           </div>
           <div className="flex gap-1 flex-wrap">
             {(["all", "call", "topup", "refund"] as Filter[]).map((f) => (
@@ -70,7 +87,26 @@ export default function Transactions() {
           </div>
         </CardHeader>
         <CardBody className="p-0">
-          {isLoading ? (
+          {/* Solo aparece con llamadas a la vista, es decir, encima de la tabla. */}
+          {claimsFailed && showsCalls && (
+            <div className="px-4 pt-4">
+              <ErrorState
+                compact
+                title={t("transactions.claims_err_title")}
+                fallback={t("transactions.claims_err_body")}
+                error={claimsOffline ? new NetworkError(true) : claims.error}
+                onRetry={claimsOffline ? undefined : () => claims.refetch()}
+                retrying={claims.isFetching}
+              />
+            </div>
+          )}
+          {failed ? (
+            <ErrorState
+              error={offline ? new NetworkError(true) : error}
+              onRetry={offline ? undefined : () => refetch()}
+              retrying={isFetching}
+            />
+          ) : !loaded ? (
             <p className="p-6 text-sm text-[var(--color-fg-muted)]">{t("transactions.loading")}</p>
           ) : filtered.length === 0 ? (
             <p className="p-10 text-sm text-[var(--color-fg-muted)] text-center">

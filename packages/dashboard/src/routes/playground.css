@@ -462,3 +462,16 @@
     padding-right: 16px;
   }
 }
+
+/* ── Estados: el catálogo no cargó; el payload no es JSON válido ── */
+.playground-card__body > .kb-error {
+  margin: 10px 0 0;
+}
+
+.playground-field-error {
+  margin: 8px 0 0;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--color-danger);
+}

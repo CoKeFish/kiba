@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/api";
+import { api, NetworkError, type Transaction } from "@/lib/api";
 import { movementToName } from "@/lib/serviceNames";
 import { useAuth } from "@/lib/auth";
 import {
@@ -27,7 +27,11 @@ import {
 } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { ConnectPanel } from "@/components/ConnectPanel";
+import { ErrorState } from "@/components/states/ErrorState";
 import "./overview.css";
+
+// Lista vacía fija, para no confundir «todavía no hay datos» con «no hay movimientos».
+const NO_TXS: Transaction[] = [];
 
 const MASCOTS = {
   purple: "/agents/morado.png",
@@ -55,14 +59,34 @@ function displayName(email?: string) {
 export default function Overview() {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const { data: balance } = useQuery({ queryKey: ["balance"], queryFn: api.balance });
+  const balanceQuery = useQuery({ queryKey: ["balance"], queryFn: api.balance });
+  const balance = balanceQuery.data;
   // Una sola consulta (la misma que usa Uso): de aquí salen los movimientos recientes y el
   // resumen de uso de los últimos 7 días.
-  const { data: allTxs = [] } = useQuery({
+  const txQuery = useQuery({
     queryKey: ["transactions", "usage"],
     queryFn: () => api.transactions(500),
   });
+  const allTxs = txQuery.data ?? NO_TXS;
   const txs = allTxs.slice(0, 5);
+
+  // Sin datos no se muestran ceros ni «aún no hay actividad»: o está cargando, o la carga falló,
+  // o no hay red y la consulta quedó en pausa. Con datos en caché se siguen viendo.
+  const balanceOffline = !balance && balanceQuery.fetchStatus === "paused";
+  const balanceFailed = !balance && (balanceQuery.isError || balanceOffline);
+  const txLoaded = txQuery.data !== undefined;
+  const txOffline = !txLoaded && txQuery.fetchStatus === "paused";
+  const txFailed = !txLoaded && (txQuery.isError || txOffline);
+  // Un solo aviso para las dos consultas, con un solo reintento.
+  const loadFailed = balanceFailed || txFailed;
+  const loadOffline = (!balanceFailed || balanceOffline) && (!txFailed || txOffline);
+  const loadError = loadOffline ? new NetworkError(true) : txFailed && !txOffline ? txQuery.error : balanceQuery.error;
+  const retryLoad = () => {
+    if (balanceFailed) balanceQuery.refetch();
+    if (txFailed) txQuery.refetch();
+  };
+  // Lo que acompaña a un «—» en las tarjetas que dependen de las transacciones.
+  const noDataHint = txFailed ? t("overview.err_kpi_hint") : t("common.loading");
 
   const weekAgo = Date.now() / 1000 - 7 * 24 * 60 * 60;
   const callTxs = allTxs.filter((t) => t.type === "call" && t.created_at >= weekAgo);
@@ -113,6 +137,16 @@ export default function Overview() {
         </Link>
       </div>
 
+      {loadFailed && (
+        <ErrorState
+          compact
+          title={t("overview.err_load_title")}
+          error={loadError}
+          onRetry={loadOffline ? undefined : retryLoad}
+          retrying={balanceQuery.isFetching || txQuery.isFetching}
+        />
+      )}
+
       <div className="overview-kpis">
         <article className="overview-kpi">
           <div className="overview-kpi__row">
@@ -127,7 +161,9 @@ export default function Overview() {
                       usd: formatUsd(balance.balance_usd),
                       label: KIBIX_LABEL,
                     })
-                  : t("overview.kpi_balance_hint_empty", { label: KIBIX_LABEL })}
+                  : balanceFailed
+                    ? t("overview.err_kpi_hint")
+                    : t("overview.kpi_balance_hint_empty", { label: KIBIX_LABEL })}
               </p>
             </div>
             <div
@@ -146,11 +182,13 @@ export default function Overview() {
           <div className="overview-kpi__row">
             <div>
               <p className="overview-kpi__label">{t("overview.kpi_calls_label")}</p>
-              <p className="overview-kpi__value">{callTxs.length}</p>
+              <p className="overview-kpi__value">{txLoaded ? callTxs.length : "—"}</p>
               <p className="overview-kpi__hint">
-                {callTxs.length > 0
-                  ? t("overview.kpi_calls_hint_active")
-                  : t("overview.kpi_calls_hint_empty")}
+                {!txLoaded
+                  ? noDataHint
+                  : callTxs.length > 0
+                    ? t("overview.kpi_calls_hint_active")
+                    : t("overview.kpi_calls_hint_empty")}
               </p>
             </div>
             <div
@@ -169,9 +207,11 @@ export default function Overview() {
           <div className="overview-kpi__row">
             <div>
               <p className="overview-kpi__label">{t("overview.kpi_spend_label")}</p>
-              <p className="overview-kpi__value">{formatKibixLabel(usdToKibix(totalSpend))}</p>
+              <p className="overview-kpi__value">
+                {txLoaded ? formatKibixLabel(usdToKibix(totalSpend)) : "—"}
+              </p>
               <p className="overview-kpi__hint">
-                {t("overview.kpi_spend_hint", { usd: formatUsd(totalSpend, 4) })}
+                {txLoaded ? t("overview.kpi_spend_hint", { usd: formatUsd(totalSpend, 4) }) : noDataHint}
               </p>
             </div>
             <div
@@ -190,7 +230,9 @@ export default function Overview() {
           <div className="overview-kpi__row">
             <div>
               <p className="overview-kpi__label">{t("overview.kpi_avg_label")}</p>
-              <p className="overview-kpi__value">{formatKibixLabel(usdToKibix(avgCost))}</p>
+              <p className="overview-kpi__value">
+                {txLoaded ? formatKibixLabel(usdToKibix(avgCost)) : "—"}
+              </p>
               <p className="overview-kpi__hint">{t("overview.kpi_avg_hint")}</p>
             </div>
           </div>
@@ -223,7 +265,8 @@ export default function Overview() {
               className="text-sm text-center py-8"
               style={{ color: "var(--color-fg-muted)", fontFamily: "var(--font-sans)" }}
             >
-              {t("overview.tx_empty")}
+              {/* El aviso con la causa y el reintento está arriba, junto a las tarjetas. */}
+              {txFailed ? t("overview.err_tx") : !txLoaded ? t("common.loading") : t("overview.tx_empty")}
             </p>
           ) : (
             <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>

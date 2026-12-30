@@ -8,6 +8,8 @@ import { useTranslation } from "react-i18next";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, Gauge } from "lucide-react";
 import { api, ApiError, NetworkError } from "@/lib/api";
+import { describeError, isForbidden } from "@/lib/errors";
+import { ErrorState } from "@/components/states/ErrorState";
 import { formatUsd } from "@/lib/format";
 
 /** El gateway acepta hasta 7 decimales (1 USD = 1e7 unidades base). */
@@ -30,6 +32,7 @@ export function DailyLimitCard() {
     isError,
     error: loadError,
     fetchStatus,
+    isFetching,
     refetch,
   } = useQuery({ queryKey: ["limits"], queryFn: api.limits });
   const daily = data?.daily;
@@ -64,7 +67,8 @@ export function DailyLimitCard() {
           ? t("billing.limit_err_invalid", { max: daily?.max_usd })
           : e instanceof ApiError && e.status === 403
             ? t("billing.limit_err_forbidden")
-            : e.message,
+            : // Lo demás (sin red, sesión cerrada, fallo de Kiba…) con su causa traducida.
+              describeError(e, t, t("billing.limit_err_save")),
       );
     },
   });
@@ -80,33 +84,29 @@ export function DailyLimitCard() {
   // Sin datos: cargando, o no se pudo cargar. El resto de la pantalla no depende de esta tarjeta.
   if (!daily) {
     const failed = isError || paused;
-    // Cada causa con su texto: sin conexión, sin permiso, o un fallo al cargar.
-    const reason = paused
-      ? t("states.offline.error")
-      : loadError instanceof NetworkError
-        ? loadError.message
-        : loadError instanceof ApiError && loadError.status === 403
-          ? t("billing.limit_err_forbidden")
-          : t("billing.limit_err_load");
+    // Sin permiso no es un fallo: se explica quién puede cambiar el límite, y no hay nada que reintentar.
+    const forbidden = !paused && isForbidden(loadError);
     return (
       <section className="billing-card billing-limit" aria-labelledby={titleId} aria-busy={!failed}>
         {title}
-        {failed ? (
-          <>
-            <div className="billing-alert billing-alert--err" role="alert">
-              <AlertCircle size={16} />
-              {reason}
-            </div>
-            <button
-              type="button"
-              className="billing-link"
-              onClick={() => refetch()}
-              disabled={paused}
-              data-kb-event="límite diario: reintentar la carga"
-            >
-              {t("states.retry")}
-            </button>
-          </>
+        {forbidden ? (
+          <div className="billing-alert billing-alert--err" role="alert">
+            <AlertCircle size={16} />
+            {t("billing.limit_err_forbidden")}
+          </div>
+        ) : failed ? (
+          // Sin conexión o un fallo al cargar: la causa traducida y, si sirve de algo, el reintento.
+          // Sin red no hay botón: la consulta sigue sola cuando vuelve la conexión.
+          <div className="mt-3">
+            <ErrorState
+              compact
+              title={t("billing.limit_err_load")}
+              error={paused ? new NetworkError(true) : loadError}
+              onRetry={paused ? undefined : () => refetch()}
+              retrying={isFetching}
+              retryEvent="límite diario: reintentar la carga"
+            />
+          </div>
         ) : (
           <>
             <p className="billing-card__desc">{t("billing.limit_body")}</p>

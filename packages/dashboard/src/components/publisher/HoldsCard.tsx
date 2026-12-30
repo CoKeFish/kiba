@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { ExternalLink } from "lucide-react";
 import { api, type Hold } from "@/lib/api";
+import { ErrorState } from "@/components/states/ErrorState";
 import { chain } from "@/lib/chain";
 import { formatUsd, lamportsToUsd } from "@/lib/format";
 import { serviceToName } from "@/lib/serviceNames";
@@ -22,7 +23,23 @@ function when(h: Hold, t: (k: string, o?: Record<string, unknown>) => string): s
 
 export function HoldsCard() {
   const { t } = useTranslation();
-  const { data } = useQuery({ queryKey: ["publisher-holds"], queryFn: api.publisherHolds, refetchInterval: 30_000 });
+  const { data, isError, error, refetch, isFetching } = useQuery({
+    queryKey: ["publisher-holds"],
+    queryFn: api.publisherHolds,
+    refetchInterval: 30_000,
+  });
+  // Falló la carga y no hay nada guardado: no se sabe si hay retenciones, así que se dice
+  // en vez de ocultar la tarjeta como si no las hubiera.
+  if (isError && !data) {
+    return (
+      <ErrorState
+        error={error}
+        onRetry={() => refetch()}
+        retrying={isFetching}
+        title={t("holds.load_error_title")}
+      />
+    );
+  }
   if (!data?.enabled) return null;
 
   return (

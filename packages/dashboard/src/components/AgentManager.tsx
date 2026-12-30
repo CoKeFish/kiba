@@ -8,6 +8,7 @@ import { api, type MyAgent } from "@/lib/api";
 import { formatUsd } from "@/lib/format";
 import { chain } from "@/lib/chain";
 import { serviceToName } from "@/lib/serviceNames";
+import { describeError } from "@/lib/errors";
 import { Check, ChevronDown, ChevronUp, Circle, ExternalLink, Pencil, RefreshCw, Trash2, X } from "lucide-react";
 import { TrustChips } from "@/components/TrustChips";
 import "./agent-manager.css";
@@ -53,7 +54,9 @@ export function RegisterAgentForm({ onSuccess }: { onSuccess?: () => void }) {
       setSuccess({ signature: res.signature, pda: res.pda });
       setTimeout(() => onSuccess?.(), 2500);
     },
-    onError: (err: Error) => setSubmitError(err.message),
+    // Texto para la persona: traduce la causa (sin red, firma rechazada en la wallet…) y deja
+    // lo que dijo el gateway solo como detalle.
+    onError: (err: Error) => setSubmitError(describeError(err, t, t("agent_manager.register.error"))),
   });
 
   const onSubmit = (e: React.FormEvent) => {
@@ -187,7 +190,7 @@ export function RegisterAgentForm({ onSuccess }: { onSuccess?: () => void }) {
             </div>
           </div>
 
-          {submitError && <div className="am-error">{submitError}</div>}
+          {submitError && <div className="am-error" role="alert">{submitError}</div>}
 
           <div className="am-form-actions">
             <button type="submit" className="am-btn am-btn--primary" disabled={mutation.isPending} data-kb-event="publicador: registrar servicio">
@@ -309,6 +312,12 @@ function AgentListingStatus({ agent }: { agent: MyAgent }) {
           </button>
         </div>
       )}
+      {/* «Probar ahora» no se pudo pedir (no confundir con que la prueba no pase). */}
+      {probe.isError && (
+        <div className="am-error" role="alert">
+          {describeError(probe.error, t, t("agent_manager.listing.probe_error"))}
+        </div>
+      )}
       {!checklist.verified && (
         <div className="am-listing__checklist">
           <span className="am-listing__checklist-title">{t("agent_manager.listing.badge_title")}</span>
@@ -415,8 +424,8 @@ function MyAgentRow({ agent }: { agent: MyAgent }) {
         </div>
       </div>
       {deleteMut.isError && (
-        <div className="am-error" style={{ marginTop: 10 }}>
-          {(deleteMut.error as Error).message}
+        <div className="am-error" role="alert" style={{ marginTop: 10 }}>
+          {describeError(deleteMut.error, t, t("agent_manager.agent.delete_error"))}
         </div>
       )}
     </div>
@@ -489,7 +498,11 @@ function EditAgentRow({
             = {(usdToLamports(priceUsd) / chain.baseUnitsPerToken).toFixed(6)} {chain.asset}
           </p>
         </div>
-        {mut.isError && <div className="am-error">{(mut.error as Error).message}</div>}
+        {mut.isError && (
+          <div className="am-error" role="alert">
+            {describeError(mut.error, t, t("agent_manager.edit.error"))}
+          </div>
+        )}
         <div className="am-edit-actions">
           <button type="button" className="am-btn am-btn--ghost am-btn--sm" onClick={onCancel}>
             {t("agent_manager.edit.cancel")}
