@@ -812,6 +812,7 @@
     "randomizer": "Sorteios e números aleatórios",
     "3d-generator": "Criador de modelos 3D",
     "music-generator": "Criador de música",
+    "text-generator": "Redator de textos",
     "media-catalog": "Imagens e música com licença",
     "andes-stock": "Andes Stock",
     "tipos-del-sur": "Tipos del Sur"
@@ -829,6 +830,7 @@
     "randomizer": "Escolhe um número aleatório, lança dados ou uma moeda, sorteia um ganhador de uma lista ou a embaralha.",
     "3d-generator": "Cria um modelo 3D a partir de um texto ou de uma foto. Leva de 1 a 3 minutos e você baixa em GLB, FBX ou OBJ.",
     "music-generator": "Cria uma música de até uns 3 minutos, ou um clipe de 30 segundos, a partir de um texto. Com letra ou só instrumental, em MP3.",
+    "text-generator": "Escreve, resume, classifica ou raciocina sobre o que você pedir, com modelos da OpenAI e sem precisar de conta lá. O preço depende do modelo e do tamanho.",
     "media-catalog": "Imagens, fundos e clipes de música de um criador independente para seus vídeos, publicações e apps. Cada arquivo tem seu preço e inclui licença.",
     "andes-stock": "Fotos e música da América Latina, com licença padrão ou estendida. Cada arquivo tem seu preço.",
     "tipos-del-sur": "Fontes para logotipos, cardápios, sites e jogos. Cada uma tem seu preço e sua licença: desktop, desktop e web, ou completa."

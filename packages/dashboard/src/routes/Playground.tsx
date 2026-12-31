@@ -67,6 +67,11 @@ const SAMPLE_PAYLOADS: Record<string, string> = {
   "format": "clip",
   "instrumental": true
 }`,
+  "text-generator": `{
+  "prompt": "Escribe tres ideas de nombre para una cafetería de barrio, con una frase para cada una",
+  "model": "gpt-6-luna",
+  "maxTokens": 500
+}`,
 };
 
 const QUICK_PROMPTS: { labelKey: string; payload: string }[] = [

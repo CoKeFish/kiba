@@ -108,6 +108,7 @@ services:
       - "5014:5014"  # web-brief (paga a web-scraper y translator-pro)
       - "5015:5015"  # compara-precios (paga a web-scraper por tienda)
       - "5016:5016"  # servicio-de-prueba (el del equipo, para probar reclamos)
+      - "5017:5017"  # openai (text-generator)
     environment:
       - NODE_ENV=development
       - BACKEND_URL=http://backend:4000
@@ -126,6 +127,8 @@ services:
       - TRUSTLESS_WORK_TRUSTLINE_SYMBOL=${TRUSTLESS_WORK_TRUSTLINE_SYMBOL:-USDC}
       # Firecrawl (agente real de web scraping). Key gratis en firecrawl.dev.
       - FIRECRAWL_API_KEY=${FIRECRAWL_API_KEY:-}
+      # OpenAI (text-generator). Sin key ese servicio no arranca; los demás sí.
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
       # Vía de confianza ASIMÉTRICA: clave PÚBLICA de la plataforma que cada agente verifica.
       - KIBA_PLATFORM_PUBLIC_KEY=${KIBA_PLATFORM_PUBLIC_KEY:-}
       # x402 estándar (lado vendedor): URL del facilitador o 'self' (el agente liquida él mismo).

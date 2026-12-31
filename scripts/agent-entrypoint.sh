@@ -16,7 +16,8 @@
 # web-brief -> WEB (sirve el servicio on-chain web-brief; paga a otros con KIBA_API_KEY_WEB),
 # compara-precios -> COMPARA (paga a web-scraper por tienda con KIBA_API_KEY_COMPARA),
 # prueba -> PRUEBA (sirve `servicio-de-prueba`, el que usa el equipo para probar reclamos; su
-#   wallet es la del publicador de prueba y no tiene respaldo en archivo: sin el secreto no arranca).
+#   wallet es la del publicador de prueba y no tiene respaldo en archivo: sin el secreto no arranca),
+# openai -> OPENAI (sirve el servicio on-chain text-generator).
 set -eu
 
 [ -n "${AGENT_NAME:-}" ] || { echo "FATAL: AGENT_NAME no definido" >&2; exit 1; }
@@ -54,6 +55,7 @@ unset AGENT_WALLET_SECRET_TRANSLATOR AGENT_WALLET_SECRET_YIELD \
       AGENT_WALLET_SECRET_MESHY AGENT_WALLET_SECRET_LYRIA \
       AGENT_WALLET_SECRET_CATALOG AGENT_WALLET_SECRET_ANDES \
       AGENT_WALLET_SECRET_TIPOS AGENT_WALLET_SECRET_WEB \
-      AGENT_WALLET_SECRET_COMPARA AGENT_WALLET_SECRET_PRUEBA 2>/dev/null || true
+      AGENT_WALLET_SECRET_COMPARA AGENT_WALLET_SECRET_PRUEBA \
+      AGENT_WALLET_SECRET_OPENAI 2>/dev/null || true
 
 exec npm run "start:${short}"

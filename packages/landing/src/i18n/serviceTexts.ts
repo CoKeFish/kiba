@@ -56,6 +56,10 @@ export const serviceTexts: Record<"en" | "es" | "pt", Record<string, ServiceText
       name: "Music maker",
       description: "Creates a song of up to about 3 minutes, or a 30-second clip, from a text. With lyrics or instrumental only, as an MP3.",
     },
+    "text-generator": {
+      name: "Text writer",
+      description: "Writes, summarizes, classifies or reasons about whatever you ask, with OpenAI models and without an account there. The price depends on the model and the length.",
+    },
     "media-catalog": {
       name: "Licensed images and music",
       description: "Images, backgrounds and music clips from an independent creator for your videos, posts and apps. Each file has its own price and comes with a license.",
@@ -118,6 +122,10 @@ export const serviceTexts: Record<"en" | "es" | "pt", Record<string, ServiceText
       name: "Creador de música",
       description: "Crea una canción de hasta unos 3 minutos, o un clip de 30 segundos, a partir de un texto. Con letra o solo instrumental, en MP3.",
     },
+    "text-generator": {
+      name: "Redactor de textos",
+      description: "Redacta, resume, clasifica o razona sobre lo que le pidas, con modelos de OpenAI y sin tener cuenta allí. El precio depende del modelo y del largo.",
+    },
     "media-catalog": {
       name: "Imágenes y música con licencia",
       description: "Imágenes, fondos y clips de música de un creador independiente para tus videos, publicaciones y apps. Cada archivo tiene su precio e incluye licencia.",
@@ -179,6 +187,10 @@ export const serviceTexts: Record<"en" | "es" | "pt", Record<string, ServiceText
     "music-generator": {
       name: "Criador de música",
       description: "Cria uma música de até uns 3 minutos, ou um clipe de 30 segundos, a partir de um texto. Com letra ou só instrumental, em MP3.",
+    },
+    "text-generator": {
+      name: "Redator de textos",
+      description: "Escreve, resume, classifica ou raciocina sobre o que você pedir, com modelos da OpenAI e sem precisar de conta lá. O preço depende do modelo e do tamanho.",
     },
     "media-catalog": {
       name: "Imagens e música com licença",
