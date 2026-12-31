@@ -11,10 +11,11 @@ export const LANGS = ["en", "es", "pt"];
 const STRINGS = {
   en: {
     "lang.label": "Language",
-    tagline: "One-click MCP installer",
     loading: "Detecting installed clients…",
     "mode.install": "Install",
     "mode.uninstall": "Uninstall",
+    "mode.to_uninstall": "Uninstall Kiba",
+    "mode.to_install": "Back to install",
     "pick.title.install": "Where do you want to install Kiba?",
     "pick.title.uninstall": "Where do you want to remove Kiba?",
     "pick.sub.install": "We'll add Kiba to each client you select. Your settings are backed up first.",
@@ -70,10 +71,11 @@ const STRINGS = {
   },
   es: {
     "lang.label": "Idioma",
-    tagline: "Instalador MCP de un clic",
     loading: "Buscando los clientes instalados…",
     "mode.install": "Instalar",
     "mode.uninstall": "Desinstalar",
+    "mode.to_uninstall": "Desinstalar Kiba",
+    "mode.to_install": "Volver a instalar",
     "pick.title.install": "¿Dónde quieres instalar Kiba?",
     "pick.title.uninstall": "¿De dónde quieres quitar Kiba?",
     "pick.sub.install": "Añadiremos Kiba a cada cliente que marques. Antes hacemos una copia de tu configuración.",
@@ -129,10 +131,11 @@ const STRINGS = {
   },
   pt: {
     "lang.label": "Idioma",
-    tagline: "Instalador MCP de um clique",
     loading: "Procurando os clientes instalados…",
     "mode.install": "Instalar",
     "mode.uninstall": "Desinstalar",
+    "mode.to_uninstall": "Desinstalar o Kiba",
+    "mode.to_install": "Voltar a instalar",
     "pick.title.install": "Onde você quer instalar o Kiba?",
     "pick.title.uninstall": "De onde você quer remover o Kiba?",
     "pick.sub.install": "Vamos adicionar o Kiba a cada cliente que você marcar. Antes fazemos uma cópia da sua configuração.",

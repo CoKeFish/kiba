@@ -18,48 +18,48 @@
       <header>
         <div class="header-row">
           <img src="logo-mark-white.png" alt="Kiba" class="installer-logo" width="56" height="30" />
-          <select id="lang-select" class="lang-select" data-i18n-aria="lang.label">
-            <option value="en">English</option>
-            <option value="es">Español</option>
-            <option value="pt">Português</option>
-          </select>
+          <!-- Un botón que va pasando de idioma, como en el sitio y el panel. -->
+          <button id="lang-btn" class="lang-btn" type="button">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" /><path d="M2 12h20" /></svg>
+            <span id="lang-code">EN</span>
+          </button>
         </div>
-        <p class="tagline" data-i18n="tagline">One-click MCP installer</p>
       </header>
 
       <section id="screen-loading" class="screen visible">
-        <div class="spinner"></div>
-        <p class="dim" data-i18n="loading">Detecting installed clients…</p>
+        <div class="loading-card glass" role="status">
+          <div class="spinner"></div>
+          <p data-i18n="loading">Detecting installed clients…</p>
+        </div>
       </section>
 
       <section id="screen-pick" class="screen">
-        <div class="screen-card screen-card--grow">
+        <div class="screen-card glass">
           <h2 id="pick-title">Where do you want to install Kiba?</h2>
-          <div class="mode-toggle" role="tablist">
-            <button id="mode-install" class="mode-btn active" type="button" data-i18n="mode.install">Install</button>
-            <button id="mode-uninstall" class="mode-btn" type="button" data-i18n="mode.uninstall">Uninstall</button>
-          </div>
-          <p class="dim" id="pick-sub">We'll add Kiba to each client you select. Your settings are backed up first.</p>
+          <p class="sub" id="pick-sub">We'll add Kiba to each client you select. Your settings are backed up first.</p>
           <ul id="client-list" class="client-list"></ul>
           <p id="empty-hint" class="empty-hint" hidden></p>
           <div class="actions">
             <button id="btn-install" class="primary" disabled>Install</button>
+            <!-- El diseño nuevo no lleva pestañas: instalar y quitar se alternan con este enlace. -->
+            <button id="mode-switch" class="link-btn" type="button">Uninstall Kiba</button>
           </div>
-          <p class="small dim">Stellar · x402 · Model Context Protocol</p>
         </div>
       </section>
 
       <section id="screen-installing" class="screen">
-        <div class="spinner"></div>
-        <p class="dim" id="installing-label">Installing…</p>
+        <div class="loading-card glass" role="status">
+          <div class="spinner"></div>
+          <p id="installing-label">Installing…</p>
+        </div>
       </section>
 
       <section id="screen-done" class="screen">
-        <div class="screen-card screen-card--done">
-          <img src="mascota-estrella.png" alt="" aria-hidden="true" class="done-mascot" />
-          <h2><span id="done-icon" class="check">✓</span> <span id="done-title">Done</span></h2>
+        <div class="screen-card screen-card--done glass">
+          <img src="mascota-estrella.png" alt="" aria-hidden="true" id="done-mascot" class="done-mascot" hidden />
+          <h2 class="done-heading"><span id="done-icon" class="check" aria-hidden="true"></span><span id="done-title">Done</span></h2>
           <ul id="result-list" class="result-list"></ul>
-          <p class="dim" id="done-note"></p>
+          <p class="sub" id="done-note"></p>
           <div class="actions">
             <button id="btn-retry" class="primary" data-i18n="btn.retry_remove">Remove again</button>
             <button id="btn-dashboard" class="primary" data-i18n="btn.dashboard">Open dashboard</button>

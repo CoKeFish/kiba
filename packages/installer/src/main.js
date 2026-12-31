@@ -15,6 +15,27 @@ let lastRun = null; // { isInstall, results }
 
 const $ = (id) => document.getElementById(id);
 
+// Iconos de línea, con los mismos trazos que usa el panel (Lucide).
+const svg = (paths, size = 18) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const ICONS = {
+  ok: '<path d="M20 6 9 17l-5-5"/>',
+  fail: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  pending: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  partial:
+    '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  "claude-desktop": '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',
+  cursor:
+    '<path d="M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z"/>',
+  "claude-code": '<path d="m7 11 2-2-2-2"/><path d="M11 13h4"/><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>',
+  credential: '<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4"/><path d="m21 2-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/>',
+  plug: '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>',
+};
+
+const LANG_ORDER = ["en", "es", "pt"];
+const LANG_NAMES = { en: "English", es: "Español", pt: "Português" };
+const nextLang = () => LANG_ORDER[(LANG_ORDER.indexOf(getLang()) + 1) % LANG_ORDER.length];
+
 function showScreen(name) {
   document.querySelectorAll(".screen").forEach((el) => el.classList.remove("visible"));
   $("screen-" + name).classList.add("visible");
@@ -38,9 +59,9 @@ function renderClients() {
     let tag;
     if (mode === "install") {
       tag = outdated
-        ? ["detected", "tag.update"]
+        ? ["update", "tag.update"]
         : c.already_installed
-        ? ["installed", "tag.already"]
+        ? ["already", "tag.already"]
         : c.exists
         ? ["detected", "tag.detected"]
         : ["notfound", "tag.missing"];
@@ -50,6 +71,7 @@ function renderClients() {
 
     li.innerHTML = `
       <input type="checkbox" ${selectable ? "" : "disabled"} ${selectedIds.has(c.id) ? "checked" : ""} />
+      <span class="client-icon">${svg(ICONS[c.id] ?? ICONS.plug)}</span>
       <div class="client-meta">
         <div class="client-name">${escapeHtml(c.name)}</div>
         <div class="client-status">${escapeHtml(clientDetail(c))}</div>
@@ -114,8 +136,7 @@ function updateInstallButton() {
 }
 
 function renderPickTexts() {
-  $("mode-install").classList.toggle("active", mode === "install");
-  $("mode-uninstall").classList.toggle("active", mode === "uninstall");
+  $("mode-switch").textContent = t(mode === "install" ? "mode.to_uninstall" : "mode.to_install");
   $("pick-title").textContent = t(mode === "install" ? "pick.title.install" : "pick.title.uninstall");
   $("pick-sub").textContent = t(mode === "install" ? "pick.sub.install" : "pick.sub.uninstall");
 }
@@ -177,7 +198,7 @@ function renderSummary(isInstall, results) {
   if (succeeded > 0 && (isInstall || pending === 0)) notes.push(t(isInstall ? "note.install" : "note.uninstall"));
 
   const icon = $("done-icon");
-  icon.textContent = { ok: "✓", pending: "→", partial: "!", fail: "✗" }[state];
+  icon.innerHTML = svg(ICONS[state], 22);
   icon.className = "check check--" + state;
   $("done-title").textContent = title;
   $("done-note").textContent = notes.join(" ");
@@ -186,6 +207,8 @@ function renderSummary(isInstall, results) {
   // "Quitar otra vez" cuando hay que cerrar Claude Desktop para terminar de quitar Kiba.
   const mustRetry = !isInstall && results.some((r) => r.code === "desktop_close_first");
   $("btn-retry").style.display = mustRetry ? "" : "none";
+  // La mascota celebra solo la instalación que salió bien entera.
+  $("done-mascot").hidden = !(isInstall && state === "ok");
 }
 
 // Frase de un resultado: primero la propia del cliente (p. ej. cómo iniciar sesión
@@ -216,7 +239,7 @@ function renderResults(results) {
     const detail = resultDetail(r, c);
     li.className = "result " + state;
     li.innerHTML = `
-      <span class="result-icon">${{ ok: "✓", fail: "✗", pending: "→" }[state]}</span>
+      <span class="result-icon">${svg(ICONS[state])}</span>
       <span>
         <strong>${escapeHtml(name)}</strong> — ${escapeHtml(resultText(r))}
         ${detail ? `<span class="result-detail">${escapeHtml(detail)}</span>` : ""}
@@ -226,9 +249,19 @@ function renderResults(results) {
   }
 }
 
+// El botón muestra el idioma actual; su nombre accesible dice también a cuál cambia.
+function renderLangButton() {
+  const lang = getLang();
+  $("lang-code").textContent = lang.toUpperCase();
+  const label = `${t("lang.label")}: ${LANG_NAMES[lang]} → ${LANG_NAMES[nextLang()]}`;
+  $("lang-btn").setAttribute("aria-label", label);
+  $("lang-btn").title = label;
+}
+
 function changeLang(next) {
   setLang(next);
   applyStaticTexts();
+  renderLangButton();
   renderPickTexts();
   renderClients();
   if (lastRun) renderDone();
@@ -240,12 +273,10 @@ function changeLang(next) {
 document.addEventListener("DOMContentLoaded", () => {
   applyStaticTexts();
   renderPickTexts();
-  const select = $("lang-select");
-  select.value = getLang();
-  select.addEventListener("change", (e) => changeLang(e.target.value));
+  renderLangButton();
+  $("lang-btn").addEventListener("click", () => changeLang(nextLang()));
   $("btn-install").addEventListener("click", runAction);
-  $("mode-install").addEventListener("click", () => setMode("install"));
-  $("mode-uninstall").addEventListener("click", () => setMode("uninstall"));
+  $("mode-switch").addEventListener("click", () => setMode(mode === "install" ? "uninstall" : "install"));
   $("btn-dashboard").addEventListener("click", () => openUrl(DASHBOARD_URL));
   $("btn-retry").addEventListener("click", runAction);
   $("btn-close").addEventListener("click", () => invoke("quit"));

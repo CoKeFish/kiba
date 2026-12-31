@@ -1,11 +1,12 @@
 /* Kiba — Installer
- * Mismo sistema visual que kiba.tools y el dashboard: tema oscuro,
- * superficies de vidrio, Space Grotesk en titulares y Poppins en texto.
+ * Diseño del Figma «08 · Instalador» (estilo nuevo): fondo de aurora azul,
+ * violeta y turquesa, tarjeta de cristal con borde de luz, Space Grotesk en
+ * titulares y Poppins en texto. La ventana mide siempre 640 × 680.
  */
 
 :root {
   color-scheme: dark;
-  --color-bg: #111111;
+  --color-bg: #08091d;
   --bg-ink: #0b0b12;
   --color-fg: #ffffff;
   --color-fg-muted: rgba(255, 255, 255, 0.78);
@@ -13,13 +14,11 @@
   --color-border: rgba(255, 255, 255, 0.12);
   --color-border-strong: rgba(255, 255, 255, 0.24);
   --color-primary: #8ec8e0;
+  --color-accent: #4fa3c7;
   --color-success: #4fb94f;
+  --color-warning: #f5a524;
   --color-danger: #f5556e;
   --c-teal: #00d1c2;
-  --c-purple: #6c48ff;
-  --c-pink: #ff6ec7;
-  --glass: rgba(255, 255, 255, 0.12);
-  --glass-soft: rgba(255, 255, 255, 0.07);
 
   --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
@@ -34,15 +33,32 @@
 
 * { box-sizing: border-box; }
 
-html, body {
+html {
+  height: 100%;
+  background: var(--color-bg);
+}
+
+body {
   margin: 0;
   padding: 0;
   height: 100%;
-  /* Dos halos fijos, como en el resto de Kiba: azul arriba a la derecha, violeta abajo a la izquierda */
+  /* La aurora del Figma, de arriba abajo: dos aros de luz y tres halos. */
   background:
-    radial-gradient(60% 46% at 92% 0%, rgba(79, 163, 199, 0.38), transparent 72%),
-    radial-gradient(56% 44% at 0% 100%, rgba(108, 72, 255, 0.34), transparent 72%),
+    radial-gradient(63.3% 78.1% at 95% -13%,
+      rgba(102, 213, 255, 0) 43%, rgba(95, 191, 255, 0.035) 52%, rgba(89, 191, 255, 0.1) 61%,
+      rgba(113, 204, 255, 0.21) 69%, rgba(126, 215, 255, 0.29) 75%, rgba(113, 201, 255, 0.2) 82%,
+      rgba(85, 147, 235, 0.07) 92%, rgba(55, 58, 171, 0) 100%),
+    radial-gradient(61.7% 63.3% at 12% 98%,
+      rgba(165, 89, 255, 0) 46%, rgba(143, 73, 245, 0.035) 56%, rgba(144, 80, 248, 0.1) 66%,
+      rgba(158, 101, 255, 0.21) 73.5%, rgba(167, 117, 255, 0.28) 80%, rgba(141, 96, 245, 0.19) 86%,
+      rgba(103, 73, 214, 0.075) 94%, rgba(66, 50, 176, 0) 100%),
+    radial-gradient(54.9% 49% at 88% 98%, rgba(17, 190, 208, 0.42) 0%, rgba(11, 122, 149, 0) 78%),
+    radial-gradient(64.1% 61% at 96% 0.5%,
+      rgba(57, 200, 255, 0.77) 0%, rgba(50, 146, 234, 0.62) 22.5%, rgba(42, 92, 212, 0.47) 45%, rgba(23, 44, 92, 0) 97%),
+    radial-gradient(61% 55.6% at 2% 97%,
+      rgba(102, 47, 255, 0.9) 0%, rgba(72, 34, 190, 0.58) 36%, rgba(52, 27, 131, 0.29) 63%, rgba(31, 19, 72, 0) 90%),
     var(--color-bg);
+  background-repeat: no-repeat;
   color: var(--color-fg);
   font-family: var(--font-sans);
   font-size: 14px;
@@ -50,6 +66,7 @@ html, body {
   -webkit-font-smoothing: antialiased;
   user-select: none;
   -webkit-user-select: none;
+  overflow: hidden;
 }
 
 main {
@@ -63,8 +80,11 @@ main {
 
 /* ─── Header / brand ──────────────────────────────────────────── */
 
+/* Misma altura en todas las pantallas: la tarjeta empieza siempre a 99 px. */
 header {
+  min-height: 57px;
   margin-bottom: 18px;
+  flex-shrink: 0;
 }
 
 .installer-logo {
@@ -74,7 +94,6 @@ header {
   object-fit: contain;
 }
 
-/* Selector de idioma: solo lo necesario para que funcione. */
 .header-row {
   display: flex;
   align-items: center;
@@ -82,30 +101,65 @@ header {
   gap: 12px;
 }
 
-.lang-select {
-  font: inherit;
+/* Idioma: un botón que va pasando de uno a otro, como en el sitio y el panel. */
+.lang-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 6px 12px 6px 10px;
   font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   color: var(--color-fg);
-  background: var(--glass);
-  border: 1px solid var(--color-border-strong);
+  background:
+    linear-gradient(150deg, rgba(188, 216, 255, 0.02) 11%, rgba(37, 52, 81, 0.004) 82%),
+    rgba(255, 255, 255, 0.085);
+  border: 1px solid rgba(220, 234, 255, 0.3);
   border-radius: var(--radius-pill);
-  padding: 6px 12px;
-  cursor: pointer;
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
 }
 
-.lang-select option {
-  background: #1c1c20;
-  color: #ffffff;
+.lang-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
 }
 
-.tagline {
-  margin: 8px 0 0;
-  color: var(--color-fg-subtle);
-  font-family: var(--font-sans);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
+/* ─── Cristal ─────────────────────────────────────────────────── */
+
+/* Superficie de cristal del Figma: relleno en tres capas, sombra y dos brillos
+   interiores. El borde de luz va aparte, en ::before, porque un borde con
+   degradado no respeta las esquinas redondeadas. */
+.glass {
+  position: relative;
+  border-radius: var(--radius-card);
+  background:
+    linear-gradient(180deg, rgba(199, 233, 255, 0.23) 0%, rgba(143, 183, 255, 0.075) 4.5%, rgba(9, 34, 66, 0) 21%,
+      rgba(44, 30, 108, 0) 82%, rgba(156, 129, 255, 0.15) 100%),
+    linear-gradient(133deg, rgba(144, 199, 255, 0.16) 13.3%, rgba(38, 57, 105, 0.4) 30.5%, rgba(16, 24, 46, 0.62) 54.7%,
+      rgba(20, 18, 44, 0.38) 77.3%, rgba(99, 68, 180, 0.16) 91.4%),
+    rgba(255, 255, 255, 0.065);
+  box-shadow:
+    0 15px 28px rgba(3, 3, 27, 0.53),
+    inset 0 2px 5px rgba(195, 222, 255, 0.18),
+    inset 0 -2px 7px rgba(127, 89, 255, 0.22);
+  backdrop-filter: blur(13px);
+  -webkit-backdrop-filter: blur(13px);
+}
+
+.glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(150deg, rgba(237, 248, 255, 0.89) 0%, rgba(167, 204, 255, 0.48) 18%,
+    rgba(100, 118, 185, 0.21) 42%, rgba(172, 156, 239, 0.29) 66%, rgba(198, 175, 255, 0.66) 89%,
+    rgba(139, 232, 255, 0.72) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
 }
 
 /* ─── Screens ─────────────────────────────────────────────────── */
@@ -121,95 +175,54 @@ header {
   display: flex;
 }
 
+/* La tarjeta abraza su contenido. Si no cabe en la ventana, se desplaza la lista, no la tarjeta. */
 .screen-card {
-  background: var(--glass);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-card);
-  padding: 22px 20px;
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.22);
-  backdrop-filter: blur(22px) saturate(140%);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
-}
-
-.screen-card--grow {
-  flex: 1;
   display: flex;
   flex-direction: column;
+  max-height: 100%;
   min-height: 0;
-}
-
-.screen-card--done {
-  position: relative;
-  overflow: visible;
+  padding: 22px 20px;
 }
 
 h2 {
-  margin: 0 0 12px;
+  margin: 0 0 8px;
   font-family: var(--font-display);
   font-size: 24px;
   font-weight: 700;
-  line-height: 1.1;
+  line-height: 27px;
   letter-spacing: -0.035em;
   color: var(--color-fg);
 }
 
 p {
-  margin: 0 0 12px;
-  color: var(--color-fg-muted);
-}
-
-.dim {
-  color: var(--color-fg-subtle);
-  font-size: 13px;
-}
-
-.small {
-  font-size: 11px;
-  margin-top: auto;
-  text-align: center;
-  padding-top: 14px;
-  font-family: var(--font-mono);
-  letter-spacing: 0.04em;
-}
-
-code {
-  background: var(--glass);
-  border: 1px solid var(--color-border);
-  padding: 2px 7px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-family: var(--font-mono);
+  margin: 0;
   color: var(--color-fg);
 }
 
-a {
-  color: var(--color-primary);
-  text-decoration: none;
-  font-weight: 500;
-  transition: opacity var(--dur-fast) var(--ease-out);
-}
-
-a:hover {
-  text-decoration: underline;
+.sub {
+  font-size: 13px;
 }
 
 /* ─── Client list ─────────────────────────────────────────────── */
 
 .client-list {
   list-style: none;
-  margin: 14px 0;
+  margin: 16px 0 0;
   padding: 0;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  flex: 1;
   min-height: 0;
   overflow-y: auto;
+  flex-shrink: 1;
 }
 
 .client {
-  background: var(--glass-soft);
-  border: 1px solid var(--color-border);
+  flex-shrink: 0;
+  background:
+    linear-gradient(172deg, rgba(194, 223, 255, 0.015) 11%, rgba(104, 137, 181, 0.001) 82%),
+    rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(214, 229, 255, 0.28);
   border-radius: 14px;
   padding: 12px 14px;
   display: flex;
@@ -217,18 +230,19 @@ a:hover {
   gap: 12px;
   cursor: pointer;
   transition: border-color var(--dur-fast) var(--ease-out),
-              background var(--dur-fast) var(--ease-out),
-              box-shadow var(--dur-base) var(--ease-out);
+              background var(--dur-fast) var(--ease-out);
 }
 
-.client:hover:not(.disabled) {
-  border-color: var(--color-border-strong);
-  background: var(--glass);
+.client:hover:not(.disabled):not(.selected) {
+  border-color: rgba(214, 229, 255, 0.5);
+  background: rgba(255, 255, 255, 0.07);
 }
 
 .client.selected {
-  border-color: color-mix(in srgb, var(--color-primary) 70%, transparent);
-  background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+  border-color: rgba(182, 255, 240, 0.62);
+  background:
+    linear-gradient(172deg, rgba(118, 234, 223, 0.028) 11%, rgba(73, 140, 185, 0.005) 82%),
+    rgba(142, 200, 224, 0.14);
 }
 
 .client:focus-within {
@@ -236,40 +250,60 @@ a:hover {
   outline-offset: 2px;
 }
 
+/* No se puede marcar: baja de tono sin volverse ilegible. */
 .client.disabled {
-  opacity: 0.55;
   cursor: not-allowed;
+  background: transparent;
+  border: 1px dashed var(--color-border);
+}
+
+.client.disabled .client-name {
+  color: var(--color-fg-muted);
+}
+
+.client.disabled .client-icon {
+  color: var(--color-fg-muted);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.client.disabled input[type="checkbox"] {
+  border-color: var(--color-border);
+  cursor: not-allowed;
+}
+
+/* Icono del cliente, en su casilla. */
+.client-icon {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-primary);
+  background: rgba(142, 200, 224, 0.14);
 }
 
 .client input[type="checkbox"] {
   appearance: none;
+  -webkit-appearance: none;
   width: 18px;
   height: 18px;
   border-radius: 6px;
-  border: 1.5px solid var(--color-border-strong);
+  border: 1px solid var(--color-border-strong);
   background: transparent;
   cursor: pointer;
-  position: relative;
   flex-shrink: 0;
   margin: 0;
-  transition: all var(--dur-fast) var(--ease-out);
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
 }
 
+/* La marca es un dibujo, no la letra «✓»: se ve igual en los tres sistemas. */
 .client input[type="checkbox"]:checked {
-  background: var(--c-teal);
   border-color: transparent;
-}
-
-.client input[type="checkbox"]:checked::after {
-  content: "✓";
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--bg-ink);
-  font-size: 11px;
-  font-weight: 700;
+  background: var(--c-teal)
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b0b12' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'><path d='M20 6 9 17l-5-5'/></svg>")
+    center / 12px 12px no-repeat;
 }
 
 .client-meta {
@@ -286,7 +320,8 @@ a:hover {
 
 .client-status {
   font-size: 11px;
-  color: var(--color-fg-subtle);
+  line-height: 16.5px;
+  color: var(--color-fg);
   margin-top: 3px;
   font-family: var(--font-mono);
   white-space: nowrap;
@@ -296,9 +331,10 @@ a:hover {
 
 .tag {
   font-size: 10px;
+  line-height: 15px;
   padding: 3px 9px;
   border-radius: 6px;
-  background: var(--glass);
+  background: rgba(255, 255, 255, 0.12);
   color: var(--color-fg-muted);
   text-transform: uppercase;
   letter-spacing: 0.12em;
@@ -308,72 +344,57 @@ a:hover {
   border: 1px solid var(--color-border);
 }
 
-.tag.installed,
+/* Cada estado tiene su etiqueta: se distinguen por color y también por el texto. */
 .tag.detected {
-  color: var(--bg-ink);
-  background: var(--color-primary);
-  border-color: transparent;
+  color: var(--color-primary);
+  background: rgba(142, 200, 224, 0.16);
+  border-color: rgba(142, 200, 224, 0.4);
 }
 
-.tag.notfound {
-  color: var(--color-fg-muted);
+/* Al instalar, «ya instalado» es informativo: contorno claro, sin color. */
+.tag.already {
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(142, 200, 224, 0.15);
+  border-color: rgba(255, 255, 255, 0.83);
 }
 
-/* ─── Mode toggle ─────────────────────────────────────────────── */
-
-.mode-toggle {
-  display: inline-flex;
-  gap: 4px;
-  padding: 4px;
-  margin-bottom: 12px;
-  align-self: flex-start;
-  background: var(--glass-soft);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-pill);
+/* Al quitar, «instalado» es lo que se puede marcar: verde. */
+.tag.installed {
+  color: #8fe08f;
+  background: rgba(79, 185, 79, 0.16);
+  border-color: rgba(79, 185, 79, 0.45);
 }
 
-.mode-btn {
-  padding: 7px 18px;
-  font-size: 13px;
-  font-weight: 700;
-  border-radius: var(--radius-pill);
-  background: transparent;
-  color: var(--color-fg-muted);
-  box-shadow: none;
-  border: none;
-}
-
-.mode-btn:hover:not(.active) {
-  color: var(--color-fg);
-}
-
-.mode-btn.active {
-  background: rgba(255, 255, 255, 0.18);
+.tag.update {
   color: #ffffff;
+  background: rgba(79, 163, 199, 0.4);
+  border-color: #39aee0;
 }
 
 /* ─── Buttons ─────────────────────────────────────────────────── */
 
 .actions {
   display: flex;
+  align-items: center;
   gap: 10px;
-  margin-top: 14px;
+  margin-top: 24px;
+  flex-shrink: 0;
 }
 
 button {
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 700;
-  padding: 11px 20px;
+  line-height: 21px;
+  padding: 10px 20px;
   border-radius: var(--radius-pill);
-  border: none;
+  border: 1px solid transparent;
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out), transform 0.05s ease;
+  transition: background var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out),
+              filter var(--dur-fast) var(--ease-out), transform 0.05s ease;
 }
 
-button:focus-visible,
-.lang-select:focus-visible,
-a:focus-visible {
+button:focus-visible {
   outline: 2px solid #ffffff;
   outline-offset: 3px;
 }
@@ -383,109 +404,166 @@ button:active:not(:disabled) {
 }
 
 button.primary {
-  background: var(--c-teal);
+  background:
+    linear-gradient(177deg, rgba(213, 255, 242, 0.6) 9.4%, rgba(125, 255, 237, 0.04) 65%, rgba(7, 87, 165, 0.22) 96%),
+    var(--color-accent);
+  border-color: rgba(238, 255, 249, 0.62);
   color: var(--bg-ink);
 }
 
 button.primary:hover:not(:disabled) {
-  background: #2ee0d2;
-  box-shadow: 0 10px 30px rgba(0, 209, 194, 0.28);
+  filter: brightness(1.08);
+  box-shadow: 0 10px 28px rgba(79, 163, 199, 0.34);
 }
 
 button.primary:disabled {
   opacity: 0.45;
   cursor: not-allowed;
-  box-shadow: none;
 }
 
 button.secondary {
-  background: var(--glass);
+  background:
+    linear-gradient(150deg, rgba(188, 216, 255, 0.02) 11%, rgba(37, 52, 81, 0.004) 82%),
+    rgba(255, 255, 255, 0.09);
   color: #ffffff;
-  border: 1.5px solid var(--color-border-strong);
+  border-color: var(--color-border-strong);
 }
 
 button.secondary:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.18);
 }
 
-/* ─── Spinner ─────────────────────────────────────────────────── */
+/* Cambio entre instalar y quitar: una acción secundaria, a la derecha del botón. */
+.link-btn {
+  margin-left: auto;
+  padding: 10px 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-fg-muted);
+  background: none;
+  border-radius: 8px;
+}
 
+.link-btn:hover {
+  color: #ffffff;
+  text-decoration: underline;
+}
+
+/* ─── Carga ───────────────────────────────────────────────────── */
+
+/* «Buscando…» e «Instalando…»: una tarjeta pequeña de cristal, centrada. */
+.loading-card {
+  align-self: center;
+  width: 332px;
+  margin-top: 46px;
+  padding: 28px 20px;
+  border-radius: 29px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.loading-card p {
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* Aro con un destello que gira. */
 .spinner {
   width: 36px;
   height: 36px;
-  border: 3px solid var(--color-border);
-  border-top-color: var(--color-primary);
   border-radius: 50%;
-  animation: spin 0.75s linear infinite;
-  margin: 80px auto 16px;
+  background: conic-gradient(rgba(114, 147, 226, 0.17), rgba(160, 186, 255, 0.35) 28%, rgba(189, 247, 255, 0.95) 52%,
+    rgba(85, 152, 202, 0.31) 72%, rgba(114, 147, 226, 0.17));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3.5px), #000 calc(100% - 3px));
+  animation: spin 0.9s linear infinite;
 }
 
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
 
-#screen-loading,
-#screen-installing {
-  align-items: center;
-  text-align: center;
-}
-
 /* ─── Done screen ─────────────────────────────────────────────── */
 
+.done-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+}
+
 .check {
+  display: inline-flex;
+  flex-shrink: 0;
   color: var(--color-success);
-  font-weight: 700;
 }
 
 .check--pending { color: var(--color-primary); }
-.check--partial,
+.check--partial { color: var(--color-warning); }
 .check--fail { color: var(--color-danger); }
 
 /* Lista sin nada que marcar: lo dice en vez de dejar el botón apagado sin más. */
 .empty-hint {
-  margin: 4px 0 0;
+  margin: 16px 0 0;
   font-size: 14px;
-  color: var(--color-fg-muted);
+  flex-shrink: 0;
 }
 
 .done-mascot {
   position: absolute;
-  right: 8px;
-  bottom: -8px;
-  height: 88px;
-  width: auto;
+  right: 14px;
+  bottom: 12px;
+  width: 96px;
+  height: 77px;
   object-fit: contain;
   pointer-events: none;
+}
+
+.done-mascot[hidden] {
+  display: none;
 }
 
 .result-list {
   list-style: none;
   padding: 0;
-  margin: 14px 0;
+  margin: 16px 0 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+  flex-shrink: 1;
 }
 
 .result {
-  background: var(--glass-soft);
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.07);
   border: 1px solid var(--color-border);
   border-radius: 14px;
   padding: 11px 14px;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
   font-size: 13px;
 }
 
 .result.ok {
-  border-color: color-mix(in srgb, var(--color-success) 50%, transparent);
-  background: color-mix(in srgb, var(--color-success) 12%, transparent);
+  border-color: rgba(79, 185, 79, 0.5);
+  background: rgba(79, 185, 79, 0.12);
 }
 
 .result.fail {
-  border-color: color-mix(in srgb, var(--color-danger) 50%, transparent);
-  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
+  border-color: rgba(245, 85, 110, 0.5);
+  background: rgba(245, 85, 110, 0.12);
+}
+
+/* Falta un paso del usuario en el cliente (p. ej. confirmar la extensión en Claude Desktop). */
+.result.pending {
+  border-color: rgba(214, 229, 255, 0.5);
+  background: rgba(142, 200, 224, 0.12);
 }
 
 /* Detalle técnico de un error (archivo y mensaje del sistema), aparte de la frase. */
@@ -494,28 +572,29 @@ button.secondary:hover {
   margin-top: 2px;
   font-family: var(--font-mono);
   font-size: 11px;
-  color: var(--color-fg-subtle);
+  color: var(--color-fg);
   word-break: break-all;
   user-select: text;
   -webkit-user-select: text;
 }
 
 .result-icon {
-  font-weight: 700;
-  font-family: var(--font-display);
-  font-size: 16px;
-}
-
-/* Falta un paso del usuario en el cliente (p. ej. confirmar la extensión en Claude Desktop). */
-.result.pending {
-  border-color: color-mix(in srgb, var(--color-primary) 50%, transparent);
-  background: color-mix(in srgb, var(--color-primary) 12%, transparent);
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-top: 1px;
 }
 
 .result.pending .result-icon { color: var(--color-primary); }
 .result.ok .result-icon { color: var(--color-success); }
 .result.fail .result-icon { color: var(--color-danger); }
 
+#done-note {
+  margin-top: 16px;
+  flex-shrink: 0;
+}
+
+/* Sin movimiento: el aro queda quieto; el texto ya dice qué está pasando. */
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation: none; }
+  button, .client { transition: none; }
 }
