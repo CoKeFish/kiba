@@ -161,9 +161,10 @@ test('KIBA_API_KEY: cuando está set, el módulo arranca sin requerir token.json
     stderr += d.toString();
   });
 
-  // Esperar a que el server reporte conectado, máx 5s
+  // Esperar a que el server reporte conectado. El margen es amplio porque el primer arranque
+  // en las máquinas de CI (sobre todo Windows) puede tardar varios segundos.
   const ready = await new Promise<boolean>((resolve) => {
-    const t = setTimeout(() => resolve(false), 5_000);
+    const t = setTimeout(() => resolve(false), 30_000);
     proc.stderr.on('data', (d: Buffer) => {
       if (d.toString().includes('connected to')) {
         clearTimeout(t);

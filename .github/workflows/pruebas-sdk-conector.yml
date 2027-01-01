@@ -1,0 +1,56 @@
+name: pruebas-sdk-conector
+
+# Pruebas del SDK (kiba-sdk) y del conector (kiba-mcp) en Windows, macOS y Linux: los dos corren
+# en el computador de quien los usa, no en nuestros servidores. deploy.yml prueba todo el repo,
+# pero solo en Linux.
+#
+# Corre cuando cambia uno de los dos, y publish-installer.yml la llama antes de publicar: el
+# instalador lleva el conector dentro, así que si algo falla en un sistema no sale la versión.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/sdk/**'
+      - 'packages/mcp-server/**'
+      - '.github/workflows/pruebas-sdk-conector.yml'
+  pull_request:
+    paths:
+      - 'packages/sdk/**'
+      - 'packages/mcp-server/**'
+      - '.github/workflows/pruebas-sdk-conector.yml'
+  workflow_call: {}
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: SDK y conector (${{ matrix.sistema }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sistema: Windows
+            os: windows-latest
+          - sistema: macOS
+            os: macos-latest
+          - sistema: Linux
+            os: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependencias
+        id: deps
+        run: npm ci --workspace=kiba-sdk --workspace=kiba-mcp --no-audit --no-fund
+      - name: Pruebas del SDK
+        run: npm test --workspace=kiba-sdk
+      # Aunque falle el SDK: una sola corrida dice todo lo que hay que arreglar.
+      - name: Pruebas del conector
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm test --workspace=kiba-mcp

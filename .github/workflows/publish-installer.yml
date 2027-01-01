@@ -133,9 +133,14 @@ jobs:
           name: kiba-installer-${{ runner.os }}
           path: dist/*
 
+  # El SDK y el conector, en los mismos tres sistemas.
+  pruebas:
+    uses: ./.github/workflows/pruebas-sdk-conector.yml
+
   # Un solo job publica el release con los archivos de todos los sistemas.
+  # Espera a las pruebas: si una falla en algún sistema, no se publica.
   release:
-    needs: build
+    needs: [build, pruebas]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     steps:
