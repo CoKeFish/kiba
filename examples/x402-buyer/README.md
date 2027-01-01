@@ -13,6 +13,9 @@ STELLAR_SECRET_KEY=S... node client.mjs http://localhost:5007/service '{"zone":"
 La cuenta del comprador necesita USDC de testnet (faucet de Circle) y trustline USDC; no
 necesita XLM cuando el facilitador del servicio patrocina la comisión.
 
+¿No tienes cuenta? `node billetera.mjs` crea una de testnet con 5 USDC y la guarda en `.env`;
+después basta con `node client.mjs <url> '<json>'`. No hace falta cuenta en Kiba.
+
 Qué pasa por debajo:
 
 1. `POST /service` sin pago → el servicio responde 402 con `PAYMENT-REQUIRED` (precio de esa

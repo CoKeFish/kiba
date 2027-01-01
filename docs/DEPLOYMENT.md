@@ -25,7 +25,9 @@ on-chain **web-scraper**), `world`, `randomizer`, `meshy` (sirve el servicio on-
 **3d-generator**: modelos 3D con la API de Meshy, `MESHY_API_KEY` en Doppler `kiba/prd`), `lyria`
 (sirve el servicio on-chain **music-generator**: música con Google Lyria vía la Gemini API,
 `GEMINI_API_KEY` en Doppler `kiba/prd`; los MP3 se sirven desde `agent-lyria.kiba.tools/audio/…`
-y caducan a las 24 h). Todo (backends, landing, dashboard y docs;
+y caducan a las 24 h), `openai` (sirve el servicio on-chain **text-generator**: texto con
+modelos de OpenAI, `OPENAI_API_KEY` en Doppler `kiba/prd`, de un proyecto de OpenAI propio de
+este servicio y con límite de gasto que corta). Todo (backends, landing, dashboard y docs;
 los tres últimos son sitios estáticos sin secretos) es UN recurso docker-compose de Coolify
 definido en **`docker-compose.prod.yml`** (raíz del repo).
 
